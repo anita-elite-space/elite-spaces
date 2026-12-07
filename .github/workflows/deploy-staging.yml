@@ -1,16 +1,36 @@
 name: Deploy staging
+# Manual for now (Actions tab -> "Deploy staging" -> "Run workflow").
+# Once the staging server exists, it can also run automatically after every push to main.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: ci # deploys only if typecheck, tests and build all passed
     runs-on: ubuntu-latest
-    needs: []
+    timeout-minutes: 15
     steps:
-      - name: Deploy over SSH
+      - name: Check that server secrets are set
+        env:
+          HOST: ${{ secrets.STAGING_HOST }}
+          USER: ${{ secrets.STAGING_USER }}
+          KEY: ${{ secrets.STAGING_SSH_KEY }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$USER" ] || [ -z "$KEY" ]; then
+            echo "::error::Add STAGING_HOST, STAGING_USER and STAGING_SSH_KEY under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+      - name: Deploy the tested commit over SSH
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.STAGING_HOST }}
           username: ${{ secrets.STAGING_USER }}
           key: ${{ secrets.STAGING_SSH_KEY }}
-          script: bash /srv/elite-spaces/infra/scripts/deploy.sh
+          script: bash /srv/elite-spaces/infra/scripts/deploy.sh ${{ github.sha }}

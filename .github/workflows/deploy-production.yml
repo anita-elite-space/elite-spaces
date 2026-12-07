@@ -1,0 +1,52 @@
+name: Deploy production
+# Manual only: Actions tab -> "Deploy production" -> "Run workflow", then type DEPLOY to confirm.
+# (Free-plan replacement for GitHub's paid "required reviewers" approval step.)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DEPLOY to release the selected branch to production'
+        required: true
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require confirmation and the main branch
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          REF: ${{ github.ref }}
+        run: |
+          [ "$CONFIRM" = "DEPLOY" ] || { echo "::error::Confirmation text was not DEPLOY."; exit 1; }
+          [ "$REF" = "refs/heads/main" ] || { echo "::error::Production deploys only from main (got $REF)."; exit 1; }
+
+  ci:
+    needs: guard
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci # deploys only if typecheck, tests and build all passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check that server secrets are set
+        env:
+          HOST: ${{ secrets.PRODUCTION_HOST }}
+          USER: ${{ secrets.PRODUCTION_USER }}
+          KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$USER" ] || [ -z "$KEY" ]; then
+            echo "::error::Add PRODUCTION_HOST, PRODUCTION_USER and PRODUCTION_SSH_KEY under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+      - name: Deploy the tested commit over SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.PRODUCTION_HOST }}
+          username: ${{ secrets.PRODUCTION_USER }}
+          key: ${{ secrets.PRODUCTION_SSH_KEY }}
+          script: bash /srv/elite-spaces/infra/scripts/deploy.sh ${{ github.sha }}

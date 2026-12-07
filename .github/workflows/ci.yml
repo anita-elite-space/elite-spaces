@@ -3,9 +3,12 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_call: # reused by the deploy workflows, so nothing deploys unless this passes
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       # Throwaway database for tests; matches the local MySQL Innovation release (26.x).
       mysql:
@@ -36,3 +39,5 @@ jobs:
       - run: npm run typecheck
       - run: npm run db:load
       - run: npm test
+      - name: Production build of the API
+        run: npm run build -w @elite/api

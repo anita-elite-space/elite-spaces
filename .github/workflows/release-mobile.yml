@@ -1,7 +1,7 @@
 name: Release mobile
+# Manual for now (the mobile app is not built yet). Later: also run on tags like v1.0.0.
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 jobs:
   eas:
     runs-on: ubuntu-latest
@@ -10,7 +10,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: expo/expo-github-action@v8
-        with: { eas-version: latest, token: ${{ secrets.EXPO_TOKEN }} }
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
       - run: npm ci
       - run: eas build --platform all --profile production --non-interactive
         working-directory: apps/mobile
