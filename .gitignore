@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.next/
+.expo/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+coverage/
+ios/
+android/
+*.keystore
+*.p12
+*.mobileprovision

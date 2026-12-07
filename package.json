@@ -1,0 +1,16 @@
+{
+  "name": "elite-spaces",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev:api": "npm run dev -w @elite/api",
+    "dev:mobile": "npm run start -w @elite/mobile",
+    "dev:web": "npm run dev -w @elite/web",
+    "db:load": "npm run db:load -w @elite/api --",
+    "build:shared": "npm run build -w @elite/shared",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "engines": { "node": ">=20" }
+}
