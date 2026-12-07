@@ -13,12 +13,17 @@ import type { SearchQuery, SpaceRef } from './schema';
  */
 export const ACTIVE_BOOKING_SQL = "NOT (b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP())";
 
-const SUMMARY_COLUMNS = `
+export const SUMMARY_COLUMNS = `
   s.id, s.slug, s.name, s.locality, s.space_type, s.price_per_hour_paise, s.rating_avg, s.rating_count,
   s.instant_book, s.lat, s.lng,
   (SELECT p.url FROM space_photos p WHERE p.space_id = s.id ORDER BY p.sort_order, p.id LIMIT 1) AS photo_url`;
 
-function toSummary(r: RowDataPacket): SpaceSummary {
+/** Columns needed by buildSpaceDetail plus owner/admin fields. Use with `FROM spaces s`. */
+export const DETAIL_COLUMNS = `${SUMMARY_COLUMNS},
+  s.description, s.address, s.city, s.min_booking_minutes, s.buffer_minutes, s.cancellation_policy,
+  s.status, s.review_note, s.owner_id, s.created_at, s.updated_at`;
+
+export function toSummary(r: RowDataPacket): SpaceSummary {
   return {
     id: Number(r.id),
     slug: r.slug,
@@ -90,9 +95,7 @@ export async function searchSpaces(q: SearchQuery): Promise<Paginated<SpaceSumma
 async function findVerifiedSpace(ref: SpaceRef): Promise<RowDataPacket> {
   const [key, value] = 'id' in ref ? ['s.id', ref.id] : ['s.slug', ref.slug];
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT ${SUMMARY_COLUMNS}, s.description, s.address, s.city, s.min_booking_minutes, s.buffer_minutes, s.cancellation_policy
-       FROM spaces s
-      WHERE ${key} = ? AND s.status = 'verified'`,
+    `SELECT ${DETAIL_COLUMNS} FROM spaces s WHERE ${key} = ? AND s.status = 'verified'`,
     [value],
   );
   if (!rows[0]) throw new HttpError(404, 'Space not found', 'space_not_found');
@@ -100,7 +103,11 @@ async function findVerifiedSpace(ref: SpaceRef): Promise<RowDataPacket> {
 }
 
 export async function getSpace(ref: SpaceRef): Promise<SpaceDetail> {
-  const s = await findVerifiedSpace(ref);
+  return buildSpaceDetail(await findVerifiedSpace(ref));
+}
+
+/** Full public detail for a row selected with DETAIL_COLUMNS. Only public fields are copied. */
+export async function buildSpaceDetail(s: RowDataPacket): Promise<SpaceDetail> {
   const id = Number(s.id);
   const [[photos], [equipment], [rules], [hours]] = await Promise.all([
     pool.query<RowDataPacket[]>('SELECT url FROM space_photos WHERE space_id = ? ORDER BY sort_order, id', [id]),

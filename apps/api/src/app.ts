@@ -13,10 +13,12 @@ import { adminRoutes } from './modules/admin/routes';
 import { reviewRoutes } from './modules/reviews/routes';
 import { uploadRoutes } from './modules/uploads/routes';
 import { userRoutes } from './modules/users/routes';
+import { localityRoutes } from './modules/localities/routes';
 
 export const app = express();
-// In production the API sits behind Nginx; trust its X-Forwarded-For so rate limits see real client IPs.
-if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
+// Nginx and the website's server run on the same machine and pass the visitor's IP in X-Forwarded-For.
+// Trust that header only from loopback peers, so rate limits see real client IPs and outsiders cannot spoof it.
+app.set('trust proxy', 'loopback');
 app.use(helmet());
 app.use(cors({ origin: env.CORS_ORIGINS.split(','), credentials: true }));
 
@@ -30,6 +32,7 @@ app.get('/health', (_req, res) => res.json({ ok: true, service: 'elite-spaces-ap
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/localities', localityRoutes);
 app.use('/api/spaces', spaceRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/payments', paymentRoutes);

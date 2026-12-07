@@ -1,2 +1,135 @@
-// zod request schemas for owner
-export {};
+import { z } from 'zod';
+import {
+  CANCELLATION_POLICIES,
+  MAX_BOOKING_MINUTES,
+  MAX_EQUIPMENT_ITEMS,
+  MAX_PRICE_PER_HOUR_PAISE,
+  MAX_SPACE_PHOTOS,
+  MAX_SPACE_RULES,
+  MIN_PRICE_PER_HOUR_PAISE,
+  SLOT_MINUTES,
+  SPACE_TYPES,
+} from '@elite/shared';
+import { hhmmToMinutes } from '../../utils/time';
+
+const text = (min: number, max: number) => z.string().trim().min(min).max(max);
+const isoDate = z.string().datetime({ offset: true }).transform((s) => new Date(s));
+
+export const onboardSchema = z.object({ name: text(2, 120) }).strict();
+
+const spaceFields = {
+  name: text(3, 160),
+  description: text(0, 5000).nullable(),
+  spaceType: z.enum(SPACE_TYPES),
+  locality: text(2, 120),
+  address: text(5, 255),
+  lat: z.number().min(-90).max(90).nullable(),
+  lng: z.number().min(-180).max(180).nullable(),
+  pricePerHourPaise: z.number().int().min(MIN_PRICE_PER_HOUR_PAISE).max(MAX_PRICE_PER_HOUR_PAISE),
+  minBookingMinutes: z.number().int().min(SLOT_MINUTES).max(MAX_BOOKING_MINUTES).multipleOf(SLOT_MINUTES),
+  bufferMinutes: z.number().int().min(0).max(240).multipleOf(15),
+  instantBook: z.boolean(),
+  cancellationPolicy: z.enum(CANCELLATION_POLICIES),
+};
+
+export const spaceCreateSchema = z
+  .object({
+    ...spaceFields,
+    description: spaceFields.description.default(null),
+    lat: spaceFields.lat.default(null),
+    lng: spaceFields.lng.default(null),
+    minBookingMinutes: spaceFields.minBookingMinutes.default(60),
+    bufferMinutes: spaceFields.bufferMinutes.default(0),
+    instantBook: spaceFields.instantBook.default(true),
+    cancellationPolicy: spaceFields.cancellationPolicy.default('moderate'),
+  })
+  .strict();
+
+export const spaceUpdateSchema = z
+  .object(spaceFields)
+  .partial()
+  .strict()
+  .refine((o) => Object.keys(o).length > 0, 'Nothing to update');
+
+/** Local time "HH:MM" on a 30-minute boundary. */
+const localTime = z.string().regex(/^(?:[01]\d|2[0-3]):(?:00|30)$|^24:00$/, 'Use a time like 07:30');
+
+export const hoursSchema = z
+  .object({
+    hours: z
+      .array(z.object({ weekday: z.number().int().min(0).max(6), open: localTime, close: localTime }).strict())
+      .max(21),
+  })
+  .strict()
+  .superRefine(({ hours }, ctx) => {
+    hours.forEach((h, i) => {
+      if (hhmmToMinutes(h.close) <= hhmmToMinutes(h.open)) {
+        ctx.addIssue({ code: 'custom', message: 'close must be after open', path: ['hours', i, 'close'] });
+      }
+    });
+    for (let a = 0; a < hours.length; a++) {
+      for (let b = a + 1; b < hours.length; b++) {
+        const x = hours[a];
+        const y = hours[b];
+        if (x.weekday === y.weekday && hhmmToMinutes(x.open) < hhmmToMinutes(y.close) && hhmmToMinutes(y.open) < hhmmToMinutes(x.close)) {
+          ctx.addIssue({ code: 'custom', message: 'Opening hours on the same day overlap', path: ['hours', b] });
+        }
+      }
+    }
+  });
+
+export const photosSchema = z
+  .object({
+    photos: z
+      .array(z.object({ url: z.string().max(500).url().startsWith('https://', 'Photo links must start with https://') }).strict())
+      .max(MAX_SPACE_PHOTOS),
+  })
+  .strict();
+
+export const equipmentSchema = z
+  .object({
+    equipment: z
+      .array(z.object({ name: text(1, 120), quantity: z.number().int().min(1).max(999).default(1) }).strict())
+      .max(MAX_EQUIPMENT_ITEMS),
+  })
+  .strict();
+
+export const rulesSchema = z.object({ rules: z.array(text(1, 255)).max(MAX_SPACE_RULES) }).strict();
+
+export const blockSchema = z
+  .object({ startsAt: isoDate, endsAt: isoDate, reason: text(1, 190).optional() })
+  .strict()
+  .refine((b) => b.endsAt > b.startsAt, { message: 'endsAt must be after startsAt', path: ['endsAt'] })
+  .refine((b) => b.endsAt.getTime() > Date.now(), { message: 'The block must end in the future', path: ['endsAt'] })
+  .refine((b) => b.endsAt.getTime() - b.startsAt.getTime() <= 90 * 86_400_000, {
+    message: 'A block can be at most 90 days long',
+    path: ['endsAt'],
+  });
+
+export const ownerBookingsQuerySchema = z
+  .object({
+    from: isoDate.optional(),
+    to: isoDate.optional(),
+    spaceId: z.coerce.number().int().positive().optional(),
+  })
+  .transform((q) => {
+    const from = q.from ?? new Date(Date.now() - 7 * 86_400_000);
+    const to = q.to ?? new Date(from.getTime() + 67 * 86_400_000);
+    return { from, to, spaceId: q.spaceId };
+  })
+  .refine((q) => q.to > q.from && q.to.getTime() - q.from.getTime() <= 120 * 86_400_000, {
+    message: 'Use a range of up to 120 days',
+    path: ['to'],
+  });
+
+export const idParam = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+
+export type OnboardBody = z.infer<typeof onboardSchema>;
+export type SpaceCreateBody = z.infer<typeof spaceCreateSchema>;
+export type SpaceUpdateBody = z.infer<typeof spaceUpdateSchema>;
+export type HoursBody = z.infer<typeof hoursSchema>;
+export type PhotosBody = z.infer<typeof photosSchema>;
+export type EquipmentBody = z.infer<typeof equipmentSchema>;
+export type RulesBody = z.infer<typeof rulesSchema>;
+export type BlockBody = z.infer<typeof blockSchema>;
+export type OwnerBookingsQuery = z.infer<typeof ownerBookingsQuerySchema>;

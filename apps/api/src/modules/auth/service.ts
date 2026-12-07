@@ -117,11 +117,17 @@ async function signIn(conn: PoolConnection, phone: string): Promise<AuthResult> 
   return { ...tokens, user: { id: Number(user.id), role: user.role as Role, isNew } };
 }
 
-async function issueTokens(conn: PoolConnection, userId: number, role: Role) {
+/** Short-lived access token. Also used after a role change so the new role applies immediately. */
+export function signAccessToken(userId: number, role: Role) {
   const accessToken = jwt.sign({ id: userId, role }, env.JWT_ACCESS_SECRET, {
     algorithm: 'HS256',
     expiresIn: env.ACCESS_TOKEN_TTL_MINUTES * 60,
   });
+  return { accessToken, accessTokenExpiresIn: env.ACCESS_TOKEN_TTL_MINUTES * 60 };
+}
+
+async function issueTokens(conn: PoolConnection, userId: number, role: Role) {
+  const { accessToken } = signAccessToken(userId, role);
   // Refresh token is random (not a JWT); only its SHA-256 hash is stored.
   const refreshToken = crypto.randomBytes(32).toString('base64url');
   await conn.execute(

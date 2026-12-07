@@ -29,10 +29,12 @@ export async function startTestApp(): Promise<TestContext> {
   if (!db.endsWith('_test')) throw new Error(`Refusing to run tests against database "${db}"`);
   for (const table of [
     'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
-    'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'users',
+    'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'audit_log', 'admin_permissions', 'users',
   ]) {
     await pool.query(`DELETE FROM ${table}`);
   }
+  // Keep the areas created by migration 002; remove ones tests added (names start with "T-").
+  await pool.query("DELETE FROM localities WHERE name LIKE 'T-%'");
 
   const server: Server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -71,12 +73,20 @@ export async function get(ctx: TestContext, path: string, headers: Record<string
 
 export type TestRole = 'renter' | 'owner' | 'admin';
 
-/** Inserts a user directly and returns a valid access token for them. */
-export async function createUser(ctx: TestContext, role: TestRole = 'renter') {
+export const ALL_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'admins.manage'];
+
+/**
+ * Inserts a user directly and returns a valid access token for them.
+ * Admins get every permission unless a list is given.
+ */
+export async function createUser(ctx: TestContext, role: TestRole = 'renter', permissions: string[] = ALL_PERMISSIONS) {
   const { env } = await import('../src/config/env');
   const jwt = (await import('jsonwebtoken')).default;
   const [res] = (await ctx.db.execute('INSERT INTO users (phone, role) VALUES (?, ?)', [`+91${randomPhone()}`, role])) as any;
   const id = Number(res.insertId);
+  if (role === 'admin' && permissions.length) {
+    await ctx.db.query('INSERT INTO admin_permissions (user_id, permission) VALUES ?', [permissions.map((p) => [id, p])]);
+  }
   const token = jwt.sign({ id, role }, env.JWT_ACCESS_SECRET, { algorithm: 'HS256', expiresIn: 900 });
   return { id, token, auth: { authorization: `Bearer ${token}` } };
 }
@@ -124,4 +134,15 @@ export function istIso(date: string, hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
   const [y, mo, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y, mo - 1, d, h, m) - 330 * 60_000).toISOString();
+}
+
+/** Any method with a JSON body (PUT, PATCH, DELETE). */
+export async function send(ctx: TestContext, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+  const res = await fetch(ctx.baseUrl + path, {
+    method,
+    headers: { 'content-type': 'application/json', ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
 }

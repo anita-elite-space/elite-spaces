@@ -1,9 +1,125 @@
 import { Router } from 'express';
+import { asyncHandler } from '../../middleware/asyncHandler';
+import { requireAuth, requireRole } from '../../middleware/auth';
+import { loadPermissions, requirePermission } from '../../middleware/permissions';
+import { validateBody } from '../../middleware/validate';
+import { localityCreateSchema, localityUpdateSchema } from '../localities/schema';
+import * as localities from '../localities/service';
+import {
+  equipmentSchema,
+  hoursSchema,
+  photosSchema,
+  rulesSchema,
+  spaceUpdateSchema,
+} from '../owner/schema';
+import { parseId } from '../owner/routes';
+import * as owner from '../owner/service';
+import {
+  adminCreateSchema,
+  adminSpaceCreateSchema,
+  adminSpacesQuerySchema,
+  ownerCreateSchema,
+  ownerSearchSchema,
+  permissionsSchema,
+  reasonSchema,
+} from './schema';
+import * as admin from './service';
 
 export const adminRoutes = Router();
-// Planned endpoints:
-// GET /spaces?status=pending_review
-// POST /spaces/:id/verify
-// GET /bookings
-// POST /refunds
-// GET /payments
+// Admin role first; then each route checks a specific permission, read fresh from the database.
+adminRoutes.use(requireAuth, requireRole('admin'));
+
+const can = requirePermission;
+const me = (req: { user?: { id: number } }) => req.user!.id;
+
+// ---------------------------------------------------------------- me and dashboard
+
+adminRoutes.get('/me', asyncHandler(async (req, res) => {
+  res.json({ id: me(req), permissions: await loadPermissions(me(req)) });
+}));
+
+adminRoutes.get('/dashboard', asyncHandler(async (_req, res) => {
+  res.json(await admin.dashboard());
+}));
+
+// ---------------------------------------------------------------- studios
+
+adminRoutes.get('/spaces', can('studios.manage', 'studios.review'), asyncHandler(async (req, res) => {
+  res.json(await admin.listSpaces(adminSpacesQuerySchema.parse(req.query)));
+}));
+
+adminRoutes.get('/spaces/:spaceId', can('studios.manage', 'studios.review'), asyncHandler(async (req, res) => {
+  res.json(await admin.getSpace(parseId(req.params.spaceId)));
+}));
+
+adminRoutes.post('/spaces', can('studios.manage'), validateBody(adminSpaceCreateSchema), asyncHandler(async (req, res) => {
+  res.status(201).json(await admin.createSpaceForOwner(me(req), req.body));
+}));
+
+/** Runs an edit on any studio (admin scope), then responds with the updated studio. */
+const edit = (fn: (s: owner.SpaceScope, spaceId: number, body: any) => Promise<unknown>) =>
+  asyncHandler(async (req, res) => {
+    const spaceId = parseId(req.params.spaceId);
+    await fn(admin.adminScope(me(req)), spaceId, req.body);
+    res.json(await admin.getSpace(spaceId));
+  });
+
+adminRoutes.patch('/spaces/:spaceId', can('studios.manage'), validateBody(spaceUpdateSchema), edit(owner.updateSpace));
+adminRoutes.put('/spaces/:spaceId/hours', can('studios.manage'), validateBody(hoursSchema), edit(owner.replaceHours));
+adminRoutes.put('/spaces/:spaceId/photos', can('studios.manage'), validateBody(photosSchema), edit(owner.replacePhotos));
+adminRoutes.put('/spaces/:spaceId/equipment', can('studios.manage'), validateBody(equipmentSchema), edit(owner.replaceEquipment));
+adminRoutes.put('/spaces/:spaceId/rules', can('studios.manage'), validateBody(rulesSchema), edit(owner.replaceRules));
+
+const status = (action: admin.SpaceAction, withReason = false) =>
+  asyncHandler(async (req, res) => {
+    res.json(await admin.changeStatus(me(req), parseId(req.params.spaceId), action, withReason ? req.body.reason : undefined));
+  });
+
+adminRoutes.post('/spaces/:spaceId/publish', can('studios.manage'), status('publish'));
+adminRoutes.post('/spaces/:spaceId/suspend', can('studios.manage'), validateBody(reasonSchema), status('suspend', true));
+adminRoutes.post('/spaces/:spaceId/unsuspend', can('studios.manage'), status('unsuspend'));
+adminRoutes.post('/spaces/:spaceId/verify', can('studios.review'), status('verify'));
+adminRoutes.post('/spaces/:spaceId/reject', can('studios.review'), validateBody(reasonSchema), status('reject', true));
+
+// ---------------------------------------------------------------- areas
+
+adminRoutes.get('/localities', can('areas.manage', 'studios.manage'), asyncHandler(async (_req, res) => {
+  res.json({ items: await localities.listAll() });
+}));
+
+adminRoutes.post('/localities', can('areas.manage'), validateBody(localityCreateSchema), asyncHandler(async (req, res) => {
+  res.status(201).json(await localities.create(me(req), req.body));
+}));
+
+adminRoutes.patch('/localities/:id', can('areas.manage'), validateBody(localityUpdateSchema), asyncHandler(async (req, res) => {
+  res.json(await localities.update(me(req), parseId(req.params.id, 'Area'), req.body));
+}));
+
+// ---------------------------------------------------------------- owners
+
+adminRoutes.get('/owners', can('owners.manage', 'studios.manage'), asyncHandler(async (req, res) => {
+  res.json({ items: await admin.searchOwners(ownerSearchSchema.parse(req.query).q) });
+}));
+
+adminRoutes.post('/owners', can('owners.manage'), validateBody(ownerCreateSchema), asyncHandler(async (req, res) => {
+  res.status(201).json(await admin.createOwner(me(req), req.body));
+}));
+
+// ---------------------------------------------------------------- admins (super admin)
+
+adminRoutes.get('/admins', can('admins.manage'), asyncHandler(async (_req, res) => {
+  res.json({ items: await admin.listAdmins() });
+}));
+
+adminRoutes.post('/admins', can('admins.manage'), validateBody(adminCreateSchema), asyncHandler(async (req, res) => {
+  res.status(201).json(await admin.createAdmin(me(req), req.body));
+}));
+
+adminRoutes.put('/admins/:userId/permissions', can('admins.manage'), validateBody(permissionsSchema), asyncHandler(async (req, res) => {
+  res.json(await admin.setPermissions(me(req), parseId(req.params.userId, 'Admin'), req.body.permissions));
+}));
+
+adminRoutes.delete('/admins/:userId', can('admins.manage'), asyncHandler(async (req, res) => {
+  await admin.removeAdmin(me(req), parseId(req.params.userId, 'Admin'));
+  res.status(204).end();
+}));

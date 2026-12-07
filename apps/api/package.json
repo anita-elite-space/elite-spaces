@@ -14,7 +14,9 @@
     "typecheck": "tsc --noEmit",
     "pretest": "npm run build:shared",
     "test": "node --test --test-concurrency=1 --import tsx \"tests/**/*.test.ts\"",
-    "db:load": "tsx ../../database/scripts/load.ts"
+    "db:load": "tsx ../../database/scripts/load.ts",
+    "db:migrate": "tsx ../../database/scripts/migrate.ts",
+    "make-admin": "tsx ../../database/scripts/make-admin.ts"
   },
   "dependencies": {
     "@elite/shared": "0.1.0",

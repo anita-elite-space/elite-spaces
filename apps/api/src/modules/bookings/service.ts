@@ -138,12 +138,12 @@ export async function releaseExpiredHolds(
 // ---------------------------------------------------------------- reads
 
 /** An unexpired hold shows as 'held'; an expired one shows as 'cancelled' even before the job runs. */
-const BOOKING_COLUMNS = `
+export const BOOKING_COLUMNS = `
   b.public_id, b.space_id, s.name AS space_name, s.owner_id, b.renter_id, b.starts_at, b.ends_at,
   b.duration_minutes, b.amount_paise, b.hold_expires_at, b.created_at,
   CASE WHEN b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP() THEN 'cancelled' ELSE b.status END AS status`;
 
-function toView(r: RowDataPacket): BookingView {
+export function toView(r: RowDataPacket): BookingView {
   return {
     id: r.public_id,
     spaceId: Number(r.space_id),

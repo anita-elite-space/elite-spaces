@@ -1,0 +1,52 @@
+// Server-side helpers for the admin console. The API checks every permission again;
+// these checks only decide what to show.
+import { redirect } from 'next/navigation';
+import type { AdminPermission } from '@elite/shared';
+import { api, getMe } from './api';
+
+export const PERMISSION_LABELS: Record<AdminPermission, { title: string; help: string }> = {
+  'studios.manage': { title: 'Manage studios', help: 'Add and edit studios, publish and suspend them' },
+  'studios.review': { title: 'Review studios', help: 'Approve or reject studios that owners submit' },
+  'areas.manage': { title: 'Manage areas', help: 'Add, rename and switch off areas' },
+  'owners.manage': { title: 'Manage owners', help: 'Add studio owners by phone number' },
+  'admins.manage': { title: 'Manage admins', help: 'Add admins and choose their permissions (super admin)' },
+};
+
+export interface MenuItem {
+  href: string;
+  label: string;
+  icon: string;
+  /** Shown if the admin has any of these; empty = every admin. */
+  anyOf: AdminPermission[];
+}
+
+export const ADMIN_MENU: MenuItem[] = [
+  { href: '/admin', label: 'Dashboard', icon: '📊', anyOf: [] },
+  { href: '/admin/studios', label: 'Studios', icon: '🏢', anyOf: ['studios.manage', 'studios.review'] },
+  { href: '/admin/review', label: 'Review queue', icon: '✅', anyOf: ['studios.review'] },
+  { href: '/admin/areas', label: 'Areas', icon: '📍', anyOf: ['areas.manage'] },
+  { href: '/admin/owners', label: 'Owners', icon: '👤', anyOf: ['owners.manage', 'studios.manage'] },
+  { href: '/admin/admins', label: 'Admins', icon: '🔐', anyOf: ['admins.manage'] },
+];
+
+export const has = (perms: AdminPermission[], ...anyOf: AdminPermission[]) =>
+  anyOf.length === 0 || anyOf.some((p) => perms.includes(p));
+
+/** The signed-in admin and their permissions, or a redirect away. */
+export async function getAdmin(next = '/admin') {
+  const me = await getMe();
+  if (!me) redirect(`/signin?next=${encodeURIComponent(next)}`);
+  if (me.role !== 'admin') return { me, permissions: null };
+  const { permissions } = await api<{ permissions: AdminPermission[] }>('/api/admin/me');
+  return { me, permissions };
+}
+
+/** Use at the top of a page: sends admins without the permission back to the dashboard. */
+export async function requirePagePermission(path: string, ...anyOf: AdminPermission[]) {
+  const { permissions } = await getAdmin(path);
+  if (!permissions || !has(permissions, ...anyOf)) redirect('/admin?error=' + encodeURIComponent('You do not have permission for that page'));
+  return permissions;
+}
+
+/** Message passed back after a form action (?ok=... or ?error=...). */
+export type Flash = { ok?: string; error?: string };

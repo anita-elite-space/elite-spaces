@@ -1,0 +1,137 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import type { SpaceDetail } from '@elite/shared';
+import { api, ApiError, getMe } from '@/lib/api';
+import { istToday, minutesLabel, rupees, SPACE_TYPE_EMOJI, SPACE_TYPE_LABELS } from '@/lib/format';
+import { BookingPicker } from '@/components/BookingPicker';
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const POLICY_TEXT: Record<string, string> = {
+  flexible: 'Flexible: full refund until 24 hours before the start.',
+  moderate: 'Moderate: full refund until 48 hours before, 50% until 24 hours before.',
+  strict: 'Strict: full refund until 7 days before the start.',
+};
+
+async function loadSpace(slug: string): Promise<SpaceDetail> {
+  try {
+    return await api<SpaceDetail>(`/api/spaces/${encodeURIComponent(slug)}`, { auth: false });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) notFound();
+    throw e;
+  }
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const space = await loadSpace((await params).slug);
+  return { title: `${space.name}, ${space.locality}`, description: space.description ?? undefined };
+}
+
+export default async function SpacePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const [space, me] = await Promise.all([loadSpace(slug), getMe()]);
+  const [cover, ...rest] = space.photos;
+
+  return (
+    <div className="container section stack" style={{ gap: 24 }}>
+      <div>
+        <span className={`chip type-${space.spaceType}`} style={{ marginBottom: 10 }}>
+          {SPACE_TYPE_EMOJI[space.spaceType]} {SPACE_TYPE_LABELS[space.spaceType]} studio
+        </span>
+        <h1 style={{ marginBottom: 4 }}>{space.name}</h1>
+        <p className="muted" style={{ margin: 0 }}>
+          📍 {space.locality}, {space.city}
+          {space.ratingAvg !== null && <span className="rating">{` · ★ ${space.ratingAvg.toFixed(1)} (${space.ratingCount} reviews)`}</span>}
+        </p>
+      </div>
+
+      {cover && (
+        <div className="gallery">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={cover.url} alt={space.name} />
+          {rest.length > 0 && (
+            <div className="side">
+              {rest.slice(0, 2).map((p) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={p.url} src={p.url} alt="" loading="lazy" />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="detail">
+        <div className="stack" style={{ gap: 28 }}>
+          <section>
+            <h2>About this space</h2>
+            <p style={{ whiteSpace: 'pre-line' }}>{space.description ?? 'No description yet.'}</p>
+            <p className="faint" style={{ margin: 0 }}>{space.address}</p>
+          </section>
+
+          {space.equipment.length > 0 && (
+            <section>
+              <h2>Equipment</h2>
+              <ul className="list-plain">
+                {space.equipment.map((e) => (
+                  <li key={e.name}>
+                    {e.name}
+                    {e.quantity > 1 && <span className="faint"> × {e.quantity}</span>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {space.rules.length > 0 && (
+            <section>
+              <h2>House rules</h2>
+              <ul className="list-plain">
+                {space.rules.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section>
+            <h2>Opening hours</h2>
+            <div className="hours">
+              {DAYS.map((d, i) => {
+                const h = space.openingHours.filter((o) => o.weekday === i);
+                return (
+                  <div key={d} style={{ display: 'contents' }}>
+                    <span className="muted">{d}</span>
+                    <span>{h.length ? h.map((o) => `${o.open}–${o.close}`).join(', ') : 'Closed'}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section>
+            <h2>Booking details</h2>
+            <ul className="list-plain">
+              <li>Minimum booking: {minutesLabel(space.minBookingMinutes)}</li>
+              {space.bufferMinutes > 0 && <li>{space.bufferMinutes} min cleaning gap after each booking</li>}
+              <li>{space.instantBook ? 'Instant book: confirmed as soon as you pay' : 'Request to book: the studio confirms your request'}</li>
+              <li>Cancellation: {POLICY_TEXT[space.cancellationPolicy]}</li>
+            </ul>
+          </section>
+        </div>
+
+        <aside className="booking-panel card stack">
+          <div className="price" style={{ fontSize: '1.4rem' }}>
+            {rupees(space.pricePerHourPaise)} <small>/ hour</small>
+          </div>
+          <BookingPicker
+            spaceId={space.id}
+            pricePerHourPaise={space.pricePerHourPaise}
+            minBookingMinutes={space.minBookingMinutes}
+            initialDate={istToday(1)}
+            signedIn={Boolean(me)}
+            returnTo={`/spaces/${space.slug}`}
+          />
+        </aside>
+      </div>
+    </div>
+  );
+}

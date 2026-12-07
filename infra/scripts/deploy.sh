@@ -12,5 +12,7 @@ npm ci
 npm run build -w @elite/shared
 npm run build -w @elite/api
 if [ -f apps/web/package.json ]; then npm run build -w @elite/web; fi
-# apply any new SQL files from database/migrations in order (keep a record of the last applied file)
+# Apply new files from database/migrations (each runs once; recorded in schema_migrations).
+# Reads DB_* from apps/api/.env on the server. Never run db:load on a server: it drops databases.
+npm run db:migrate
 pm2 reload infra/pm2/ecosystem.config.js

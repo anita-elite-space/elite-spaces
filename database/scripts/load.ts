@@ -9,6 +9,7 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import mysql from 'mysql2/promise';
+import { applyMigrations } from './migrations';
 
 const DEV_DB = process.env.DB_NAME ?? 'elite_spaces';
 const TEST_DB = process.env.DB_NAME_TEST ?? `${DEV_DB}_test`;
@@ -30,6 +31,12 @@ async function tableNames(conn: mysql.Connection, dbName: string): Promise<strin
 }
 
 async function main() {
+  // This script DROPS databases. It must never run against a server database.
+  if (process.env.NODE_ENV === 'production') throw new Error('Refusing to run db:load with NODE_ENV=production');
+  const host = process.env.DB_HOST ?? '127.0.0.1';
+  if (!['127.0.0.1', 'localhost', '::1'].includes(host)) {
+    throw new Error(`Refusing to run db:load against non-local host "${host}". Use db:migrate on servers.`);
+  }
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST ?? '127.0.0.1',
     port: Number(process.env.DB_PORT ?? 3306),
@@ -50,14 +57,16 @@ async function main() {
     } else {
       await conn.query(`DROP DATABASE IF EXISTS \`${DEV_DB}\``);
       await conn.query(readSql('schema.sql', DEV_DB));
+      const applied = await applyMigrations(conn, DEV_DB);
       await conn.query(readSql('seeds/seed.sql', DEV_DB));
-      console.log(`${DEV_DB}: schema and seed loaded.`);
+      console.log(`${DEV_DB}: schema, ${applied.length} migration(s) and seed loaded.`);
     }
 
     // Test database: always recreated from schema only; tests insert their own rows.
     await conn.query(`DROP DATABASE IF EXISTS \`${TEST_DB}\``);
     await conn.query(readSql('schema.sql', TEST_DB));
-    console.log(`${TEST_DB}: schema loaded.`);
+    const testApplied = await applyMigrations(conn, TEST_DB);
+    console.log(`${TEST_DB}: schema and ${testApplied.length} migration(s) loaded.`);
 
     for (const db of [DEV_DB, TEST_DB]) {
       const tables = await tableNames(conn, db);

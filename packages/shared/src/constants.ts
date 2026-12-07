@@ -2,6 +2,17 @@ export const BOOKING_STATUSES = ['held', 'awaiting_owner', 'confirmed', 'complet
 export const SPACE_TYPES = ['dance', 'music', 'podcast', 'photo', 'fitness', 'workshop', 'other'] as const;
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export const LANGUAGES = ['en', 'hi', 'mr'] as const;
+export const SPACE_STATUSES = ['draft', 'pending_review', 'verified', 'suspended'] as const;
+
+/** Admin permissions. `admins.manage` makes someone a super admin (can manage other admins). */
+export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'admins.manage'] as const;
+
+/** Listing limits for owners. */
+export const MAX_SPACE_PHOTOS = 10;
+export const MAX_EQUIPMENT_ITEMS = 30;
+export const MAX_SPACE_RULES = 20;
+export const MIN_PRICE_PER_HOUR_PAISE = 10_000; // Rs 100
+export const MAX_PRICE_PER_HOUR_PAISE = 10_000_000; // Rs 1,00,000
 
 /** Display time zone. All times are stored in UTC. */
 export const DISPLAY_TIME_ZONE = 'Asia/Kolkata';
