@@ -27,9 +27,12 @@ export async function startTestApp(): Promise<TestContext> {
   // Safety net: never wipe a database that is not a test database.
   const [[{ db }]] = (await pool.query('SELECT DATABASE() AS db')) as unknown as [[{ db: string }]];
   if (!db.endsWith('_test')) throw new Error(`Refusing to run tests against database "${db}"`);
-  await pool.query('DELETE FROM refresh_tokens');
-  await pool.query('DELETE FROM otp_codes');
-  await pool.query('DELETE FROM users');
+  for (const table of [
+    'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
+    'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'users',
+  ]) {
+    await pool.query(`DELETE FROM ${table}`);
+  }
 
   const server: Server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -62,4 +65,63 @@ export async function post(ctx: TestContext, path: string, body: unknown, header
 export async function get(ctx: TestContext, path: string, headers: Record<string, string> = {}) {
   const res = await fetch(ctx.baseUrl + path, { headers });
   return { status: res.status, body: await res.json() };
+}
+
+// ---------------------------------------------------------------- fixtures
+
+export type TestRole = 'renter' | 'owner' | 'admin';
+
+/** Inserts a user directly and returns a valid access token for them. */
+export async function createUser(ctx: TestContext, role: TestRole = 'renter') {
+  const { env } = await import('../src/config/env');
+  const jwt = (await import('jsonwebtoken')).default;
+  const [res] = (await ctx.db.execute('INSERT INTO users (phone, role) VALUES (?, ?)', [`+91${randomPhone()}`, role])) as any;
+  const id = Number(res.insertId);
+  const token = jwt.sign({ id, role }, env.JWT_ACCESS_SECRET, { algorithm: 'HS256', expiresIn: 900 });
+  return { id, token, auth: { authorization: `Bearer ${token}` } };
+}
+
+export interface SpaceFixture {
+  name?: string;
+  locality?: string;
+  spaceType?: string;
+  pricePerHourPaise?: number;
+  minBookingMinutes?: number;
+  bufferMinutes?: number;
+  status?: 'draft' | 'pending_review' | 'verified' | 'suspended';
+  open?: string; // local time, every day
+  close?: string;
+}
+
+/** Inserts a space (verified, open 07:00-22:00 every day by default) owned by ownerId. */
+export async function createSpace(ctx: TestContext, ownerId: number, f: SpaceFixture = {}) {
+  const slug = `space-${crypto.randomUUID().slice(0, 8)}`;
+  const [res] = (await ctx.db.execute(
+    `INSERT INTO spaces (owner_id, name, slug, space_type, locality, address, price_per_hour_paise,
+                         min_booking_minutes, buffer_minutes, status)
+     VALUES (?, ?, ?, ?, ?, 'Test address', ?, ?, ?, ?)`,
+    [
+      ownerId, f.name ?? 'Test Studio', slug, f.spaceType ?? 'dance', f.locality ?? 'Baner',
+      f.pricePerHourPaise ?? 60_000, f.minBookingMinutes ?? 60, f.bufferMinutes ?? 0, f.status ?? 'verified',
+    ],
+  )) as any;
+  const id = Number(res.insertId);
+  for (let weekday = 0; weekday < 7; weekday++) {
+    await ctx.db.execute('INSERT INTO availability_rules (space_id, weekday, open_time, close_time) VALUES (?, ?, ?, ?)', [
+      id, weekday, f.open ?? '07:00', f.close ?? '22:00',
+    ]);
+  }
+  return { id, slug };
+}
+
+/** A local (Asia/Kolkata) date N days from today, "YYYY-MM-DD". */
+export function futureDate(daysAhead: number): string {
+  return new Date(Date.now() + 330 * 60_000 + daysAhead * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** ISO UTC timestamp of a local (Asia/Kolkata) date and "HH:MM". */
+export function istIso(date: string, hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  const [y, mo, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, mo - 1, d, h, m) - 330 * 60_000).toISOString();
 }

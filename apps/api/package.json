@@ -4,14 +4,20 @@
   "private": true,
   "main": "dist/server.js",
   "scripts": {
+    "build:shared": "npm run build --prefix ../../packages/shared",
+    "predev": "npm run build:shared",
     "dev": "tsx watch src/server.ts",
+    "prebuild": "npm run build:shared",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
+    "pretypecheck": "npm run build:shared",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --import tsx \"tests/**/*.test.ts\"",
+    "pretest": "npm run build:shared",
+    "test": "node --test --test-concurrency=1 --import tsx \"tests/**/*.test.ts\"",
     "db:load": "tsx ../../database/scripts/load.ts"
   },
   "dependencies": {
+    "@elite/shared": "0.1.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",

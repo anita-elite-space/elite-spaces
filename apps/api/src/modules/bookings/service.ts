@@ -1,15 +1,202 @@
-import { withTransaction } from '../../config/db';
+// Business logic for bookings. Keep SQL here, not in routes.
+import crypto from 'node:crypto';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import {
+  BOOKING_WINDOW_DAYS,
+  COMMISSION_PERCENT,
+  HOLD_MINUTES,
+  MAX_ACTIVE_HOLDS_PER_USER,
+  type BookingView,
+} from '@elite/shared';
+import { pool, withTransaction } from '../../config/db';
+import { HttpError } from '../../middleware/error';
+import type { AuthUser } from '../../middleware/auth';
+import { bookingAmounts, isSlotAligned, occupiedSlots } from '../../utils/slots';
+import { addMinutes, utcToIst } from '../../utils/time';
+
+export interface HoldInput {
+  userId: number;
+  spaceId: number;
+  startsAt: Date;
+  durationMinutes: number;
+}
 
 /**
  * Double-booking guard (MySQL has no range exclusion constraint):
  * every booking owns 30-minute rows in booking_slots with PRIMARY KEY (space_id, slot_start),
  * so inserting an overlapping slot fails with ER_DUP_ENTRY and the whole transaction rolls back.
+ * The space row is also locked (FOR UPDATE), so holds for one space are processed one at a time;
+ * the primary key remains the final guarantee.
  */
-export async function createHold(_input: { renterId: number; spaceId: number; startsAtUtc: Date; endsAtUtc: Date }) {
-  return withTransaction(async (_conn) => {
-    // 1. SELECT ... FROM spaces WHERE id = ? FOR UPDATE   (validates price, min length, opening hours)
-    // 2. INSERT INTO bookings (status = 'held', hold_expires_at = NOW() + 10 minutes)
-    // 3. INSERT one booking_slots row per 30 minutes; catch ER_DUP_ENTRY -> 409 slot_taken
-    throw new Error('not implemented');
+export async function createHold(input: HoldInput): Promise<BookingView> {
+  const { userId, spaceId, startsAt, durationMinutes } = input;
+  const endsAt = addMinutes(startsAt, durationMinutes);
+
+  if (!isSlotAligned(startsAt)) throw new HttpError(400, 'Start time must be on the hour or half hour', 'invalid_start');
+  if (startsAt.getTime() <= Date.now()) throw new HttpError(400, 'Start time must be in the future', 'start_in_past');
+  if (startsAt.getTime() > Date.now() + BOOKING_WINDOW_DAYS * 86_400_000) {
+    throw new HttpError(400, `Bookings open ${BOOKING_WINDOW_DAYS} days ahead`, 'too_far_ahead');
+  }
+  const local = utcToIst(startsAt);
+  const startMin = local.minutes;
+  const endMin = startMin + durationMinutes;
+  if (endMin > 24 * 60) throw new HttpError(400, 'Bookings cannot cross midnight', 'crosses_midnight');
+
+  const publicId = await withTransaction(async (conn) => {
+    const [spaces] = await conn.query<RowDataPacket[]>(
+      `SELECT id, owner_id, status, price_per_hour_paise, min_booking_minutes, buffer_minutes
+         FROM spaces WHERE id = ? FOR UPDATE`,
+      [spaceId],
+    );
+    const space = spaces[0];
+    if (!space || space.status !== 'verified') throw new HttpError(404, 'Space not found', 'space_not_found');
+    if (Number(space.owner_id) === userId) throw new HttpError(403, 'You cannot book your own space', 'own_space');
+    if (durationMinutes < Number(space.min_booking_minutes)) {
+      throw new HttpError(400, `Minimum booking is ${space.min_booking_minutes} minutes`, 'below_minimum');
+    }
+
+    const [[holds]] = await conn.query<RowDataPacket[]>(
+      "SELECT COUNT(*) AS n FROM bookings WHERE renter_id = ? AND status = 'held' AND hold_expires_at > UTC_TIMESTAMP()",
+      [userId],
+    );
+    if (Number(holds.n) >= MAX_ACTIVE_HOLDS_PER_USER) {
+      throw new HttpError(429, 'You have too many bookings waiting for payment', 'too_many_holds');
+    }
+
+    // Must fit entirely inside one opening-hours rule for that local weekday.
+    const [rules] = await conn.query<RowDataPacket[]>(
+      `SELECT 1 FROM availability_rules
+        WHERE space_id = ? AND weekday = ? AND TIME_TO_SEC(open_time) <= ? AND TIME_TO_SEC(close_time) >= ?
+        LIMIT 1`,
+      [spaceId, local.weekday, startMin * 60, endMin * 60],
+    );
+    if (!rules[0]) throw new HttpError(400, 'The space is closed at that time', 'outside_opening_hours');
+
+    const [blocks] = await conn.query<RowDataPacket[]>(
+      'SELECT 1 FROM availability_blocks WHERE space_id = ? AND starts_at < ? AND ends_at > ? LIMIT 1',
+      [spaceId, endsAt, startsAt],
+    );
+    if (blocks[0]) throw new HttpError(409, 'That time is not available', 'slot_taken');
+
+    const slots = occupiedSlots(startsAt, durationMinutes, Number(space.buffer_minutes));
+    // Free expired holds overlapping this time, so their slots do not block for up to a minute until the job runs.
+    await releaseExpiredHolds(conn, { spaceId, from: slots[0], to: addMinutes(slots[slots.length - 1], 1) });
+
+    const { amountPaise, commissionPaise } = bookingAmounts(Number(space.price_per_hour_paise), durationMinutes, COMMISSION_PERCENT);
+    const id = crypto.randomUUID();
+    const [res] = await conn.execute<ResultSetHeader>(
+      `INSERT INTO bookings (public_id, renter_id, space_id, starts_at, ends_at, duration_minutes,
+                             amount_paise, commission_paise, status, hold_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'held', UTC_TIMESTAMP() + INTERVAL ? MINUTE)`,
+      [id, userId, spaceId, startsAt, endsAt, durationMinutes, amountPaise, commissionPaise, HOLD_MINUTES],
+    );
+    try {
+      await conn.query('INSERT INTO booking_slots (space_id, slot_start, booking_id) VALUES ?', [
+        slots.map((s) => [spaceId, s, res.insertId]),
+      ]);
+    } catch (err) {
+      if ((err as { code?: string }).code === 'ER_DUP_ENTRY') {
+        throw new HttpError(409, 'Someone just booked that time. Please pick another slot', 'slot_taken');
+      }
+      throw err;
+    }
+    return id;
   });
+  return getBookingForUser(publicId, { id: userId, role: 'renter' });
+}
+
+/**
+ * Cancels holds whose 10 minutes have passed and deletes their slots.
+ * Optional range limits it to slots of one space in [from, to). Returns how many holds were expired.
+ */
+export async function releaseExpiredHolds(
+  conn: PoolConnection,
+  range?: { spaceId: number; from: Date; to: Date },
+): Promise<number> {
+  const [rows] = range
+    ? await conn.query<RowDataPacket[]>(
+        `SELECT DISTINCT b.id FROM bookings b JOIN booking_slots bs ON bs.booking_id = b.id
+          WHERE bs.space_id = ? AND bs.slot_start >= ? AND bs.slot_start < ?
+            AND b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP()
+          FOR UPDATE`,
+        [range.spaceId, range.from, range.to],
+      )
+    : await conn.query<RowDataPacket[]>(
+        "SELECT id FROM bookings WHERE status = 'held' AND hold_expires_at <= UTC_TIMESTAMP() LIMIT 500 FOR UPDATE",
+      );
+  const ids = rows.map((r) => Number(r.id));
+  if (ids.length === 0) return 0;
+  await conn.query(
+    `UPDATE bookings SET status = 'cancelled', cancelled_by = 'system', cancel_reason = 'hold_expired'
+      WHERE id IN (?) AND status = 'held'`,
+    [ids],
+  );
+  await conn.query('DELETE FROM booking_slots WHERE booking_id IN (?)', [ids]);
+  return ids.length;
+}
+
+// ---------------------------------------------------------------- reads
+
+/** An unexpired hold shows as 'held'; an expired one shows as 'cancelled' even before the job runs. */
+const BOOKING_COLUMNS = `
+  b.public_id, b.space_id, s.name AS space_name, s.owner_id, b.renter_id, b.starts_at, b.ends_at,
+  b.duration_minutes, b.amount_paise, b.hold_expires_at, b.created_at,
+  CASE WHEN b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP() THEN 'cancelled' ELSE b.status END AS status`;
+
+function toView(r: RowDataPacket): BookingView {
+  return {
+    id: r.public_id,
+    spaceId: Number(r.space_id),
+    spaceName: r.space_name,
+    startsAt: (r.starts_at as Date).toISOString(),
+    endsAt: (r.ends_at as Date).toISOString(),
+    durationMinutes: Number(r.duration_minutes),
+    amountPaise: Number(r.amount_paise),
+    status: r.status,
+    holdExpiresAt: r.status === 'held' && r.hold_expires_at ? (r.hold_expires_at as Date).toISOString() : null,
+    createdAt: (r.created_at as Date).toISOString(),
+  };
+}
+
+export async function listMyBookings(userId: number): Promise<BookingView[]> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT ${BOOKING_COLUMNS}
+       FROM bookings b JOIN spaces s ON s.id = b.space_id
+      WHERE b.renter_id = ?
+      ORDER BY b.starts_at DESC
+      LIMIT 100`,
+    [userId],
+  );
+  return rows.map(toView);
+}
+
+/** Visible to the renter, the space's owner and admins. Anyone else gets 404 (not 403) so ids reveal nothing. */
+export async function getBookingForUser(publicId: string, user: AuthUser): Promise<BookingView> {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT ${BOOKING_COLUMNS} FROM bookings b JOIN spaces s ON s.id = b.space_id WHERE b.public_id = ?`,
+    [publicId],
+  );
+  const r = rows[0];
+  const allowed = r && (Number(r.renter_id) === user.id || Number(r.owner_id) === user.id || user.role === 'admin');
+  if (!allowed) throw new HttpError(404, 'Booking not found', 'booking_not_found');
+  return toView(r);
+}
+
+/** Renter cancels their own hold before paying. Paid bookings are cancelled through the refund flow (payments step). */
+export async function cancelHold(publicId: string, userId: number): Promise<BookingView> {
+  await withTransaction(async (conn) => {
+    const [rows] = await conn.query<RowDataPacket[]>(
+      'SELECT id, renter_id, status FROM bookings WHERE public_id = ? FOR UPDATE',
+      [publicId],
+    );
+    const b = rows[0];
+    if (!b || Number(b.renter_id) !== userId) throw new HttpError(404, 'Booking not found', 'booking_not_found');
+    if (b.status !== 'held') throw new HttpError(409, 'Only a booking waiting for payment can be cancelled here', 'not_cancellable');
+    await conn.execute(
+      "UPDATE bookings SET status = 'cancelled', cancelled_by = 'renter', cancel_reason = 'renter_cancelled_hold' WHERE id = ?",
+      [b.id],
+    );
+    await conn.execute('DELETE FROM booking_slots WHERE booking_id = ?', [b.id]);
+  });
+  return getBookingForUser(publicId, { id: userId, role: 'renter' });
 }
