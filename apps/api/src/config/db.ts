@@ -12,6 +12,12 @@ export const pool = mysql.createPool({
   decimalNumbers: true,
 });
 
+// `timezone: 'Z'` only affects how mysql2 converts JS Dates. Also make the MySQL session UTC,
+// so CURRENT_TIMESTAMP / NOW() defaults are stored in UTC regardless of the server's time zone.
+pool.on('connection', (conn) => {
+  conn.query("SET time_zone = '+00:00'");
+});
+
 /** Run fn inside a transaction; rolls back on any error. */
 export async function withTransaction<T>(fn: (conn: mysql.PoolConnection) => Promise<T>): Promise<T> {
   const conn = await pool.getConnection();

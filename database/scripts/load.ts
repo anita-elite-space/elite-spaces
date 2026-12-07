@@ -39,6 +39,7 @@ async function main() {
     timezone: 'Z',
   });
   try {
+    await conn.query("SET time_zone = '+00:00'"); // CURRENT_TIMESTAMP defaults in seeds must be UTC
     const [[version]] = await conn.query<mysql.RowDataPacket[]>('SELECT VERSION() AS v');
     console.log(`Connected to MySQL ${version.v}`);
 

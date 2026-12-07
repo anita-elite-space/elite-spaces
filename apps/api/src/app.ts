@@ -15,6 +15,8 @@ import { uploadRoutes } from './modules/uploads/routes';
 import { userRoutes } from './modules/users/routes';
 
 export const app = express();
+// In production the API sits behind Nginx; trust its X-Forwarded-For so rate limits see real client IPs.
+if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
 app.use(helmet());
 app.use(cors({ origin: env.CORS_ORIGINS.split(','), credentials: true }));
 

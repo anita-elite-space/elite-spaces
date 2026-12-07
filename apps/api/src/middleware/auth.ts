@@ -11,7 +11,8 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   try {
-    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as unknown as AuthUser;
+    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as unknown as AuthUser;
+    if (typeof payload.id !== 'number' || !['renter', 'owner', 'admin'].includes(payload.role)) throw new Error('bad token');
     req.user = { id: payload.id, role: payload.role };
     next();
   } catch {

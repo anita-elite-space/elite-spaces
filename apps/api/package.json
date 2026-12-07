@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --import tsx tests/",
+    "test": "node --test --import tsx \"tests/**/*.test.ts\"",
     "db:load": "tsx ../../database/scripts/load.ts"
   },
   "dependencies": {
