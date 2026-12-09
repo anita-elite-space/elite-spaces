@@ -1,7 +1,7 @@
 # Elite Talent – Business Rules
 
 Source of truth for the talent marketplace. CLAUDE.md lists the rules the code must never break;
-this file has the full detail. Last updated: 2026-12-09.
+this file has the full detail. Last updated: 2026-12-09 (section 20 added).
 
 ## 1. What we are
 Elite Talent is a MANAGED talent marketplace. We connect customers with verified
@@ -192,3 +192,95 @@ the booking is rescheduled or a credit note is issued.
 New enquiry, quote sent, payment received, booking confirmed, balance reminder,
 event reminder 24 hours before, event completed, payout sent, review request,
 verification approved, rejected or changes requested, warnings and suspensions.
+
+## 20. Additional features
+Status: planned. None of these are built yet (as of 2026-12-09).
+
+### Get Matched (concierge request)
+- The customer can submit an event brief (event type, date, city, budget, style, mood)
+  instead of searching.
+- Our team sends a shortlist of 3 suitable, available talents within 6 working hours.
+- The customer picks one, and the normal booking flow continues.
+
+### Event packages
+- Admin creates bundles (e.g. Sangeet Package = choreographer + 6 rehearsals + DJ +
+  anchor) with one combined price.
+- Packages can be customised (add/remove talent or rehearsals) and re-quoted.
+- Our margin on packages is set per package.
+
+### Pre-booking video audition
+- The customer can request a 10-minute video call with a shortlisted talent, hosted
+  inside the platform. Contact details stay hidden.
+- Limit: 2 free calls per enquiry. After that, a small fee that is adjusted against the
+  booking.
+
+### Talent levels and rewards
+- New (0–4 bookings): 20% commission
+- Rising (5–19 bookings, rating 4.3+): 18% commission + priority in search
+- Top Rated (20+ bookings, rating 4.6+): 15% commission + "Top Rated" badge +
+  first access to premium gigs
+- A level is reviewed every month and can drop if the rating or reliability falls.
+
+### Group / team profiles
+- A team leader creates a team profile and adds members (each member must be ID
+  verified).
+- The customer books the team as one unit.
+- The payout is split among members by the shares the leader set.
+
+### Open gigs board
+- Admin can post event requirements to matching verified talent.
+- Talent apply with their price; admin selects and sends the best options to the customer.
+
+### Replacement guarantee
+- Bookings above ₹50,000 automatically get a standby backup talent.
+- If the main talent cancels or doesn't show up, the backup is sent at no extra cost.
+
+### Event-day check-in and safety
+- The talent must check in at the venue (location + photo) at least 30 minutes
+  before the performance.
+- If there's no check-in 1 hour before, the coordinator is alerted and the backup is
+  activated.
+- Talent have an SOS button that alerts our team immediately during an event.
+
+### Corporate accounts
+- Companies can register with GST details, add multiple team members, and get monthly
+  consolidated invoices.
+- Yearly contracts with fixed rates and priority booking.
+
+### Add-ons
+- Customers can add equipment (sound, lights, stage, costumes), extra rehearsals,
+  and an event highlight video to a booking.
+- Add-ons are provided by our verified vendors; we keep a margin.
+
+### Referral and partner program
+- Customer referral: both sides get booking credit after the first completed booking.
+- Talent referral: the referring talent gets a bonus after the new talent's
+  first completed booking.
+- Partners (wedding planners, venues, event companies) earn a commission on bookings
+  they refer, tracked with a unique partner code.
+
+### Dynamic and peak pricing
+- Admin marks peak dates (wedding season, Dec 31, Diwali, Navratri).
+- On peak dates, talent may charge up to 30% above their normal price, and this is
+  shown clearly in the quote.
+- Last-minute bookings (under 72 hours) have an urgent booking fee.
+
+### Workshops and classes
+- Verified talent can list workshops or classes (e.g. sangeet dance training,
+  DJ basics).
+- Customers pay through the platform; we keep a commission.
+- Classes can be held in Elite Spaces partner studios.
+
+### Showcase feed
+- A short-video feed of verified talent performances (watermarked, no contact info),
+  where customers can like, save and request booking.
+
+### Languages
+- The app is available in English, Hindi and Marathi.
+
+### Open questions to settle before building section 20
+- How commissions combine: level rates (20/18/15%) vs the 15% repeat-customer rate (section 12) vs the
+  0% launch offer (section 9). Assumed: the lowest applicable rate wins. Confirm.
+- "Top Rated" is a performance level, separate from the verification badges (✅ ID Verified / ⭐ Pro / 👑 Elite). Confirm.
+- Video calls and check-in location need outside services (video calling provider, maps) and their costs.
+- Check-in location is collected only at check-in time for that booking (DPDP: collect only what is needed).
