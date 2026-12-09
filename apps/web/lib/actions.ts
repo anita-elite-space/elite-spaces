@@ -3,7 +3,7 @@
 // Next.js checks the request origin, which protects these from cross-site form posts (CSRF).
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { CITIES, EVENT_TYPES, TALENT_AGREEMENT_VERSION, TALENT_CATEGORIES, type BookingView, type SpaceAvailability } from '@elite/shared';
+import { CITIES, EVENT_TYPES, TALENT_AGREEMENT_VERSION, TALENT_CATEGORIES, type BookingView, type ShowcaseItem, type SpaceAvailability } from '@elite/shared';
 import { api, ApiError } from './api';
 import { rupeesToPaise } from './format';
 import { clearSession, REFRESH_COOKIE, writeSession, type TokenPair } from './session';
@@ -327,4 +327,24 @@ export async function withdrawGigAction(f: FormData) {
     target = toGigs('error', err.message, gigId);
   }
   redirect(target);
+}
+
+// ---------------------------------------------------------------- Showcase feed
+
+const validMediaId = (id: number) => Number.isSafeInteger(id) && id > 0;
+
+export async function loadShowcaseAction(page: number, category?: string) {
+  const p = Math.min(Math.max(Math.trunc(page) || 1, 1), 500);
+  const c = category && (TALENT_CATEGORIES as readonly string[]).includes(category) ? category : undefined;
+  return run(() => api<{ items: ShowcaseItem[]; hasMore: boolean }>(`/api/showcase?page=${p}${c ? `&category=${c}` : ''}`));
+}
+
+export async function setLikeAction(mediaId: number, on: boolean) {
+  if (!validMediaId(mediaId)) return { ok: false as const, code: 'bad_id', message: 'Video not found' };
+  return run(() => api<{ liked: boolean; likeCount: number }>(`/api/showcase/${mediaId}/like`, { method: on ? 'POST' : 'DELETE' }));
+}
+
+export async function setSaveAction(mediaId: number, on: boolean) {
+  if (!validMediaId(mediaId)) return { ok: false as const, code: 'bad_id', message: 'Video not found' };
+  return run(() => api<{ saved: boolean }>(`/api/showcase/${mediaId}/save`, { method: on ? 'POST' : 'DELETE' }));
 }

@@ -64,6 +64,7 @@ function toMedia(r: RowDataPacket): TalentMediaItem {
     durationSeconds: r.duration_seconds === null ? null : Number(r.duration_seconds),
     status: r.status,
     reviewNote: r.review_note ?? null,
+    showcaseHidden: false,
     createdAt: (r.created_at as Date).toISOString(),
   };
 }

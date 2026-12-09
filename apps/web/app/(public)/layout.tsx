@@ -12,6 +12,7 @@ export default async function PublicLayout({ children }: { children: React.React
           <Logo />
           <nav className="nav">
             <Link href="/spaces">Studios</Link>
+            <Link href="/showcase">▶ Showcase</Link>
             <Link href="/talent" className="nav-new">
               Talent <span className="new-dot">New</span>
             </Link>

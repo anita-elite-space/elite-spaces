@@ -171,7 +171,7 @@ export default async function TalentProfilePage({ params }: Params) {
             </section>
           </div>
 
-          <aside className="booking-panel card stack interest-panel">
+          <aside id="book" className="booking-panel card stack interest-panel">
             <h3 style={{ margin: 0 }}>Book {name} for your event</h3>
             <p className="faint" style={{ margin: 0 }}>
               All bookings, payments and messages go through Elite Spaces. Our team checks availability and sends you a quote.

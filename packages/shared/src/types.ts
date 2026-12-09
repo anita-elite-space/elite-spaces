@@ -285,6 +285,8 @@ export interface TalentMediaItem {
   durationSeconds: number | null;
   status: 'processing' | 'pending' | 'approved' | 'rejected' | 'failed' | 'replaced';
   reviewNote: string | null;
+  /** Videos only: kept out of the Showcase feed by an admin. */
+  showcaseHidden: boolean;
   createdAt: string;
 }
 
@@ -403,5 +405,21 @@ export interface AdminGig extends Omit<TalentGig, 'myApplication'> {
   matchRequestId: number | null;
   applicationCount: number;
   applications: GigApplication[];
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------- Showcase feed
+
+/** A short, approved, watermarked performance video in the feed. Public talent data only. */
+export interface ShowcaseItem {
+  mediaId: number;
+  talent: TalentSummary;
+  durationSeconds: number | null;
+  width: number | null;
+  height: number | null;
+  likeCount: number;
+  /** For the signed-in viewer (false when signed out). */
+  liked: boolean;
+  saved: boolean;
   createdAt: string;
 }

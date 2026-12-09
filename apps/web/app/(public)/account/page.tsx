@@ -73,6 +73,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <div className="account-links">
             <Link href="/bookings">📅 My bookings</Link>
             <Link href="/me/matches">🎯 My match requests</Link>
+            <Link href="/me/saved">🔖 Saved videos</Link>
             {me.role !== 'admin' && <Link href="/me/talent">🌟 My talent profile</Link>}
             {me.role === 'admin' && <Link href="/admin">🛠️ Admin console</Link>}
             <Link href="/privacy">🔒 Privacy policy</Link>

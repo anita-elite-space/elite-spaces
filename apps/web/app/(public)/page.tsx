@@ -167,6 +167,7 @@ export default async function HomePage() {
             <div className="row">
               <Link href="/talent/match" className="btn btn-white">🎯 Get Matched</Link>
               <Link href="/talent" className="btn btn-glass">Browse talent →</Link>
+              <Link href="/showcase" className="btn btn-glass">▶ Watch performances</Link>
             </div>
           </div>
           {talent && talent.items.length > 0 ? (

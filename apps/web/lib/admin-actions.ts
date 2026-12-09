@@ -436,3 +436,14 @@ export async function selectGigAction(f: FormData) {
     api(`/api/admin/gigs/${gigId}/select`, { method: 'POST', body: { items } }),
   );
 }
+
+// ---------------------------------------------------------------- Showcase switch
+
+export async function toggleShowcaseAction(f: FormData) {
+  const talentId = id(f);
+  const mediaId = id(f, 'mediaId');
+  const show = str(f, 'show') === 'true';
+  await finish(`/admin/talent/${talentId}#portfolio`, show ? 'Video is back in the Showcase feed' : 'Video kept out of the Showcase feed', () =>
+    api(`/api/admin/talent-media/${mediaId}/showcase`, { method: 'PUT', body: { show } }),
+  );
+}

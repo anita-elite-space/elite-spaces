@@ -184,6 +184,8 @@ async function purgeOne(conn: PoolConnection, userId: number): Promise<string[]>
     'UPDATE match_requests SET venue = NULL, style = NULL, mood = NULL, notes = NULL, customer_comment = NULL WHERE user_id = ?',
     [userId],
   );
+  await conn.execute('DELETE FROM showcase_likes WHERE user_id = ?', [userId]);
+  await conn.execute('DELETE FROM showcase_saves WHERE user_id = ?', [userId]);
   await conn.execute('DELETE FROM refresh_tokens WHERE user_id = ?', [userId]);
   await conn.execute('DELETE FROM device_tokens WHERE user_id = ?', [userId]);
   await conn.execute('DELETE FROM notifications WHERE user_id = ?', [userId]);

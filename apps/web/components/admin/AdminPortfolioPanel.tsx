@@ -1,5 +1,6 @@
 import { MAX_PORTFOLIO_PHOTOS, MAX_PORTFOLIO_VIDEOS, type TalentMediaItem } from '@elite/shared';
-import { deleteMediaAction, reviewMediaAction } from '@/lib/admin-actions';
+import { deleteMediaAction, reviewMediaAction, toggleShowcaseAction } from '@/lib/admin-actions';
+import { SHOWCASE_MAX_SECONDS } from '@elite/shared';
 
 const STATUS: Record<string, { text: string; tone: string }> = {
   processing: { text: 'Adding watermark…', tone: 'badge-warn' },
@@ -56,6 +57,18 @@ export function AdminPortfolioPanel({ talentId, items }: { talentId: number; ite
                         {m.status !== 'rejected' && <button className="btn btn-danger btn-small" type="submit" name="decision" value="reject">Reject</button>}
                       </div>
                     </form>
+                  )}
+                  {m.kind === 'video' && m.status === 'approved' && (
+                    m.durationSeconds !== null && m.durationSeconds <= SHOWCASE_MAX_SECONDS ? (
+                      <form action={toggleShowcaseAction}>
+                        <input type="hidden" name="id" value={talentId} />
+                        <input type="hidden" name="mediaId" value={m.id} />
+                        <input type="hidden" name="show" value={String(m.showcaseHidden)} />
+                        <button className="linklike" type="submit">{m.showcaseHidden ? '▶ Show in Showcase' : '⏸ Keep out of Showcase'}</button>
+                      </form>
+                    ) : (
+                      <span className="faint">Over {SHOWCASE_MAX_SECONDS}s: not in Showcase</span>
+                    )
                   )}
                   {m.status !== 'processing' && (
                     <form action={deleteMediaAction}>

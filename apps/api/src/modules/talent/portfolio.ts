@@ -31,7 +31,7 @@ const ACTIVE = "('processing', 'pending', 'approved')";
 export type Uploader = { kind: 'talent'; userId: number } | { kind: 'admin'; adminId: number };
 const actorId = (u: Uploader) => (u.kind === 'talent' ? u.userId : u.adminId);
 
-const MEDIA_COLUMNS = 'id, kind, mime_type, size_bytes, duration_seconds, status, review_note, created_at';
+const MEDIA_COLUMNS = 'id, kind, mime_type, size_bytes, duration_seconds, status, review_note, showcase_hidden, created_at';
 
 export function toMediaItem(r: RowDataPacket): TalentMediaItem {
   return {
@@ -42,6 +42,7 @@ export function toMediaItem(r: RowDataPacket): TalentMediaItem {
     durationSeconds: r.duration_seconds === null ? null : Number(r.duration_seconds),
     status: r.status,
     reviewNote: r.review_note ?? null,
+    showcaseHidden: Boolean(r.showcase_hidden),
     createdAt: (r.created_at as Date).toISOString(),
   };
 }

@@ -17,6 +17,7 @@ import { localityRoutes } from './modules/localities/routes';
 import { talentRoutes } from './modules/talent/routes';
 import { matchRoutes } from './modules/matches/routes';
 import { gigRoutes } from './modules/gigs/routes';
+import { showcaseRoutes } from './modules/showcase/routes';
 
 export const app = express();
 // Nginx and the website's server run on the same machine and pass the visitor's IP in X-Forwarded-For.
@@ -40,6 +41,7 @@ app.use('/api/spaces', spaceRoutes);
 app.use('/api/talent', talentRoutes);
 app.use('/api/matches', matchRoutes);
 app.use('/api/gigs', gigRoutes);
+app.use('/api/showcase', showcaseRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/reviews', reviewRoutes);

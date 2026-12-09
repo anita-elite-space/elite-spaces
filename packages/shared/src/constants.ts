@@ -57,6 +57,9 @@ export const MAX_AUDITION_SECONDS = 90;
 export const MAX_PORTFOLIO_PHOTOS = 10;
 export const MAX_PORTFOLIO_VIDEOS = 3;
 export const MAX_PORTFOLIO_VIDEO_SECONDS = 180;
+/** Showcase feed: approved portfolio videos up to this length (decision 2026-12-09). */
+export const SHOWCASE_MAX_SECONDS = 60;
+export const SHOWCASE_PAGE_SIZE = 8;
 export const ENQUIRY_STATUSES = ['new', 'contacted', 'closed'] as const;
 export const MAX_TALENT_VIDEOS = 10;
 

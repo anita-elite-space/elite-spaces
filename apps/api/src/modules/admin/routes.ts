@@ -40,6 +40,8 @@ import * as verification from '../talent/verification';
 import * as portfolio from '../talent/portfolio';
 import * as matches from '../matches/service';
 import * as gigs from '../gigs/service';
+import * as showcase from '../showcase/service';
+import { z } from 'zod';
 import { adminGigQuerySchema, gigCreateSchema, gigUpdateSchema, selectSchema } from '../gigs/schema';
 import { adminMatchQuerySchema, closeSchema, shortlistSchema } from '../matches/schema';
 import { MAX_IMAGE_BYTES, MAX_PORTFOLIO_PHOTOS, MAX_VIDEO_BYTES } from '@elite/shared';
@@ -216,6 +218,12 @@ adminRoutes.post(
 
 adminRoutes.post('/talent-media/:mediaId/review', can('talent.manage'), validateBody(decisionSchema), asyncHandler(async (req, res) => {
   res.json(await portfolio.reviewItem(me(req), parseId(req.params.mediaId, 'File'), req.body.decision, req.body.reason));
+}));
+
+/** Keep an approved video in or out of the Showcase feed. */
+adminRoutes.put('/talent-media/:mediaId/showcase', can('talent.manage'), validateBody(z.object({ show: z.boolean() }).strict()), asyncHandler(async (req, res) => {
+  await showcase.setShowcaseVisibility(me(req), parseId(req.params.mediaId, 'File'), req.body.show);
+  res.status(204).end();
 }));
 
 adminRoutes.delete('/talent-media/:mediaId', can('talent.manage'), asyncHandler(async (req, res) => {
