@@ -18,3 +18,10 @@
 - Watermarks are drawn as text, so the server needs a font: on Ubuntu run `sudo apt install -y fonts-dejavu-core`
   once. Portfolio videos are watermarked in a background queue inside the API; if the API restarts, unfinished
   videos are picked up again on start. A video that cannot be processed is marked "failed" and the talent can retry.
+
+## Account deletion
+- People delete their account from `/account` → Delete my account. It is hidden and signed out at once; the hourly
+  job removes personal data and uploaded files 14 days later. Signing in before then cancels it.
+- Set `PHONE_HASH_SECRET` (32+ random characters) in the server `.env` once and never change it: it keys the
+  fingerprints that stop blocked talent from re-registering after deleting their account.
+- A person asking by email/phone to be deleted: ask them to use the in-app option (it proves they own the number).

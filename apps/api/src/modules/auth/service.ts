@@ -6,6 +6,7 @@ import { pool, withTransaction } from '../../config/db';
 import { env } from '../../config/env';
 import { sendSms } from '../../integrations/sms';
 import { HttpError } from '../../middleware/error';
+import { cancelDeletionOnSignIn } from '../users/service';
 import type { Role } from '../../middleware/auth';
 
 export const OTP_TTL_MINUTES = 5;
@@ -18,7 +19,7 @@ export interface AuthResult {
   accessToken: string;
   accessTokenExpiresIn: number; // seconds
   refreshToken: string;
-  user: { id: number; role: Role; isNew: boolean };
+  user: { id: number; role: Role; isNew: boolean; deletionCancelled: boolean };
 }
 
 const sha256 = (value: string) => crypto.createHash('sha256').update(value).digest('hex');
@@ -113,8 +114,13 @@ async function signIn(conn: PoolConnection, phone: string): Promise<AuthResult> 
   }
   if (!user.is_active || user.deleted_at) throw new HttpError(403, 'This account is disabled', 'account_disabled');
 
+  // The sign-in screen says "by continuing you confirm you are 18 or older": record when that was confirmed.
+  await conn.execute('UPDATE users SET age_confirmed_at = COALESCE(age_confirmed_at, UTC_TIMESTAMP()) WHERE id = ?', [user.id]);
+  // Signing in during the deletion grace period cancels the deletion.
+  const deletionCancelled = await cancelDeletionOnSignIn(conn, Number(user.id));
+
   const tokens = await issueTokens(conn, Number(user.id), user.role as Role);
-  return { ...tokens, user: { id: Number(user.id), role: user.role as Role, isNew } };
+  return { ...tokens, user: { id: Number(user.id), role: user.role as Role, isNew, deletionCancelled } };
 }
 
 /** Short-lived access token. Also used after a role change so the new role applies immediately. */

@@ -31,7 +31,7 @@ Not built yet (show only a "Notify me" or waitlist button): classes and workshop
 4. **A booking counts as paid only when the Razorpay webhook confirms it.** Verify the signature against the raw body, and ignore repeated events using the unique `razorpay_payment_id`. Never trust the app's claim that payment succeeded.
 5. **Roles are checked in the API on every request** (`renter`, `owner`, `admin`). A renter sees only their own bookings; an owner sees only bookings for their own spaces.
 6. **Secrets** live in `.env` files and the server environment, never in Git or in the mobile app. Use `.env.example` files for the variable names.
-7. **Privacy (India's DPDP Act):** collect only what is needed, keep accounts 18+, support in-app account deletion (Apple requires it), and keep a privacy policy link in the app.
+7. **Privacy (India's DPDP Act):** collect only what is needed, keep accounts 18+, support in-app account deletion (Apple requires it), and keep a privacy policy link in the app. Built: `/account` (profile) and `DELETE /api/users/me` (type DELETE): the account is hidden and signed out at once, signing in within 14 days cancels, then the hourly job `purgeDueAccounts` removes personal data and every uploaded file; booking/payment/audit rows stay without name or phone. Any new table with personal data must be added to that purge.
 
 ## Elite Talent rules that must not be broken
 Full rules: `docs/product/elite-talent-business-rules.md`. These apply to every talent feature:

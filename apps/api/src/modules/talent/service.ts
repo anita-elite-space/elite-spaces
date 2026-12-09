@@ -32,7 +32,8 @@ const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 /** Constant SQL fragments (no user input). */
 const PUBLIC_BADGES_SQL = PUBLIC_TALENT_BADGES.map((b) => `'${b}'`).join(', ');
 /** Visible to customers: admin-verified and at least ✅ ID Verified (rules sections 4 and 5). */
-const PUBLIC_WHERE = `t.status = 'verified' AND t.badge IN (${PUBLIC_BADGES_SQL})`;
+const PUBLIC_WHERE = `t.status = 'verified' AND t.badge IN (${PUBLIC_BADGES_SQL})
+  AND NOT EXISTS (SELECT 1 FROM users du WHERE du.id = t.user_id AND du.deletion_requested_at IS NOT NULL)`;
 
 const PUBLIC_COLUMNS = `
   t.id, t.slug, t.stage_name, t.first_name, t.category, t.city, t.headline, t.badge, t.experience_years,
@@ -303,7 +304,7 @@ const TRANSITIONS: Record<TalentAction, { from: readonly TalentStatus[]; to: Tal
 
 const STATUS_WORDS: Record<TalentStatus, string> = {
   draft: 'a draft', submitted: 'submitted', under_review: 'under review', verified: 'verified', rejected: 'rejected',
-  changes_requested: 'waiting for changes', suspended: 'suspended', blocked: 'blocked',
+  changes_requested: 'waiting for changes', suspended: 'suspended', blocked: 'blocked', closed: 'closed (account deleted)',
 };
 
 export async function changeStatus(adminId: number, id: number, action: TalentAction, reason?: string | null): Promise<AdminTalent> {

@@ -32,7 +32,7 @@ export async function startTestApp(): Promise<TestContext> {
   if (!db.endsWith('_test')) throw new Error(`Refusing to run tests against database "${db}"`);
   for (const table of [
     'talent_enquiries', 'talent_videos', 'talent_media', 'talent_profiles', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
-    'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'audit_log', 'admin_permissions', 'users',
+    'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'audit_log', 'admin_permissions', 'notifications', 'blocked_talent_phones', 'users',
   ]) {
     await pool.query(`DELETE FROM ${table}`);
   }

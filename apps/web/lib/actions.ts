@@ -30,7 +30,7 @@ export async function requestOtpAction(phone: string) {
 
 export async function verifyOtpAction(phone: string, code: string, next?: string): Promise<ActionResult<{ redirectTo: string }>> {
   const result = await run(() =>
-    api<TokenPair & { user: { id: number; role: string; isNew: boolean } }>('/api/auth/otp/verify', {
+    api<TokenPair & { user: { id: number; role: string; isNew: boolean; deletionCancelled?: boolean } }>('/api/auth/otp/verify', {
       method: 'POST',
       body: { phone, code },
       auth: false,
@@ -38,6 +38,8 @@ export async function verifyOtpAction(phone: string, code: string, next?: string
   );
   if (!result.ok) return result;
   writeSession(await cookies(), result.data);
+  // Signing in during the 14-day deletion grace period cancels the deletion: tell them on their account page.
+  if (result.data.user.deletionCancelled) return { ok: true, data: { redirectTo: '/account?restored=1' } };
   return { ok: true, data: { redirectTo: safeNext(next) } };
 }
 
@@ -183,4 +185,36 @@ export async function deleteMyMediaAction(f: FormData) {
   const id = field(f, 'mediaId');
   if (!/^\d{1,15}$/.test(id)) redirect(back('error', 'Something went wrong. Please reload the page.'));
   await talentStep('Removed from your portfolio', () => api(`/api/talent/me/media/${id}`, { method: 'DELETE' }));
+}
+
+// ---------------------------------------------------------------- account: profile and deletion
+
+const toAccount = (key: 'ok' | 'error', message: string) => `/account?${key}=${encodeURIComponent(message)}`;
+
+export async function updateProfileAction(f: FormData) {
+  let target = toAccount('ok', 'Profile saved');
+  try {
+    await api('/api/users/me', {
+      method: 'PATCH',
+      body: { name: field(f, 'name'), email: field(f, 'email'), language: field(f, 'language') || 'en' },
+    });
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = toAccount('error', err.message);
+  }
+  redirect(target);
+}
+
+/** Asks the API to delete the account (14-day grace period), then signs this browser out. */
+export async function deleteAccountAction(f: FormData) {
+  let target: string;
+  try {
+    const res = await api<{ deleteAfter: string }>('/api/users/me', { method: 'DELETE', body: { confirm: field(f, 'confirm') } });
+    clearSession(await cookies());
+    target = `/goodbye?until=${encodeURIComponent(res.deleteAfter)}`;
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = `/account/delete?error=${encodeURIComponent(err.message)}`;
+  }
+  redirect(target);
 }

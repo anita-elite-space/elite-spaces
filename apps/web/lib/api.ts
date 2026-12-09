@@ -60,12 +60,22 @@ function validationMessage(issues: unknown): string {
   return field ? `Check ${field}: ${first.message}` : first.message;
 }
 
+export interface Me {
+  id: number;
+  phone: string;
+  name: string | null;
+  email: string | null;
+  role: 'renter' | 'owner' | 'admin';
+  language: 'en' | 'hi' | 'mr';
+  ageConfirmedAt: string | null;
+}
+
 /** Current user, or null when signed out (or the session ended). */
 export async function getMe() {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) return null;
   try {
-    return await api<{ id: number; phone: string; name: string | null; role: 'renter' | 'owner' | 'admin' }>('/api/users/me');
+    return await api<Me>('/api/users/me');
   } catch {
     return null;
   }

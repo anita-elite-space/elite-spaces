@@ -31,6 +31,7 @@ const ACTIONS: Record<string, { action: string; label: string; cls: string; reas
   verified: [{ action: 'suspend', label: 'Suspend', cls: 'btn btn-danger', reason: 'Reason for suspending' }],
   suspended: [{ action: 'reinstate', label: 'Reinstate', cls: 'btn' }],
   blocked: [],
+  closed: [],
 };
 
 export default async function TalentEditPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<FlashMessage> }) {
@@ -102,7 +103,9 @@ export default async function TalentEditPage({ params, searchParams }: { params:
               <button className={a.cls} type="submit">{a.label}</button>
             </form>
           ))}
-          {t.status !== 'blocked' ? (
+          {t.status === 'closed' ? (
+            <p className="faint" style={{ margin: 0 }}>The talent deleted their account. Their personal data and files were removed.</p>
+          ) : t.status !== 'blocked' ? (
             <details className="danger-zone">
               <summary>Block permanently…</summary>
               <form action={talentStatusAction} className="row" style={{ marginTop: 10 }}>

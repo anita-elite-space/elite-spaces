@@ -23,6 +23,8 @@ const schema = z.object({
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
+  /** Key for phone-number fingerprints (blocked talent). Optional: derived from JWT_REFRESH_SECRET if empty. Never change it once set. */
+  PHONE_HASH_SECRET: z.preprocess(emptyToUndefined, z.string().min(16).optional()),
   // File storage: a local folder in development/tests, an S3-compatible bucket (Lightsail Object Storage) in production.
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_DIR: z.string().default('storage'),

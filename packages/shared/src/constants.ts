@@ -2,6 +2,8 @@ export const BOOKING_STATUSES = ['held', 'awaiting_owner', 'confirmed', 'complet
 export const SPACE_TYPES = ['dance', 'music', 'podcast', 'photo', 'fitness', 'workshop', 'other'] as const;
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export const LANGUAGES = ['en', 'hi', 'mr'] as const;
+/** Days between asking to delete an account and the data being removed. Signing in during this time cancels it. */
+export const ACCOUNT_DELETION_GRACE_DAYS = 14;
 /** Cities we list studios in. Adding a city here also needs its areas added in Admin → Areas. */
 export const CITIES = ['Pune', 'Mumbai', 'Bengaluru'] as const;
 
@@ -16,7 +18,7 @@ export const EVENT_TYPES = ['corporate', 'wedding', 'private_party', 'film_shoot
 /** An enquiry may also be for an event type not listed on the profile. */
 export const ENQUIRY_EVENT_TYPES = [...EVENT_TYPES, 'other'] as const;
 /** Profile review flow (docs/product/elite-talent-business-rules.md, section 4). */
-export const TALENT_STATUSES = ['draft', 'submitted', 'under_review', 'verified', 'rejected', 'changes_requested', 'suspended', 'blocked'] as const;
+export const TALENT_STATUSES = ['draft', 'submitted', 'under_review', 'verified', 'rejected', 'changes_requested', 'suspended', 'blocked', 'closed'] as const;
 /** Verification badges, lowest first. Only PUBLIC_TALENT_BADGES appear in customer search. */
 export const TALENT_BADGES = ['basic', 'id_verified', 'pro', 'elite'] as const;
 export const PUBLIC_TALENT_BADGES = ['id_verified', 'pro', 'elite'] as const;

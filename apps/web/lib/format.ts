@@ -134,6 +134,7 @@ export const TALENT_STATUS_LABELS: Record<string, string> = {
   changes_requested: 'Changes requested',
   suspended: 'Suspended',
   blocked: 'Blocked',
+  closed: 'Closed (account deleted)',
 };
 
 export const TALENT_STATUS_TONE: Record<string, string> = {
@@ -145,6 +146,7 @@ export const TALENT_STATUS_TONE: Record<string, string> = {
   changes_requested: 'badge-warn',
   suspended: 'badge-bad',
   blocked: 'badge-bad',
+  closed: '',
 };
 
 /** Verification badges (rules section 5). Basic is never shown to customers. */

@@ -26,10 +26,10 @@ export default async function PublicLayout({ children }: { children: React.React
           <div className="spacer" />
           {me ? (
             <form action={signOutAction} className="row" style={{ gap: 10 }}>
-              <span className="user-chip">
+              <Link href="/account" className="user-chip" title="My account">
                 <span className="user-dot" aria-hidden>{(me.name ?? '🙂').slice(0, 1).toUpperCase()}</span>
                 <span className="user-name">{me.name ?? me.phone}</span>
-              </span>
+              </Link>
               <button className="btn btn-ghost btn-small" type="submit">
                 Sign out
               </button>
@@ -61,6 +61,7 @@ export default async function PublicLayout({ children }: { children: React.React
           <div className="stack" style={{ gap: 6 }}>
             <strong className="footer-head">Elite Spaces</strong>
             {me && <Link href="/bookings">My bookings</Link>}
+            {me && <Link href="/account">My account</Link>}
             <Link href="/privacy">Privacy policy</Link>
             <Link href="/talent-agreement">Talent Agreement</Link>
           </div>

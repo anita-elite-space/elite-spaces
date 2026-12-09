@@ -8,6 +8,7 @@ import { audit } from '../../utils/audit';
 import { findContactInfo } from '../../utils/contactFilter';
 import type { MyTalentCreateBody, MyTalentUpdateBody } from './schema';
 import { toVerification, VERIFICATION_COLUMNS } from './verification';
+import { assertPhoneNotBlockedForTalent } from '../users/service';
 import { portfolioOf } from './portfolio';
 import { COLUMNS, DETAIL_COLUMNS, toDb, toProfile, uniqueTalentSlug, type ColumnKey } from './service';
 
@@ -84,6 +85,7 @@ export async function createMine(userId: number, body: MyTalentCreateBody): Prom
     const user = users[0];
     if (!user) throw new HttpError(401, 'Please sign in again', 'unauthorized');
     if (user.role === 'admin') throw new HttpError(409, 'Admin accounts cannot have a talent profile. Use a different number.', 'admin_cannot_be_talent');
+    await assertPhoneNotBlockedForTalent(conn, user.phone);
     const [existing] = await conn.query<RowDataPacket[]>('SELECT 1 FROM talent_profiles WHERE user_id = ?', [userId]);
     if (existing[0]) throw new HttpError(409, 'You already have a talent profile', 'talent_profile_exists');
 
