@@ -3,11 +3,12 @@
 // no surname, contact details, resume or links to the talent's own social accounts. Admin functions read the rest.
 import crypto from 'node:crypto';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { PUBLIC_TALENT_BADGES, type AdminTalent, type EventType, type Paginated, type TalentBadge, type TalentEnquiry, type TalentProfile, type TalentStatus, type TalentSummary } from '@elite/shared';
+import { PUBLIC_TALENT_BADGES, TALENT_BADGES, type AdminTalent, type EventType, type Paginated, type TalentBadge, type TalentEnquiry, type TalentProfile, type TalentStatus, type TalentSummary } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { slugify } from '../owner/service';
+import { assertBadgeAllowed } from './verification';
 import type {
   AdminTalentQuery,
   EnquiryBody,
@@ -323,6 +324,8 @@ export async function setBadge(adminId: number, id: number, badge: TalentBadge, 
   await withTransaction(async (conn) => {
     const [rows] = await conn.query<RowDataPacket[]>('SELECT badge FROM talent_profiles WHERE id = ? FOR UPDATE', [id]);
     if (!rows[0]) throw new HttpError(404, 'Profile not found', 'talent_not_found');
+    // Raising a badge needs the matching checks; lowering it is always allowed.
+    if (TALENT_BADGES.indexOf(badge) > TALENT_BADGES.indexOf(rows[0].badge)) await assertBadgeAllowed(conn, id, badge);
     await conn.execute('UPDATE talent_profiles SET badge = ? WHERE id = ?', [badge, id]);
     await audit(conn, adminId, 'talent_badge', 'talent', id, { from: rows[0].badge, to: badge, reason });
   });

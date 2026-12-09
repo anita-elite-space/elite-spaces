@@ -173,6 +173,7 @@ describe('talent self-onboarding', () => {
     // Admin verifies b and gives ID Verified: public data has the new fields but nothing private.
     await post(ctx, '/api/talent/me/submit', accept, b.user.auth);
     await post(ctx, `/api/admin/talent/${b.profile.id}/verify`, {}, admin.auth);
+    await post(ctx, `/api/admin/talent/${b.profile.id}/kyc`, { decision: 'approve', reason: 'Checked', idType: 'pan', idLast4: '4321' }, admin.auth);
     await send(ctx, 'PUT', `/api/admin/talent/${b.profile.id}/badge`, { badge: 'id_verified', reason: 'ID checked' }, admin.auth);
     const pub = await get(ctx, `/api/talent/${b.profile.slug}`);
     assert.equal(pub.status, 200);

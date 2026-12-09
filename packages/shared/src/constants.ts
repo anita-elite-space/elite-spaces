@@ -8,7 +8,7 @@ export const CITIES = ['Pune', 'Mumbai', 'Bengaluru'] as const;
 export const SPACE_STATUSES = ['draft', 'pending_review', 'verified', 'suspended'] as const;
 
 /** Admin permissions. `admins.manage` makes someone a super admin (can manage other admins). */
-export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'admins.manage'] as const;
+export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'admins.manage'] as const;
 
 /** Talent search. */
 export const TALENT_CATEGORIES = ['choreographer', 'dancer', 'singer', 'musician', 'dj', 'anchor', 'other'] as const;
@@ -27,6 +27,18 @@ export const TALENT_AGREEMENT_VERSION = '2026-12-draft-1';
 /** A rejected talent may reapply after this many days (rules section 6). */
 export const TALENT_REAPPLY_DAYS = 30;
 export const MAX_TEAM_SIZE = 200;
+
+/** Phase 3b verification. Aadhaar only as a masked copy (last 4 digits visible). */
+export const ID_TYPES = ['pan', 'aadhaar_masked', 'passport', 'driving_licence', 'voter_id'] as const;
+export const CHECK_STATUSES = ['not_submitted', 'pending', 'approved', 'rejected'] as const;
+export const SOCIAL_STATUSES = ['not_submitted', 'pending', 'verified', 'rejected'] as const;
+export const SOCIAL_PLATFORMS = ['instagram', 'youtube'] as const;
+export const MEDIA_KINDS = ['id_front', 'id_back', 'selfie', 'audition', 'photo', 'video'] as const;
+/** Upload limits. */
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 150 * 1024 * 1024;
+/** The audition is a 60-second performance; a little extra is allowed for start/stop. */
+export const MAX_AUDITION_SECONDS = 90;
 export const ENQUIRY_STATUSES = ['new', 'contacted', 'closed'] as const;
 export const MAX_TALENT_VIDEOS = 10;
 

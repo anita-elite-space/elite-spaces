@@ -10,3 +10,4 @@ export const generalLimiter = rateLimit({ ...common, windowMs: 60_000, limit: 12
 export const otpRequestLimiter = rateLimit({ ...common, windowMs: 10 * 60_000, limit: 10 });
 export const otpVerifyLimiter = rateLimit({ ...common, windowMs: 10 * 60_000, limit: 20 });
 export const refreshLimiter = rateLimit({ ...common, windowMs: 60_000, limit: 30 });
+export const uploadLimiter = rateLimit({ ...common, windowMs: 10 * 60_000, limit: 20 });

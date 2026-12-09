@@ -8,6 +8,9 @@ process.env.NODE_ENV = 'test';
 process.env.DB_NAME = process.env.DB_NAME_TEST ?? 'elite_spaces_test';
 process.env.OTP_TEST_PHONE = '+919000099999';
 process.env.OTP_TEST_CODE = '424242';
+// Uploaded files go to a throw-away folder (git-ignored), emptied at the start of each test file.
+process.env.STORAGE_DRIVER = 'local';
+process.env.STORAGE_LOCAL_DIR = 'storage-test';
 
 export const TEST_PHONE = process.env.OTP_TEST_PHONE;
 export const TEST_CODE = process.env.OTP_TEST_CODE;
@@ -28,7 +31,7 @@ export async function startTestApp(): Promise<TestContext> {
   const [[{ db }]] = (await pool.query('SELECT DATABASE() AS db')) as unknown as [[{ db: string }]];
   if (!db.endsWith('_test')) throw new Error(`Refusing to run tests against database "${db}"`);
   for (const table of [
-    'talent_enquiries', 'talent_videos', 'talent_profiles', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
+    'talent_enquiries', 'talent_videos', 'talent_media', 'talent_profiles', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
     'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'audit_log', 'admin_permissions', 'users',
   ]) {
     await pool.query(`DELETE FROM ${table}`);
@@ -73,7 +76,7 @@ export async function get(ctx: TestContext, path: string, headers: Record<string
 
 export type TestRole = 'renter' | 'owner' | 'admin';
 
-export const ALL_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'admins.manage'];
+export const ALL_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'admins.manage'];
 
 /**
  * Inserts a user directly and returns a valid access token for them.

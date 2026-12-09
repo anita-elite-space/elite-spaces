@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { PUBLIC_TALENT_BADGES, TALENT_BADGES, type AdminTalent } from '@elite/shared';
+import { PUBLIC_TALENT_BADGES, TALENT_BADGES, type AdminTalent, type AdminTalentVerification } from '@elite/shared';
+import { AdminVerificationPanel } from '@/components/admin/AdminVerificationPanel';
 import { Flash } from '@/components/admin/Flash';
 import { TalentFields } from '@/components/admin/TalentFields';
 import { saveTalentVideosAction, setBadgeAction, talentStatusAction, updateTalentAction } from '@/lib/admin-actions';
@@ -33,7 +34,7 @@ const ACTIONS: Record<string, { action: string; label: string; cls: string; reas
 
 export default async function TalentEditPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<FlashMessage> }) {
   const { id } = await params;
-  await requirePagePermission(`/admin/talent/${id}`, 'talent.manage');
+  const perms = await requirePagePermission(`/admin/talent/${id}`, 'talent.manage');
   const flash = await searchParams;
   if (!/^\d{1,15}$/.test(id)) notFound();
 
@@ -44,6 +45,7 @@ export default async function TalentEditPage({ params, searchParams }: { params:
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
   }
+  const verification = await api<AdminTalentVerification>(`/api/admin/talent/${t.id}/verification`);
   const hidden = <input type="hidden" name="id" value={t.id} />;
   const isPublic = t.status === 'verified' && (PUBLIC_TALENT_BADGES as readonly string[]).includes(t.badge);
   const actions = ACTIONS[t.status] ?? [];
@@ -118,6 +120,7 @@ export default async function TalentEditPage({ params, searchParams }: { params:
         {/* ---------------------------------------------------------- badge */}
         <form action={setBadgeAction} className="card stack">
           <h2 style={{ margin: 0 }}>Verification badge</h2>
+          <p className="faint" style={{ margin: 0 }}>✅ ID Verified needs the ID approved. ⭐ Pro and 👑 Elite also need the audition and social media checks.</p>
           {hidden}
           <div className="stack" style={{ gap: 8 }}>
             {TALENT_BADGES.map((b) => (
@@ -134,6 +137,8 @@ export default async function TalentEditPage({ params, searchParams }: { params:
           <div><button className="btn" type="submit">Save badge</button></div>
         </form>
       </div>
+
+      <AdminVerificationPanel talentId={t.id} v={verification} permissions={perms} />
 
       <form action={updateTalentAction} className="card stack">
         <h2 style={{ margin: 0 }}>Profile</h2>

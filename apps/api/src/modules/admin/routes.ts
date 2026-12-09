@@ -36,6 +36,8 @@ import {
   talentVideosSchema,
 } from '../talent/schema';
 import * as talent from '../talent/service';
+import * as verification from '../talent/verification';
+import { decisionSchema, kycDecisionSchema } from '../talent/verificationSchema';
 
 export const adminRoutes = Router();
 // Admin role first; then each route checks a specific permission, read fresh from the database.
@@ -147,6 +149,38 @@ for (const action of TALENT_ACTIONS) {
 
 adminRoutes.put('/talent/:id/badge', can('talent.manage'), validateBody(badgeSchema), asyncHandler(async (req, res) => {
   res.json(await talent.setBadge(me(req), parseId(req.params.id, 'Profile'), req.body.badge, req.body.reason));
+}));
+
+// ---------------------------------------------------------------- talent verification (Phase 3b)
+
+adminRoutes.get('/talent/:id/verification', can('talent.manage', 'talent.kyc'), asyncHandler(async (req, res) => {
+  res.json(await verification.adminVerification(parseId(req.params.id, 'Profile')));
+}));
+
+adminRoutes.post('/talent/:id/kyc', can('talent.kyc'), validateBody(kycDecisionSchema), asyncHandler(async (req, res) => {
+  res.json(await verification.decideKyc(me(req), parseId(req.params.id, 'Profile'), req.body));
+}));
+
+adminRoutes.post('/talent/:id/audition', can('talent.manage'), validateBody(decisionSchema), asyncHandler(async (req, res) => {
+  res.json(await verification.decideAudition(me(req), parseId(req.params.id, 'Profile'), req.body));
+}));
+
+adminRoutes.post('/talent/:id/social', can('talent.manage'), validateBody(decisionSchema), asyncHandler(async (req, res) => {
+  res.json(await verification.decideSocial(me(req), parseId(req.params.id, 'Profile'), req.body));
+}));
+
+/** Streams a private file (ID, selfie, audition) to an admin with the right permission. Every view is audited. */
+adminRoutes.get('/talent-media/:mediaId/file', can('talent.manage', 'talent.kyc'), asyncHandler(async (req, res) => {
+  const file = await verification.readMediaForAdmin(me(req), req.permissions ?? [], parseId(req.params.mediaId, 'File'));
+  res.set({
+    'Content-Type': file.mimeType,
+    'Content-Length': String(file.sizeBytes),
+    'Content-Disposition': 'inline',
+    'Cache-Control': 'no-store, private',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  file.stream.on('error', () => res.destroy());
+  file.stream.pipe(res);
 }));
 
 adminRoutes.get('/enquiries', can('talent.manage'), asyncHandler(async (req, res) => {

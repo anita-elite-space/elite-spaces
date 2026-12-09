@@ -6,6 +6,7 @@ import { api, getMe } from '@/lib/api';
 import { submitMyTalentAction } from '@/lib/actions';
 import { BADGE_ICONS, BADGE_LABELS, istDate, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName } from '@/lib/format';
 import { TalentSelfForm } from '@/components/TalentSelfForm';
+import { VerificationPanel } from '@/components/VerificationPanel';
 
 export const metadata: Metadata = { title: 'My talent profile', robots: { index: false } };
 
@@ -97,6 +98,8 @@ export default async function MyTalentPage({ searchParams }: { searchParams: Pro
         )}
 
         <TalentSelfForm profile={profile} />
+
+        {profile && <VerificationPanel profile={profile} />}
 
         {profile?.canSubmit && (
           <form action={submitMyTalentAction} className="card stack submit-card">

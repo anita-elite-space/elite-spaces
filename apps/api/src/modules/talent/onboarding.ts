@@ -7,6 +7,7 @@ import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { findContactInfo } from '../../utils/contactFilter';
 import type { MyTalentCreateBody, MyTalentUpdateBody } from './schema';
+import { toVerification, VERIFICATION_COLUMNS } from './verification';
 import { COLUMNS, DETAIL_COLUMNS, toDb, toProfile, uniqueTalentSlug, type ColumnKey } from './service';
 
 /** The talent may edit only while the profile is not being reviewed or live. */
@@ -14,7 +15,7 @@ const EDITABLE: readonly TalentStatus[] = ['draft', 'changes_requested', 'reject
 const SUBMITTABLE = EDITABLE;
 
 const MY_COLUMNS = `${DETAIL_COLUMNS}, t.name, t.status, t.status_reason, t.status_changed_at, t.contact_email, t.resume_url,
-  t.agreement_version, t.agreement_accepted_at`;
+  t.agreement_version, t.agreement_accepted_at, ${VERIFICATION_COLUMNS}`;
 
 /** Free-text fields checked for contact details, with the label shown in error messages. */
 const TEXT_FIELDS: Partial<Record<keyof MyTalentUpdateBody, string>> = {
@@ -55,6 +56,7 @@ function toMine(r: RowDataPacket): MyTalentProfile {
     canEdit: EDITABLE.includes(r.status),
     canSubmit: SUBMITTABLE.includes(r.status) && !waiting,
     reapplyFrom: from ? from.toISOString() : null,
+    verification: toVerification(r),
   };
 }
 

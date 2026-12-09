@@ -10,6 +10,7 @@ export const PERMISSION_LABELS: Record<AdminPermission, { title: string; help: s
   'areas.manage': { title: 'Manage areas', help: 'Add, rename and switch off areas' },
   'owners.manage': { title: 'Manage owners', help: 'Add studio owners by phone number' },
   'talent.manage': { title: 'Manage talent', help: 'Add talent profiles and handle “I’m interested” enquiries' },
+  'talent.kyc': { title: 'View talent documents', help: 'Open ID documents and selfies, and approve ID checks (every view is logged)' },
   'admins.manage': { title: 'Manage admins', help: 'Add admins and choose their permissions (super admin)' },
 };
 

@@ -1,5 +1,10 @@
 import {
   ADMIN_PERMISSIONS,
+  CHECK_STATUSES,
+  ID_TYPES,
+  MEDIA_KINDS,
+  SOCIAL_PLATFORMS,
+  SOCIAL_STATUSES,
   BOOKING_STATUSES,
   CANCELLATION_POLICIES,
   CITIES,
@@ -233,6 +238,36 @@ export interface MyTalentProfile extends TalentProfile {
   canSubmit: boolean;
   /** For rejected profiles: the date (ISO) from which they can resubmit. */
   reapplyFrom: string | null;
+  verification: TalentVerification;
+}
+
+export type IdType = (typeof ID_TYPES)[number];
+export type CheckStatus = (typeof CHECK_STATUSES)[number];
+export type SocialStatus = (typeof SOCIAL_STATUSES)[number];
+export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
+export type MediaKind = (typeof MEDIA_KINDS)[number];
+
+/** Verification state shown to the talent themselves and to admins. Never public. */
+export interface TalentVerification {
+  kyc: { status: CheckStatus; idType: IdType | null; idLast4: string | null; note: string | null };
+  audition: { status: CheckStatus; note: string | null };
+  social: { status: SocialStatus; code: string | null; platform: SocialPlatform | null; handle: string | null; note: string | null };
+}
+
+/** An uploaded file as admins see it (the file itself is fetched separately, with a permission check). */
+export interface TalentMediaItem {
+  id: number;
+  kind: MediaKind;
+  mimeType: string;
+  sizeBytes: number;
+  durationSeconds: number | null;
+  status: 'processing' | 'pending' | 'approved' | 'rejected' | 'failed' | 'replaced';
+  reviewNote: string | null;
+  createdAt: string;
+}
+
+export interface AdminTalentVerification extends TalentVerification {
+  media: TalentMediaItem[];
 }
 
 export interface TalentEnquiry {

@@ -162,3 +162,17 @@ export async function submitMyTalentAction(f: FormData) {
     }),
   );
 }
+
+// ---------------------------------------------------------------- verification (Phase 3b): social media code
+
+export async function getSocialCodeAction() {
+  await talentStep('Here is your code. Add it to your Instagram or YouTube bio, then tell us your handle.', () =>
+    api('/api/talent/me/social/code', { method: 'POST' }),
+  );
+}
+
+export async function submitSocialAction(f: FormData) {
+  await talentStep('Thanks! Our team will check that the code is in your bio.', () =>
+    api('/api/talent/me/social', { method: 'POST', body: { platform: field(f, 'platform'), handle: field(f, 'handle') } }),
+  );
+}

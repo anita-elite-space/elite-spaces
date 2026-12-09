@@ -23,6 +23,24 @@ const schema = z.object({
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
+  // File storage: a local folder in development/tests, an S3-compatible bucket (Lightsail Object Storage) in production.
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  STORAGE_LOCAL_DIR: z.string().default('storage'),
+  S3_BUCKET: z.preprocess(emptyToUndefined, z.string().optional()),
+  S3_REGION: z.preprocess(emptyToUndefined, z.string().default('ap-south-1')),
+  /** Only for non-AWS S3 services (e.g. R2). Leave empty for Lightsail/AWS. */
+  S3_ENDPOINT: z.preprocess(emptyToUndefined, z.string().url().optional()),
+  S3_ACCESS_KEY_ID: z.preprocess(emptyToUndefined, z.string().optional()),
+  S3_SECRET_ACCESS_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
 });
 
-export const env = schema.parse(process.env);
+export const env = schema
+  .superRefine((e, ctx) => {
+    if (e.STORAGE_DRIVER === 's3' && (!e.S3_BUCKET || !e.S3_ACCESS_KEY_ID || !e.S3_SECRET_ACCESS_KEY)) {
+      ctx.addIssue({ code: 'custom', message: 'STORAGE_DRIVER=s3 needs S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY', path: ['S3_BUCKET'] });
+    }
+    if (e.NODE_ENV === 'production' && e.STORAGE_DRIVER !== 's3') {
+      ctx.addIssue({ code: 'custom', message: 'Production must use STORAGE_DRIVER=s3 (Lightsail Object Storage)', path: ['STORAGE_DRIVER'] });
+    }
+  })
+  .parse(process.env);

@@ -46,6 +46,8 @@ async function publicProfile(overrides: Record<string, unknown> = {}) {
   const id = created.body.id;
   assert.equal((await act(id, 'submit')).status, 200);
   assert.equal((await act(id, 'verify')).status, 200);
+  // ID checked offline by the admin (no uploads for admin-created profiles).
+  assert.equal((await post(ctx, `/api/admin/talent/${id}/kyc`, { decision: 'approve', reason: 'Checked in person', idType: 'pan', idLast4: '1234' }, admin.auth)).status, 200);
   const badged = await send(ctx, 'PUT', `/api/admin/talent/${id}/badge`, { badge: 'id_verified', reason: 'Aadhaar and selfie match' }, admin.auth);
   assert.equal(badged.status, 200, JSON.stringify(badged.body));
   return badged.body;
@@ -67,8 +69,12 @@ describe('verification flow and badges (admin)', () => {
 
     // Verified but only the Basic badge: not shown to customers.
     assert.equal((await get(ctx, `/api/talent/${t.slug}`)).status, 404);
-    const badged = await send(ctx, 'PUT', `/api/admin/talent/${t.id}/badge`, { badge: 'pro', reason: 'Audition approved' }, admin.auth);
-    assert.equal(badged.body.badge, 'pro');
+    // A badge needs its checks first.
+    const early = await send(ctx, 'PUT', `/api/admin/talent/${t.id}/badge`, { badge: 'id_verified', reason: 'ID looked fine' }, admin.auth);
+    assert.equal(early.body.error, 'badge_requirements');
+    await post(ctx, `/api/admin/talent/${t.id}/kyc`, { decision: 'approve', reason: 'Checked in person', idType: 'pan', idLast4: '9876' }, admin.auth);
+    const badged = await send(ctx, 'PUT', `/api/admin/talent/${t.id}/badge`, { badge: 'id_verified', reason: 'PAN and selfie match' }, admin.auth);
+    assert.equal(badged.body.badge, 'id_verified');
     assert.equal((await get(ctx, `/api/talent/${t.slug}`)).status, 200);
 
     // Badge changes need a reason and are audited.
@@ -153,7 +159,8 @@ describe('public talent search', () => {
   test('filters by category and event type; Elite and Pro rank first', async () => {
     const choreo = await publicProfile();
     const singer = await publicProfile({ stageName: null, firstName: 'Arjun', legalName: 'Arjun Rao', category: 'singer', eventTypes: ['corporate'] });
-    await send(ctx, 'PUT', `/api/admin/talent/${singer.id}/badge`, { badge: 'elite', reason: 'Interview and references done' }, admin.auth);
+    // Elite needs audition, social and booking history (covered in verification tests); set directly for ranking.
+    await ctx.db.execute("UPDATE talent_profiles SET badge = 'elite' WHERE id = ?", [singer.id]);
 
     const bySinger = await get(ctx, '/api/talent?category=singer');
     assert.ok(bySinger.body.items.some((t: { id: number }) => t.id === singer.id));

@@ -14,8 +14,11 @@ function id(f: FormData, key = 'id'): number {
   return n;
 }
 
-const withMessage = (path: string, key: 'ok' | 'error', message: string) =>
-  `${path}${path.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(message)}`;
+/** Adds ?ok=/?error= to a path, keeping any #anchor at the end. */
+const withMessage = (target: string, key: 'ok' | 'error', message: string) => {
+  const [path, hash] = target.split('#');
+  return `${path}${path.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(message)}${hash ? `#${hash}` : ''}`;
+};
 
 /**
  * Runs an API call, then redirects with a success or error message.
@@ -316,5 +319,26 @@ export async function updateEnquiryAction(f: FormData) {
       method: 'PATCH',
       body: { ...(status ? { status } : {}), adminNote: str(f, 'adminNote') || null },
     }),
+  );
+}
+
+// ---------------------------------------------------------------- talent verification (Phase 3b)
+
+const CHECK_MESSAGES = {
+  kyc: { approve: 'ID approved', reject: 'ID check rejected' },
+  audition: { approve: 'Audition approved', reject: 'Audition rejected' },
+  social: { approve: 'Social media ownership confirmed', reject: 'Social media check rejected' },
+} as const;
+
+export async function decideCheckAction(f: FormData) {
+  const talentId = id(f);
+  const check = str(f, 'check') as keyof typeof CHECK_MESSAGES;
+  const decision = str(f, 'decision') as 'approve' | 'reject';
+  if (!(check in CHECK_MESSAGES) || (decision !== 'approve' && decision !== 'reject')) throw new ApiError(400, 'bad_action', 'Unknown action');
+  const body: Record<string, string> = { decision, reason: str(f, 'reason') };
+  if (check === 'kyc' && str(f, 'idType')) body.idType = str(f, 'idType');
+  if (check === 'kyc' && str(f, 'idLast4')) body.idLast4 = str(f, 'idLast4');
+  await finish(`/admin/talent/${talentId}#verification`, CHECK_MESSAGES[check][decision], () =>
+    api(`/api/admin/talent/${talentId}/${check}`, { method: 'POST', body }),
   );
 }

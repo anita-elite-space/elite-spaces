@@ -1,8 +1,8 @@
-import type { PoolConnection } from 'mysql2/promise';
+import type { Pool, PoolConnection } from 'mysql2/promise';
 
-/** Records who changed what. Call inside the same transaction as the change. */
+/** Records who changed what. Call inside the same transaction as the change (or with the pool for read-only events). */
 export async function audit(
-  conn: PoolConnection,
+  conn: PoolConnection | Pool,
   actorId: number | null,
   action: string,
   entity: string,
