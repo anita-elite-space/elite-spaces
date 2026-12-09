@@ -3,8 +3,9 @@
 // Next.js checks the request origin, which protects these from cross-site form posts (CSRF).
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { BookingView, SpaceAvailability } from '@elite/shared';
+import { CITIES, EVENT_TYPES, TALENT_AGREEMENT_VERSION, type BookingView, type SpaceAvailability } from '@elite/shared';
 import { api, ApiError } from './api';
+import { rupeesToPaise } from './format';
 import { clearSession, REFRESH_COOKIE, writeSession, type TokenPair } from './session';
 
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; code: string; message: string };
@@ -93,6 +94,71 @@ export async function expressInterestAction(slug: string, input: InterestInput) 
         budgetPaise: input.budgetPaise ?? null,
         message: input.message?.trim() || null,
       },
+    }),
+  );
+}
+
+// ---------------------------------------------------------------- my talent profile (self-onboarding)
+
+const field = (f: FormData, key: string) => String(f.get(key) ?? '').trim();
+const back = (key: 'ok' | 'error', message: string) => `/me/talent?${key}=${encodeURIComponent(message)}`;
+
+/** Runs an API call and returns to /me/talent with a message. redirect() must stay outside try/catch. */
+async function talentStep(okMessage: string, fn: () => Promise<unknown>): Promise<never> {
+  let target = back('ok', okMessage);
+  try {
+    await fn();
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = back('error', err.message);
+  }
+  redirect(target);
+}
+
+function myTalentFields(f: FormData) {
+  const price = (key: string) => {
+    const v = field(f, key);
+    if (!v) return null;
+    const p = rupeesToPaise(v);
+    if (p === null) throw new ApiError(400, 'bad_price', 'Enter prices in rupees, like 15000');
+    return p;
+  };
+  const num = (key: string) => (field(f, key) ? Number(field(f, key)) : null);
+  return {
+    legalName: field(f, 'legalName'),
+    stageName: field(f, 'stageName') || null,
+    firstName: field(f, 'firstName'),
+    category: field(f, 'category'),
+    city: field(f, 'city') || 'Pune',
+    headline: field(f, 'headline'),
+    bio: field(f, 'bio') || null,
+    styles: field(f, 'styles') || null,
+    languages: field(f, 'languages') || null,
+    pastEvents: field(f, 'pastEvents') || null,
+    experienceYears: num('experienceYears'),
+    teamSize: num('teamSize') ?? 1,
+    startingPricePaise: price('priceMin'),
+    priceMaxPaise: price('priceMax'),
+    eventTypes: f.getAll('eventTypes').map(String).filter((e) => (EVENT_TYPES as readonly string[]).includes(e)),
+    travelCities: f.getAll('travelCities').map(String).filter((c) => (CITIES as readonly string[]).includes(c)),
+    contactEmail: field(f, 'contactEmail') || null,
+    resumeUrl: field(f, 'resumeUrl') || null,
+  };
+}
+
+/** Creates the talent profile the first time, then updates it. */
+export async function saveMyTalentAction(f: FormData) {
+  const isNew = field(f, 'isNew') === '1';
+  await talentStep(isNew ? 'Profile saved as a draft. Check it, then submit it for review.' : 'Profile saved', () =>
+    api('/api/talent/me', { method: isNew ? 'POST' : 'PATCH', body: myTalentFields(f) }),
+  );
+}
+
+export async function submitMyTalentAction(f: FormData) {
+  await talentStep('Submitted! Our team reviews new talent within 48 hours.', () =>
+    api('/api/talent/me/submit', {
+      method: 'POST',
+      body: { acceptAgreement: f.get('acceptAgreement') === 'on', agreementVersion: field(f, 'agreementVersion') || TALENT_AGREEMENT_VERSION },
     }),
   );
 }

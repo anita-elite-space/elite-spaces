@@ -22,6 +22,11 @@ export const TALENT_BADGES = ['basic', 'id_verified', 'pro', 'elite'] as const;
 export const PUBLIC_TALENT_BADGES = ['id_verified', 'pro', 'elite'] as const;
 /** Elite Talent launches in Pune only; other cities later. */
 export const TALENT_CITIES = ['Pune'] as const;
+/** Version of the Talent Agreement a talent accepts when submitting. Change it when the text changes. */
+export const TALENT_AGREEMENT_VERSION = '2026-12-draft-1';
+/** A rejected talent may reapply after this many days (rules section 6). */
+export const TALENT_REAPPLY_DAYS = 30;
+export const MAX_TEAM_SIZE = 200;
 export const ENQUIRY_STATUSES = ['new', 'contacted', 'closed'] as const;
 export const MAX_TALENT_VIDEOS = 10;
 

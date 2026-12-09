@@ -3,11 +3,14 @@ import {
   ENQUIRY_EVENT_TYPES,
   ENQUIRY_STATUSES,
   EVENT_TYPES,
+  CITIES,
   MAX_PRICE_PER_HOUR_PAISE,
+  MAX_TEAM_SIZE,
   MAX_TALENT_VIDEOS,
   TALENT_BADGES,
   TALENT_CATEGORIES,
   TALENT_CITIES,
+  TALENT_AGREEMENT_VERSION,
   TALENT_STATUSES,
 } from '@elite/shared';
 import { phoneSchema } from '../auth/schema';
@@ -70,9 +73,18 @@ const talentFields = {
   resumeUrl: optional(httpsUrl),
   contactPhone: optional(phoneSchema),
   contactEmail: optional(z.string().trim().max(190).email()),
+  styles: optional(text(2, 255)),
+  travelCities: z.array(z.enum(CITIES)).max(CITIES.length).transform((c) => [...new Set(c)]),
+  priceMaxPaise: optional(z.number().int().min(0).max(MAX_PRICE_PER_HOUR_PAISE)),
+  teamSize: z.number().int().min(1).max(MAX_TEAM_SIZE),
+  pastEvents: optional(text(1, 3000)),
   /** The talent agreed to be listed publicly (DPDP Act). Required before verifying. */
   consent: z.boolean(),
 };
+
+const priceRangeOk = (b: { startingPricePaise?: number | null; priceMaxPaise?: number | null }) =>
+  b.startingPricePaise == null || b.priceMaxPaise == null || b.priceMaxPaise >= b.startingPricePaise;
+const priceRangeMessage = { message: 'The highest price must not be below the starting price', path: ['priceMaxPaise'] };
 
 export const talentCreateSchema = z
   .object({
@@ -87,8 +99,61 @@ export const talentCreateSchema = z
     resumeUrl: talentFields.resumeUrl.default(null),
     contactPhone: talentFields.contactPhone.default(null),
     contactEmail: talentFields.contactEmail.default(null),
+    styles: talentFields.styles.default(null),
+    travelCities: talentFields.travelCities.default([]),
+    priceMaxPaise: talentFields.priceMaxPaise.default(null),
+    teamSize: talentFields.teamSize.default(1),
+    pastEvents: talentFields.pastEvents.default(null),
+  })
+  .strict()
+  .refine(priceRangeOk, priceRangeMessage);
+
+// ---------------------------------------------------------------- talent's own profile (self-onboarding)
+
+/**
+ * What a talent may write about themselves. Not included on purpose: photoUrl (links can reveal their accounts;
+ * photos come with watermarked uploads), contactPhone (their verified login phone is used) and consent
+ * (given by accepting the Talent Agreement on submit).
+ */
+const { photoUrl: _photo, contactPhone: _phone, consent: _consent, ...selfFields } = talentFields;
+
+export const myTalentCreateSchema = z
+  .object({
+    ...selfFields,
+    stageName: selfFields.stageName.default(null),
+    bio: selfFields.bio.default(null),
+    experienceYears: selfFields.experienceYears.default(null),
+    languages: selfFields.languages.default(null),
+    eventTypes: selfFields.eventTypes.default([]),
+    startingPricePaise: selfFields.startingPricePaise.default(null),
+    priceMaxPaise: selfFields.priceMaxPaise.default(null),
+    resumeUrl: selfFields.resumeUrl.default(null),
+    contactEmail: selfFields.contactEmail.default(null),
+    styles: selfFields.styles.default(null),
+    travelCities: selfFields.travelCities.default([]),
+    teamSize: selfFields.teamSize.default(1),
+    pastEvents: selfFields.pastEvents.default(null),
+  })
+  .strict()
+  .refine(priceRangeOk, priceRangeMessage);
+
+export const myTalentUpdateSchema = z
+  .object(selfFields)
+  .partial()
+  .strict()
+  .refine((o) => Object.keys(o).length > 0, 'Nothing to update');
+
+export const myTalentSubmitSchema = z
+  .object({
+    acceptAgreement: z.literal(true, { errorMap: () => ({ message: 'Please accept the Talent Agreement' }) }),
+    agreementVersion: z.literal(TALENT_AGREEMENT_VERSION, {
+      errorMap: () => ({ message: 'The Talent Agreement has changed. Please reload the page and read it again.' }),
+    }),
   })
   .strict();
+
+export type MyTalentCreateBody = z.infer<typeof myTalentCreateSchema>;
+export type MyTalentUpdateBody = z.infer<typeof myTalentUpdateSchema>;
 
 export const talentUpdateSchema = z
   .object(talentFields)

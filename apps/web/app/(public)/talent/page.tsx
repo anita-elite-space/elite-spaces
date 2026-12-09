@@ -66,6 +66,9 @@ export default async function TalentPage({ searchParams }: { searchParams: Promi
             </div>
             <button className="btn" type="submit">Search</button>
           </form>
+          <p className="hero-sub" style={{ fontSize: '0.95rem' }}>
+            Are you a performer? <Link href="/talent/join" style={{ color: '#fff', fontWeight: 700 }}>Join Elite Talent →</Link>
+          </p>
         </div>
       </section>
 

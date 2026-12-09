@@ -1,4 +1,4 @@
-import { EVENT_TYPES, TALENT_CATEGORIES, TALENT_CITIES, type AdminTalent } from '@elite/shared';
+import { CITIES, EVENT_TYPES, MAX_TEAM_SIZE, TALENT_CATEGORIES, TALENT_CITIES, type AdminTalent } from '@elite/shared';
 import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, paiseToRupeesInput, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
 /** Talent profile fields, used by "Add talent" and the edit page. */
@@ -47,6 +47,18 @@ export function TalentFields({ talent }: { talent?: AdminTalent }) {
           <label htmlFor="languages">Languages</label>
           <input id="languages" name="languages" maxLength={255} defaultValue={talent?.languages ?? ''} placeholder="Hindi, English, Marathi" />
         </div>
+        <div className="field span-2">
+          <label htmlFor="styles">Styles</label>
+          <input id="styles" name="styles" maxLength={255} defaultValue={talent?.styles ?? ''} placeholder="Bollywood, contemporary, hip-hop" />
+        </div>
+        <div className="field">
+          <label htmlFor="teamSize">Team size (1 = solo)</label>
+          <input id="teamSize" name="teamSize" type="number" min={1} max={MAX_TEAM_SIZE} defaultValue={talent?.teamSize ?? 1} />
+        </div>
+        <div className="field">
+          <label htmlFor="priceMax">Price up to (₹, optional)</label>
+          <input id="priceMax" name="priceMax" inputMode="decimal" pattern="\d{1,7}(\.\d{1,2})?" defaultValue={talent?.priceMaxPaise != null ? paiseToRupeesInput(talent.priceMaxPaise) : ''} />
+        </div>
         <div className="field">
           <label htmlFor="price">Starting price (₹, optional)</label>
           <input id="price" name="price" inputMode="decimal" pattern="\d{1,7}(\.\d{1,2})?" defaultValue={talent?.startingPricePaise != null ? paiseToRupeesInput(talent.startingPricePaise) : ''} placeholder="Empty = “price on request”" />
@@ -60,6 +72,23 @@ export function TalentFields({ talent }: { talent?: AdminTalent }) {
           <textarea id="bio" name="bio" rows={5} maxLength={5000} defaultValue={talent?.bio ?? ''} placeholder="Style, training, notable shows…" />
         </div>
       </div>
+
+      <div className="field">
+        <label htmlFor="pastEvents">Past events</label>
+        <textarea id="pastEvents" name="pastEvents" rows={3} maxLength={3000} defaultValue={talent?.pastEvents ?? ''} />
+      </div>
+
+      <fieldset className="plain-fieldset">
+        <label>Also travel to</label>
+        <div className="row">
+          {CITIES.filter((c) => c !== (talent?.city ?? 'Pune')).map((c) => (
+            <label key={c} className="check">
+              <input type="checkbox" name="travelCities" value={c} defaultChecked={talent?.travelCities.includes(c)} />
+              <span>{c}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <fieldset className="plain-fieldset">
         <label>Events they perform at</label>

@@ -20,7 +20,7 @@ Booking marketplace for creative spaces (dance, music, podcast, photo, fitness, 
 
 ## Release 1 scope (Spaces and Bookings only)
 Included: phone OTP sign-in, search by locality, activity, date, time and price, map and list, space pages, live availability with a 10-minute slot hold, instant book or owner approval, Razorpay payment, cancellation and refund rules, owner calendar and booking requests, admin verification of listings, reviews after completed bookings, push and SMS reminders.
-Elite Talent (managed talent marketplace): full rules in `docs/product/elite-talent-business-rules.md`. Built so far: admin-created talent profiles, public search and profile pages, "I'm interested" enquiries handled in Admin → Enquiries. Not built yet: talent self sign-up and onboarding, ID/selfie verification and badges, quotes and talent booking payments, in-platform chat with contact-detail filtering, watermarked uploads, payouts, reviews and disputes.
+Elite Talent (managed talent marketplace): full rules in `docs/product/elite-talent-business-rules.md`. Built so far: talent self-onboarding (`/talent/join`, `/me/talent`, Talent Agreement draft at `/talent-agreement`), admin review flow with reasons and badges, public search and profile pages, "I'm interested" enquiries handled in Admin → Enquiries, a contact-detail filter (`apps/api/src/utils/contactFilter.ts`) on talent profile text. Not built yet: ID/selfie and audition uploads, quotes and talent booking payments, in-platform chat with contact-detail filtering, watermarked uploads, payouts, reviews and disputes.
 Not built yet (show only a "Notify me" or waitlist button): classes and workshops, industry requests, AI features, in-app chat, memberships.
 
 ## Rules that must not be broken

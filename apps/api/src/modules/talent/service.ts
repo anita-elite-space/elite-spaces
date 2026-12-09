@@ -36,14 +36,15 @@ const PUBLIC_COLUMNS = `
   t.id, t.slug, t.stage_name, t.first_name, t.category, t.city, t.headline, t.badge, t.experience_years,
   t.event_types, t.starting_price_paise, t.photo_url`;
 
-const DETAIL_COLUMNS = `${PUBLIC_COLUMNS}, t.bio, t.languages`;
+export const DETAIL_COLUMNS = `${PUBLIC_COLUMNS}, t.bio, t.languages, t.styles, t.travel_cities, t.price_max_paise, t.team_size, t.past_events`;
 
-const ADMIN_COLUMNS = `${DETAIL_COLUMNS}, t.name, t.status, t.status_reason, t.resume_url, t.contact_phone, t.contact_email,
-  t.consent_at, t.created_at, t.updated_at,
+const ADMIN_COLUMNS = `${DETAIL_COLUMNS}, t.name, t.status, t.status_reason, t.status_changed_at, t.resume_url, t.contact_phone,
+  t.contact_email, t.consent_at, t.agreement_version, t.agreement_accepted_at, t.user_id, t.created_at, t.updated_at,
+  (SELECT u.phone FROM users u WHERE u.id = t.user_id) AS account_phone,
   (SELECT COUNT(*) FROM talent_videos v WHERE v.talent_id = t.id) AS video_count,
   (SELECT COUNT(*) FROM talent_enquiries e WHERE e.talent_id = t.id) AS enquiry_count`;
 
-function toSummary(r: RowDataPacket): TalentSummary {
+export function toSummary(r: RowDataPacket): TalentSummary {
   return {
     id: Number(r.id),
     slug: r.slug,
@@ -60,7 +61,18 @@ function toSummary(r: RowDataPacket): TalentSummary {
   };
 }
 
-const toProfile = (r: RowDataPacket): TalentProfile => ({ ...toSummary(r), bio: r.bio ?? null, languages: r.languages ?? null });
+const iso = (d: unknown) => (d ? (d as Date).toISOString() : null);
+
+export const toProfile = (r: RowDataPacket): TalentProfile => ({
+  ...toSummary(r),
+  bio: r.bio ?? null,
+  languages: r.languages ?? null,
+  styles: r.styles ?? null,
+  travelCities: r.travel_cities ? String(r.travel_cities).split(',') : [],
+  priceMaxPaise: r.price_max_paise === null || r.price_max_paise === undefined ? null : Number(r.price_max_paise),
+  teamSize: Number(r.team_size ?? 1),
+  pastEvents: r.past_events ?? null,
+});
 
 // ---------------------------------------------------------------- public
 
@@ -140,12 +152,16 @@ async function toAdmin(r: RowDataPacket): Promise<AdminTalent> {
     legalName: r.name,
     status: r.status,
     statusReason: r.status_reason ?? null,
+    statusChangedAt: iso(r.status_changed_at),
+    account: r.user_id ? { id: Number(r.user_id), phone: r.account_phone } : null,
+    agreementVersion: r.agreement_version ?? null,
+    agreementAcceptedAt: iso(r.agreement_accepted_at),
     resumeUrl: r.resume_url ?? null,
     videos: videos.map((v) => ({ url: v.url, title: v.title ?? null })),
     videoCount: Number(r.video_count),
     contactPhone: r.contact_phone ?? null,
     contactEmail: r.contact_email ?? null,
-    consentAt: r.consent_at ? (r.consent_at as Date).toISOString() : null,
+    consentAt: iso(r.consent_at),
     enquiryCount: Number(r.enquiry_count),
     createdAt: (r.created_at as Date).toISOString(),
     updatedAt: (r.updated_at as Date).toISOString(),
@@ -171,6 +187,8 @@ export async function adminList(q: AdminTalentQuery): Promise<AdminTalent[]> {
   return Promise.all(rows.map(toAdmin));
 }
 
+export type SqlParam = SqlValue;
+
 export async function adminGet(id: number): Promise<AdminTalent> {
   const [rows] = await pool.query<RowDataPacket[]>(`SELECT ${ADMIN_COLUMNS} FROM talent_profiles t WHERE t.id = ?`, [id]);
   if (!rows[0]) throw new HttpError(404, 'Profile not found', 'talent_not_found');
@@ -178,7 +196,17 @@ export async function adminGet(id: number): Promise<AdminTalent> {
 }
 
 /** API field -> column. Only these can be written. */
-const COLUMNS = {
+/** Page addresses under /talent/ that a profile slug must never take. */
+const RESERVED_SLUGS = new Set(['join', 'me', 'new', 'admin', 'search', 'agreement']);
+
+/** Unique URL slug from the PUBLIC name only (never the legal name, which may contain the surname). */
+export async function uniqueTalentSlug(conn: import('mysql2/promise').PoolConnection, publicName: string): Promise<string> {
+  const base = slugify(publicName);
+  const [taken] = await conn.query<RowDataPacket[]>('SELECT 1 FROM talent_profiles WHERE slug = ?', [base]);
+  return taken[0] || RESERVED_SLUGS.has(base) ? `${base}-${crypto.randomBytes(3).toString('hex')}` : base;
+}
+
+export const COLUMNS = {
   legalName: 'name',
   stageName: 'stage_name',
   firstName: 'first_name',
@@ -194,18 +222,20 @@ const COLUMNS = {
   resumeUrl: 'resume_url',
   contactPhone: 'contact_phone',
   contactEmail: 'contact_email',
+  styles: 'styles',
+  travelCities: 'travel_cities',
+  priceMaxPaise: 'price_max_paise',
+  teamSize: 'team_size',
+  pastEvents: 'past_events',
 } as const;
-type ColumnKey = keyof typeof COLUMNS;
+export type ColumnKey = keyof typeof COLUMNS;
 
-const toDb = (key: ColumnKey, value: unknown): SqlValue =>
-  key === 'eventTypes' ? (value as string[]).join(',') : ((value ?? null) as SqlValue);
+export const toDb = (key: ColumnKey, value: unknown): SqlValue =>
+  key === 'eventTypes' || key === 'travelCities' ? ((value as string[] | null) ?? []).join(',') : ((value ?? null) as SqlValue);
 
 export async function create(adminId: number, body: TalentCreateBody): Promise<AdminTalent> {
   const id = await withTransaction(async (conn) => {
-    // The URL uses the public name only, never the legal name (which may contain the surname).
-    const base = slugify(body.stageName ?? body.firstName);
-    const [taken] = await conn.query<RowDataPacket[]>('SELECT 1 FROM talent_profiles WHERE slug = ?', [base]);
-    const slug = taken[0] ? `${base}-${crypto.randomBytes(3).toString('hex')}` : base;
+    const slug = await uniqueTalentSlug(conn, body.stageName ?? body.firstName);
     const keys = Object.keys(COLUMNS) as ColumnKey[];
     const [res] = await conn.execute<ResultSetHeader>(
       `INSERT INTO talent_profiles (slug, status, created_by, consent_at, ${keys.map((k) => COLUMNS[k]).join(', ')})
@@ -229,7 +259,7 @@ export async function update(adminId: number, id: number, body: TalentUpdateBody
     if (body.consent === false) {
       // Without consent the profile cannot stay public.
       sets.push('consent_at = NULL');
-      if (rows[0].status === 'verified') sets.push("status = 'suspended'", "status_reason = 'Consent withdrawn'");
+      if (rows[0].status === 'verified') sets.push("status = 'suspended'", "status_reason = 'Consent withdrawn'", 'status_changed_at = UTC_TIMESTAMP()');
     }
     if (sets.length) await conn.execute(`UPDATE talent_profiles SET ${sets.join(', ')} WHERE id = ?`, [...params, id]);
     await audit(conn, adminId, 'talent_update', 'talent', id, { fields: Object.keys(body) });
@@ -282,7 +312,7 @@ export async function changeStatus(adminId: number, id: number, action: TalentAc
     if ((action === 'verify' || action === 'reinstate') && !row.consent_at) {
       throw new HttpError(400, 'Confirm that the talent agreed to be listed before verifying', 'consent_required');
     }
-    await conn.execute('UPDATE talent_profiles SET status = ?, status_reason = ? WHERE id = ?', [t.to, reason ?? null, id]);
+    await conn.execute('UPDATE talent_profiles SET status = ?, status_reason = ?, status_changed_at = UTC_TIMESTAMP() WHERE id = ?', [t.to, reason ?? null, id]);
     await audit(conn, adminId, `talent_${action}`, 'talent', id, { from: row.status, to: t.to, ...(reason ? { reason } : {}) });
   });
   return adminGet(id);

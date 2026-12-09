@@ -61,7 +61,7 @@ export default async function AdminTalentPage({ searchParams }: { searchParams: 
                         <span className={`studio-thumb talent-thumb studio-thumb-empty ${TALENT_CATEGORY_TONE[t.category]}`} aria-hidden>{TALENT_CATEGORY_EMOJI[t.category]}</span>
                       )}
                       <div>
-                        <Link href={`/admin/talent/${t.id}`} className="strong-link">{talentDisplayName(t)}</Link> <span className="faint">🔒 {t.legalName}</span>
+                        <Link href={`/admin/talent/${t.id}`} className="strong-link">{talentDisplayName(t)}</Link> <span className="faint">🔒 {t.legalName}{t.account ? ' · 🙋 self-registered' : ''}</span>
                         <div className="faint">{TALENT_CATEGORY_EMOJI[t.category]} {TALENT_CATEGORY_LABELS[t.category]} · {t.headline}</div>
                       </div>
                     </div>

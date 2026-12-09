@@ -16,6 +16,7 @@ export default async function PublicLayout({ children }: { children: React.React
               Talent <span className="new-dot">New</span>
             </Link>
             {me && <Link href="/bookings">My bookings</Link>}
+            <Link href={me && me.role !== 'admin' ? '/me/talent' : '/talent/join'}>{me && me.role !== 'admin' ? 'My talent profile' : 'Join as talent'}</Link>
             {me?.role === 'admin' && (
               <Link href="/admin" className="nav-admin">
                 Admin
@@ -55,11 +56,13 @@ export default async function PublicLayout({ children }: { children: React.React
             <Link href="/spaces?type=podcast">🎙️ Podcast studios</Link>
             <Link href="/spaces?type=photo">📸 Photo studios</Link>
             <Link href="/talent">🌟 Find talent</Link>
+            <Link href="/talent/join">🎤 Join as talent</Link>
           </div>
           <div className="stack" style={{ gap: 6 }}>
             <strong className="footer-head">Elite Spaces</strong>
             {me && <Link href="/bookings">My bookings</Link>}
             <Link href="/privacy">Privacy policy</Link>
+            <Link href="/talent-agreement">Talent Agreement</Link>
           </div>
         </div>
         <div className="container footer-bottom">© Elite Spaces</div>

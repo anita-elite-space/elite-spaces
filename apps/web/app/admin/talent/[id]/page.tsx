@@ -61,6 +61,10 @@ export default async function TalentEditPage({ params, searchParams }: { params:
       <p className="muted" style={{ margin: 0 }}>
         🔒 {t.legalName} · {t.enquiryCount} enquir{t.enquiryCount === 1 ? 'y' : 'ies'} · <Link href="/admin/enquiries">Open Enquiries</Link>
       </p>
+      <p className="faint" style={{ margin: 0 }}>
+        {t.account ? <>🙋 Self-registered · verified phone {t.account.phone}</> : <>🛠️ Created by an admin</>}
+        {t.agreementAcceptedAt ? <> · 📝 Talent Agreement {t.agreementVersion} accepted {new Date(t.agreementAcceptedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</> : <> · 📝 Talent Agreement not accepted yet</>}
+      </p>
       <Flash {...flash} />
       <div className={`alert ${isPublic ? 'alert-ok' : 'alert-warn'}`}>
         {isPublic

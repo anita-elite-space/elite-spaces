@@ -188,6 +188,14 @@ export interface TalentSummary {
 export interface TalentProfile extends TalentSummary {
   bio: string | null;
   languages: string | null;
+  styles: string | null;
+  /** Cities they travel to, besides their base city. */
+  travelCities: string[];
+  /** Top of the price range (startingPricePaise is the bottom). */
+  priceMaxPaise: number | null;
+  /** 1 = individual; more = group or team. */
+  teamSize: number;
+  pastEvents: string | null;
 }
 
 /** What admins see: everything, including private details. */
@@ -196,6 +204,11 @@ export interface AdminTalent extends TalentProfile {
   legalName: string;
   status: TalentStatus;
   statusReason: string | null;
+  statusChangedAt: string | null;
+  /** Set when the talent registered themselves; null for admin-created profiles. */
+  account: { id: number; phone: string } | null;
+  agreementVersion: string | null;
+  agreementAcceptedAt: string | null;
   resumeUrl: string | null;
   videos: { url: string; title: string | null }[];
   videoCount: number;
@@ -205,6 +218,21 @@ export interface AdminTalent extends TalentProfile {
   enquiryCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** The signed-in talent's own profile, with what they may do next. */
+export interface MyTalentProfile extends TalentProfile {
+  legalName: string;
+  status: TalentStatus;
+  statusReason: string | null;
+  contactEmail: string | null;
+  resumeUrl: string | null;
+  agreementVersion: string | null;
+  agreementAcceptedAt: string | null;
+  canEdit: boolean;
+  canSubmit: boolean;
+  /** For rejected profiles: the date (ISO) from which they can resubmit. */
+  reapplyFrom: string | null;
 }
 
 export interface TalentEnquiry {

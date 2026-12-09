@@ -2,7 +2,7 @@
 // Admin console form actions. Each one calls the API (which checks the admin's permission on
 // every request) and then returns to the page with ?ok=... or ?error=... for the message.
 import { redirect } from 'next/navigation';
-import { ADMIN_PERMISSIONS, EVENT_TYPES, type AdminPermission, type AdminSpace, type AdminTalent } from '@elite/shared';
+import { ADMIN_PERMISSIONS, CITIES, EVENT_TYPES, type AdminPermission, type AdminSpace, type AdminTalent } from '@elite/shared';
 import { api, ApiError } from './api';
 import { rupeesToPaise } from './format';
 
@@ -232,6 +232,17 @@ function talentDetails(f: FormData) {
     languages: str(f, 'languages') || null,
     eventTypes: f.getAll('eventTypes').map(String).filter((e) => (EVENT_TYPES as readonly string[]).includes(e)),
     startingPricePaise: price,
+    priceMaxPaise: (() => {
+      const t = str(f, 'priceMax');
+      if (!t) return null;
+      const p = rupeesToPaise(t);
+      if (p === null) throw new ApiError(400, 'bad_price', 'Enter the price in rupees, like 30000');
+      return p;
+    })(),
+    styles: str(f, 'styles') || null,
+    pastEvents: str(f, 'pastEvents') || null,
+    teamSize: str(f, 'teamSize') ? Number(str(f, 'teamSize')) : 1,
+    travelCities: f.getAll('travelCities').map(String).filter((c) => (CITIES as readonly string[]).includes(c)),
     photoUrl: str(f, 'photoUrl') || null,
     resumeUrl: str(f, 'resumeUrl') || null,
     contactPhone: str(f, 'contactPhone') || null,

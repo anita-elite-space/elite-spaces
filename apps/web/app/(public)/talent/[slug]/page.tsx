@@ -75,7 +75,16 @@ export default async function TalentProfilePage({ params }: Params) {
               <li>📍 {t.city}</li>
               {t.experienceYears ? <li>⭐ {t.experienceYears}+ years</li> : null}
               {t.languages ? <li>🗣️ {t.languages}</li> : null}
-              <li>💰 {t.startingPricePaise != null ? `From ${rupees(t.startingPricePaise)}` : 'Price on request'}</li>
+              {t.teamSize > 1 ? <li>👥 Team of {t.teamSize}</li> : null}
+              {t.travelCities.length > 0 ? <li>✈️ Also {t.travelCities.join(', ')}</li> : null}
+              <li>
+                💰{' '}
+                {t.startingPricePaise != null
+                  ? t.priceMaxPaise != null && t.priceMaxPaise > t.startingPricePaise
+                    ? `${rupees(t.startingPricePaise)} – ${rupees(t.priceMaxPaise)}`
+                    : `From ${rupees(t.startingPricePaise)}`
+                  : 'Price on request'}
+              </li>
             </ul>
           </div>
         </div>
@@ -95,10 +104,26 @@ export default async function TalentProfilePage({ params }: Params) {
               </section>
             )}
 
+            {t.styles && (
+              <section className="stack">
+                <h2 style={{ margin: 0 }}>Styles</h2>
+                <div className="event-tags big">
+                  {t.styles.split(',').map((s) => s.trim()).filter(Boolean).map((s) => <span key={s} className="event-tag">🎵 {s}</span>)}
+                </div>
+              </section>
+            )}
+
             {t.bio && (
               <section className="stack">
                 <h2 style={{ margin: 0 }}>About</h2>
                 <p className="muted pre-line" style={{ margin: 0 }}>{t.bio}</p>
+              </section>
+            )}
+
+            {t.pastEvents && (
+              <section className="stack">
+                <h2 style={{ margin: 0 }}>Past events</h2>
+                <p className="muted pre-line" style={{ margin: 0 }}>{t.pastEvents}</p>
               </section>
             )}
 
