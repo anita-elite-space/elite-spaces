@@ -102,7 +102,7 @@ export async function verifyOtp(phone: string, code: string): Promise<AuthResult
 /** Find or create the user for this phone and issue tokens. Runs inside the caller's transaction. */
 async function signIn(conn: PoolConnection, phone: string): Promise<AuthResult> {
   const [rows] = await conn.query<RowDataPacket[]>(
-    'SELECT id, role, is_active, deleted_at FROM users WHERE phone = ? FOR UPDATE',
+    'SELECT id, role, is_active, deleted_at, suspended_at FROM users WHERE phone = ? FOR UPDATE',
     [phone],
   );
   let user = rows[0];
@@ -113,6 +113,9 @@ async function signIn(conn: PoolConnection, phone: string): Promise<AuthResult> 
     isNew = true;
   }
   if (!user.is_active || user.deleted_at) throw new HttpError(403, 'This account is disabled', 'account_disabled');
+  if (user.suspended_at) {
+    throw new HttpError(403, 'This account is suspended while our safety team reviews a report. We will contact you.', 'account_suspended');
+  }
 
   // The sign-in screen says "by continuing you confirm you are 18 or older": record when that was confirmed.
   await conn.execute('UPDATE users SET age_confirmed_at = COALESCE(age_confirmed_at, UTC_TIMESTAMP()) WHERE id = ?', [user.id]);

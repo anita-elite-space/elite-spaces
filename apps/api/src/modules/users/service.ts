@@ -4,7 +4,7 @@
 // removes personal data and uploaded files. Booking, payment and audit records stay (without name or phone)
 // because the law requires them.
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
-import { ACCOUNT_DELETION_GRACE_DAYS } from '@elite/shared';
+import { ACCOUNT_DELETION_GRACE_DAYS, CONDUCT_VERSION } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { storage } from '../../integrations/storage';
 import { HttpError } from '../../middleware/error';
@@ -21,6 +21,8 @@ export interface Me {
   role: Role;
   language: 'en' | 'hi' | 'mr';
   ageConfirmedAt: string | null;
+  /** Accepted the current Code of Conduct (required before enquiries, requests, applications and submissions). */
+  conductAccepted: boolean;
   createdAt: Date;
 }
 
@@ -29,9 +31,9 @@ const OWNER_LEAVING_NOTE = 'Owner requested account deletion';
 
 export async function getMe(userId: number): Promise<Me> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT id, phone, name, email, role, language, age_confirmed_at, created_at
+    `SELECT id, phone, name, email, role, language, age_confirmed_at, conduct_version, created_at
        FROM users
-      WHERE id = ? AND is_active = 1 AND deleted_at IS NULL AND deletion_requested_at IS NULL`,
+      WHERE id = ? AND is_active = 1 AND deleted_at IS NULL AND deletion_requested_at IS NULL AND suspended_at IS NULL`,
     [userId],
   );
   const u = rows[0];
@@ -44,6 +46,7 @@ export async function getMe(userId: number): Promise<Me> {
     role: u.role,
     language: u.language,
     ageConfirmedAt: u.age_confirmed_at ? (u.age_confirmed_at as Date).toISOString() : null,
+    conductAccepted: u.conduct_version === CONDUCT_VERSION,
     createdAt: u.created_at,
   };
 }
@@ -66,6 +69,25 @@ export async function updateMe(userId: number, body: ProfileUpdateBody): Promise
   return getMe(userId);
 }
 
+// ---------------------------------------------------------------- Code of Conduct (rules section 21)
+
+export async function acceptConduct(userId: number, version: string): Promise<Me> {
+  if (version !== CONDUCT_VERSION) throw new HttpError(400, 'The Code of Conduct has changed. Please reload the page and read it again.', 'conduct_outdated');
+  await withTransaction(async (conn) => {
+    await conn.execute('UPDATE users SET conduct_version = ?, conduct_accepted_at = UTC_TIMESTAMP() WHERE id = ?', [version, userId]);
+    await audit(conn, userId, 'conduct_accept', 'user', userId, { version });
+  });
+  return getMe(userId);
+}
+
+/** "All users must accept the Code of Conduct before their first booking" (and before enquiries, requests, applications). */
+export async function assertConductAccepted(db: PoolConnection | typeof pool, userId: number): Promise<void> {
+  const [rows] = await db.query<RowDataPacket[]>('SELECT conduct_version FROM users WHERE id = ?', [userId]);
+  if (rows[0]?.conduct_version !== CONDUCT_VERSION) {
+    throw new HttpError(403, 'Please read and accept the Code of Conduct first.', 'conduct_required');
+  }
+}
+
 // ---------------------------------------------------------------- deletion request
 
 export async function requestDeletion(userId: number): Promise<{ deleteAfter: string }> {
@@ -78,6 +100,14 @@ export async function requestDeletion(userId: number): Promise<{ deleteAfter: st
     if (!user) throw new HttpError(401, 'Sign in required', 'unauthorized');
     if (user.role === 'admin') {
       throw new HttpError(409, 'Admin accounts cannot be deleted here. Ask another admin to remove your admin access first.', 'admin_cannot_delete');
+    }
+    // Records needed for an open safety investigation must stay (rules section 21).
+    const [[inv]] = await conn.query<RowDataPacket[]>(
+      "SELECT COUNT(*) AS n FROM incidents WHERE accused_user_id = ? AND status <> 'resolved'",
+      [userId],
+    );
+    if (Number(inv.n) > 0) {
+      throw new HttpError(409, 'Your account cannot be deleted while a safety review about it is open. Our team will contact you.', 'open_investigation');
     }
 
     // Open commitments must be settled first.
@@ -204,7 +234,8 @@ async function purgeOne(conn: PoolConnection, userId: number): Promise<string[]>
 /** Hourly job: purge every account whose grace period has ended. Returns how many were purged. */
 export async function purgeDueAccounts(): Promise<number> {
   const [due] = await pool.query<RowDataPacket[]>(
-    'SELECT id FROM users WHERE deleted_at IS NULL AND deletion_requested_at <= UTC_TIMESTAMP() - INTERVAL ? DAY',
+    `SELECT u.id FROM users u WHERE u.deleted_at IS NULL AND u.deletion_requested_at <= UTC_TIMESTAMP() - INTERVAL ? DAY
+        AND NOT EXISTS (SELECT 1 FROM incidents i WHERE i.accused_user_id = u.id AND i.status <> 'resolved')`,
     [ACCOUNT_DELETION_GRACE_DAYS],
   );
   let purged = 0;

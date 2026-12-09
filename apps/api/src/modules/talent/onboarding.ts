@@ -8,7 +8,7 @@ import { audit } from '../../utils/audit';
 import { findContactInfo } from '../../utils/contactFilter';
 import type { MyTalentCreateBody, MyTalentUpdateBody } from './schema';
 import { toVerification, VERIFICATION_COLUMNS } from './verification';
-import { assertPhoneNotBlockedForTalent } from '../users/service';
+import { assertConductAccepted, assertPhoneNotBlockedForTalent } from '../users/service';
 import { portfolioOf } from './portfolio';
 import { COLUMNS, DETAIL_COLUMNS, toDb, toProfile, uniqueTalentSlug, type ColumnKey } from './service';
 
@@ -127,6 +127,7 @@ export async function updateMine(userId: number, body: MyTalentUpdateBody): Prom
 /** Accept the Talent Agreement (which records consent to be listed) and send the profile for review. */
 export async function submitMine(userId: number): Promise<MyTalentProfile> {
   await withTransaction(async (conn) => {
+    await assertConductAccepted(conn, userId);
     const row = await lockMine(conn, userId);
     if (!SUBMITTABLE.includes(row.status)) {
       throw new HttpError(409, row.status === 'blocked' ? 'This profile is blocked and cannot be submitted again.' : 'Your profile is already submitted or live.', 'cannot_submit');

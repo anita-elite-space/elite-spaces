@@ -13,6 +13,9 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const d = await api<AdminDashboard>('/api/admin/dashboard');
 
   const tiles = [
+    ...(d.openIncidents > 0
+      ? [{ label: d.overdueIncidents > 0 ? `Safety reports (${d.overdueIncidents} overdue)` : 'Safety reports open', value: d.openIncidents, href: '/admin/safety', tone: 'type-dance', icon: '🛡️' }]
+      : []),
     { label: 'Live studios', value: d.studios.verified, href: '/admin/studios?status=verified', tone: 'type-fitness', icon: '🟢' },
     { label: 'Waiting for review', value: d.studios.pending_review, href: '/admin/review', tone: 'type-podcast', icon: '⏳' },
     { label: 'Drafts', value: d.studios.draft, href: '/admin/studios?status=draft', tone: 'type-other', icon: '📝' },

@@ -14,6 +14,7 @@ import {
   TALENT_CATEGORY_LABELS,
 } from '@/lib/format';
 import { TalentCard } from '@/components/TalentCard';
+import { ReportLink } from '@/components/ReportLink';
 
 export const metadata: Metadata = { title: 'My match requests', robots: { index: false } };
 
@@ -100,6 +101,7 @@ export default async function MyMatchesPage({ searchParams }: { searchParams: Pr
                   <button className="btn btn-ghost" type="submit">Show me other options</button>
                 </form>
               )}
+              <ReportLink type="match_request" id={r.id} label={`Match request #${r.id}`} />
               {open && (
                 <form action={cancelMatchAction}>
                   <input type="hidden" name="matchId" value={r.id} />

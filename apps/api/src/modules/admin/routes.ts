@@ -41,6 +41,8 @@ import * as portfolio from '../talent/portfolio';
 import * as matches from '../matches/service';
 import * as gigs from '../gigs/service';
 import * as showcase from '../showcase/service';
+import * as safety from '../safety/service';
+import { incidentQuerySchema, noteSchema, resolveSchema } from '../safety/schema';
 import { z } from 'zod';
 import { adminGigQuerySchema, gigCreateSchema, gigUpdateSchema, selectSchema } from '../gigs/schema';
 import { adminMatchQuerySchema, closeSchema, shortlistSchema } from '../matches/schema';
@@ -275,6 +277,32 @@ for (const action of ['open', 'close', 'cancel'] as const) {
 
 adminRoutes.post('/gigs/:id/select', can('talent.manage'), validateBody(selectSchema), asyncHandler(async (req, res) => {
   res.json(await gigs.select(me(req), parseId(req.params.id, 'Gig'), req.body));
+}));
+
+// ---------------------------------------------------------------- Safety team (rules section 21)
+
+adminRoutes.get('/incidents', can('safety.manage'), asyncHandler(async (req, res) => {
+  res.json({ items: await safety.adminList(incidentQuerySchema.parse(req.query).status) });
+}));
+
+adminRoutes.get('/incidents/:id', can('safety.manage'), asyncHandler(async (req, res) => {
+  res.json(await safety.adminGet(parseId(req.params.id, 'Incident')));
+}));
+
+adminRoutes.post('/incidents/:id/note', can('safety.manage'), validateBody(noteSchema), asyncHandler(async (req, res) => {
+  res.json(await safety.addNote(me(req), parseId(req.params.id, 'Incident'), req.body.note));
+}));
+
+adminRoutes.post('/incidents/:id/investigate', can('safety.manage'), validateBody(noteSchema), asyncHandler(async (req, res) => {
+  res.json(await safety.investigate(me(req), parseId(req.params.id, 'Incident'), req.body.note));
+}));
+
+adminRoutes.post('/incidents/:id/resolve', can('safety.manage'), validateBody(resolveSchema), asyncHandler(async (req, res) => {
+  res.json(await safety.resolve(me(req), parseId(req.params.id, 'Incident'), req.body));
+}));
+
+adminRoutes.get('/incident-files/:fileId', can('safety.manage'), asyncHandler(async (req, res) => {
+  await sendStoredFile(req, res, await safety.evidenceFile(me(req), parseId(req.params.fileId, 'File'), req.headers.range), 'no-store, private');
 }));
 
 adminRoutes.get('/enquiries', can('talent.manage'), asyncHandler(async (req, res) => {

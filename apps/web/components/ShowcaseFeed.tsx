@@ -125,6 +125,13 @@ export function ShowcaseFeed({ initial, hasMore: initialHasMore, signedIn, categ
                 <span className={`tier tier-${t.badge}`}>{BADGE_ICONS[t.badge]} {BADGE_LABELS[t.badge]}</span>
               </span>
               <Link href={`/talent/${t.slug}#book`} className="btn btn-gradient btn-small reel-book">💜 Book {name}</Link>
+              <Link
+                href={`/report?${new URLSearchParams({ type: 'showcase_video', id: String(item.mediaId), label: `${name}'s video` })}`}
+                className="reel-report"
+                rel="nofollow"
+              >
+                🚩 Report
+              </Link>
             </div>
             <div className="reel-actions">
               {signedIn ? (

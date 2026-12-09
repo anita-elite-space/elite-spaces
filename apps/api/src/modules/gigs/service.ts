@@ -9,6 +9,7 @@ import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { findContactInfo } from '../../utils/contactFilter';
 import { PUBLIC_WHERE } from '../talent/service';
+import { assertConductAccepted } from '../users/service';
 import type { ApplyBody, GigCreateBody, GigUpdateBody, SelectBody } from './schema';
 
 type SqlValue = string | number | boolean | Date | null;
@@ -100,6 +101,7 @@ export async function apply(userId: number, gigId: number, body: ApplyBody): Pro
   const t = await eligibleTalent(userId);
   if (!t) throw new HttpError(403, 'Only verified talent with the ✅ ID Verified badge can apply to gigs.', 'not_eligible');
   await withTransaction(async (conn) => {
+    await assertConductAccepted(conn, userId);
     await lockOpenGigForTalent(conn, gigId, t);
     await conn.execute(
       `INSERT INTO gig_applications (gig_id, talent_id, price_paise, message, available, status) VALUES (?, ?, ?, ?, ?, 'applied')

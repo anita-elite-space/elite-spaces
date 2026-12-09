@@ -76,6 +76,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <Link href="/me/saved">🔖 Saved videos</Link>
             {me.role !== 'admin' && <Link href="/me/talent">🌟 My talent profile</Link>}
             {me.role === 'admin' && <Link href="/admin">🛠️ Admin console</Link>}
+            <Link href="/me/reports">🚩 My reports</Link>
+            <Link href="/report">🛟 Report a problem</Link>
+            <Link href="/code-of-conduct">🤝 Code of Conduct</Link>
             <Link href="/privacy">🔒 Privacy policy</Link>
             <Link href="/talent-agreement">📝 Talent Agreement</Link>
           </div>

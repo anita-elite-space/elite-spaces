@@ -447,3 +447,22 @@ export async function toggleShowcaseAction(f: FormData) {
     api(`/api/admin/talent-media/${mediaId}/showcase`, { method: 'PUT', body: { show } }),
   );
 }
+
+// ---------------------------------------------------------------- Safety team
+
+export async function incidentAction(f: FormData) {
+  const incidentId = id(f);
+  const action = str(f, 'action');
+  const note = str(f, 'note');
+  const messages: Record<string, string> = {
+    note: 'Note added',
+    investigate: 'Investigation started: the accused is suspended',
+    resolve: 'Incident resolved',
+  };
+  if (!(action in messages)) throw new ApiError(400, 'bad_action', 'Unknown action');
+  const body =
+    action === 'resolve'
+      ? { outcome: str(f, 'outcome'), note, policeReferred: f.get('policeReferred') === 'on' }
+      : { note };
+  await finish(`/admin/safety/${incidentId}`, messages[action], () => api(`/api/admin/incidents/${incidentId}/${action}`, { method: 'POST', body }));
+}

@@ -186,3 +186,19 @@ export const GIG_STATUS_LABELS: Record<string, { text: string; tone: string }> =
   filled: { text: 'Filled', tone: 'badge-ok' },
   cancelled: { text: 'Cancelled', tone: 'badge-bad' },
 };
+
+// ---------------------------------------------------------------- Safety
+
+export const REPORT_CATEGORY_LABELS: Record<string, string> = {
+  safety: '🚨 Safety: harassment, threats or feeling unsafe',
+  misconduct: 'Misconduct or unprofessional behaviour',
+  fake_profile: 'Fake profile, or photos/videos that are not their own',
+  off_platform: 'Sharing contact details or dealing outside Elite Spaces',
+  payment_fraud: 'Payment problem or fraud',
+  other: 'Something else',
+};
+
+export const INCIDENT_CATEGORY_SHORT: Record<string, string> = {
+  safety: '🚨 Safety', misconduct: 'Misconduct', fake_profile: 'Fake profile/content', off_platform: 'Off-platform contact',
+  payment_fraud: 'Payment/fraud', other: 'Other',
+};

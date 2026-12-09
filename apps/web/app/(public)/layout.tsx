@@ -32,6 +32,7 @@ export default async function PublicLayout({ children }: { children: React.React
                 <Link href="/bookings">📅 My bookings</Link>
                 <Link href="/me/matches">🎯 My match requests</Link>
                 <Link href="/me/saved">🔖 Saved videos</Link>
+                <Link href="/report">🚩 Report a problem</Link>
                 {me.role !== 'admin' && <Link href="/me/talent">🌟 My talent profile</Link>}
                 {me.role === 'admin' && <Link href="/admin" className="nav-admin">🛠️ Admin</Link>}
                 <form action={signOutAction}>
@@ -69,6 +70,8 @@ export default async function PublicLayout({ children }: { children: React.React
             {me && <Link href="/account">My account</Link>}
             <Link href="/privacy">Privacy policy</Link>
             <Link href="/talent-agreement">Talent Agreement</Link>
+            <Link href="/code-of-conduct">Code of Conduct</Link>
+            {me && <Link href="/report">Report a problem</Link>}
           </div>
         </div>
         <div className="container footer-bottom">© Elite Spaces</div>

@@ -834,3 +834,17 @@ a.user-chip:hover { background: var(--brand-soft); }
   .brand { font-size: 1.05rem; }
   .user-name, .user-caret { display: none; }
 }
+
+/* ================================================================ Safety */
+.conduct-gate { padding: 18px; border-radius: 16px; background: var(--gradient-soft); border: 1px solid #e4d8fd; }
+.report-link { align-self: flex-start; font-size: 0.88rem; color: var(--ink-faint); text-decoration: none; }
+.report-link:hover { color: var(--bad); text-decoration: underline; }
+.reel-report { color: #fff; opacity: 0.75; font-size: 0.8rem; text-decoration: none; }
+.reel-report:hover { opacity: 1; text-decoration: underline; }
+.report-option { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.report-option.is-safety { border-color: #f5c2c0; background: #fffafa; font-weight: 700; }
+.report-option:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+.emergency a { font-weight: 800; color: inherit; }
+.row-safety td { background: #fff6f6; }
+.confidential { border: 1px dashed #f5c26b; background: #fffbf2; }
+.timeline { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 10px; }

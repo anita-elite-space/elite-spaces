@@ -31,7 +31,7 @@ export async function startTestApp(): Promise<TestContext> {
   const [[{ db }]] = (await pool.query('SELECT DATABASE() AS db')) as unknown as [[{ db: string }]];
   if (!db.endsWith('_test')) throw new Error(`Refusing to run tests against database "${db}"`);
   for (const table of [
-    'showcase_likes', 'showcase_saves', 'gig_applications', 'gigs', 'match_shortlist', 'match_requests', 'talent_enquiries', 'talent_videos', 'talent_media', 'talent_profiles', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
+    'incident_files', 'incident_events', 'incidents', 'showcase_likes', 'showcase_saves', 'gig_applications', 'gigs', 'match_shortlist', 'match_requests', 'talent_enquiries', 'talent_videos', 'talent_media', 'talent_profiles', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
     'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'audit_log', 'admin_permissions', 'notifications', 'blocked_talent_phones', 'users',
   ]) {
     await pool.query(`DELETE FROM ${table}`);
@@ -76,16 +76,22 @@ export async function get(ctx: TestContext, path: string, headers: Record<string
 
 export type TestRole = 'renter' | 'owner' | 'admin';
 
-export const ALL_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'admins.manage'];
+export const ALL_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'safety.manage', 'admins.manage'];
 
 /**
  * Inserts a user directly and returns a valid access token for them.
  * Admins get every permission unless a list is given.
  */
-export async function createUser(ctx: TestContext, role: TestRole = 'renter', permissions: string[] = ALL_PERMISSIONS) {
+export async function createUser(ctx: TestContext, role: TestRole = 'renter', permissions: string[] = ALL_PERMISSIONS, opts: { conduct?: boolean } = {}) {
   const { env } = await import('../src/config/env');
   const jwt = (await import('jsonwebtoken')).default;
-  const [res] = (await ctx.db.execute('INSERT INTO users (phone, role) VALUES (?, ?)', [`+91${randomPhone()}`, role])) as any;
+  // Test users have accepted the current Code of Conduct unless a test says otherwise.
+  const { CONDUCT_VERSION } = await import('@elite/shared');
+  const [res] = (await ctx.db.execute('INSERT INTO users (phone, role, conduct_version, conduct_accepted_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [
+    `+91${randomPhone()}`,
+    role,
+    opts.conduct === false ? null : CONDUCT_VERSION,
+  ])) as any;
   const id = Number(res.insertId);
   if (role === 'admin' && permissions.length) {
     await ctx.db.query('INSERT INTO admin_permissions (user_id, permission) VALUES ?', [permissions.map((p) => [id, p])]);

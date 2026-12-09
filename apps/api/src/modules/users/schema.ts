@@ -19,4 +19,6 @@ export const deleteAccountSchema = z
   .object({ confirm: z.literal('DELETE', { errorMap: () => ({ message: 'Type DELETE to confirm' }) }) })
   .strict();
 
+export const conductSchema = z.object({ version: z.string().max(40) }).strict();
+
 export type ProfileUpdateBody = z.infer<typeof profileUpdateSchema>;

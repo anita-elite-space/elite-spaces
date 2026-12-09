@@ -348,3 +348,19 @@ export async function setSaveAction(mediaId: number, on: boolean) {
   if (!validMediaId(mediaId)) return { ok: false as const, code: 'bad_id', message: 'Video not found' };
   return run(() => api<{ saved: boolean }>(`/api/showcase/${mediaId}/save`, { method: on ? 'POST' : 'DELETE' }));
 }
+
+// ---------------------------------------------------------------- Code of Conduct (rules section 21)
+
+/** Accepts the Code of Conduct, then returns to the page the person was on. */
+export async function acceptConductAction(f: FormData) {
+  const returnTo = safeNext(field(f, 'returnTo'));
+  if (f.get('accept') !== 'on') redirect(returnTo);
+  let target = returnTo;
+  try {
+    await api('/api/users/me/conduct', { method: 'POST', body: { version: field(f, 'version') } });
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = `${returnTo}${returnTo.includes('?') ? '&' : '?'}conduct_error=${encodeURIComponent(err.message)}`;
+  }
+  redirect(target);
+}

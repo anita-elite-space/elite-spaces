@@ -68,6 +68,7 @@ export interface Me {
   role: 'renter' | 'owner' | 'admin';
   language: 'en' | 'hi' | 'mr';
   ageConfirmedAt: string | null;
+  conductAccepted: boolean;
 }
 
 /** Current user, or null when signed out (or the session ended). */

@@ -16,6 +16,8 @@ import {
   talentDisplayName,
 } from '@/lib/format';
 import { InterestForm } from '@/components/InterestForm';
+import { ConductGate } from '@/components/ConductGate';
+import { ReportLink } from '@/components/ReportLink';
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -162,6 +164,8 @@ export default async function TalentProfilePage({ params }: Params) {
               )}
             </section>
 
+            <ReportLink type="talent" id={t.id} label={name} text="🚩 Report this profile" />
+
             <section className="promise-grid">
               {PROMISES.map((p) => (
                 <div key={p.text} className="promise">
@@ -176,7 +180,11 @@ export default async function TalentProfilePage({ params }: Params) {
             <p className="faint" style={{ margin: 0 }}>
               All bookings, payments and messages go through Elite Spaces. Our team checks availability and sends you a quote.
             </p>
-            <InterestForm slug={t.slug} talentName={name} signedIn={Boolean(me)} defaultEventType={t.eventTypes[0]} />
+            {me && !me.conductAccepted ? (
+              <ConductGate returnTo={`/talent/${t.slug}#book`} />
+            ) : (
+              <InterestForm slug={t.slug} talentName={name} signedIn={Boolean(me)} defaultEventType={t.eventTypes[0]} />
+            )}
           </aside>
         </div>
       </div>

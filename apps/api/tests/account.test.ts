@@ -98,6 +98,8 @@ describe('account deletion', () => {
     assert.equal(hold.status, 201, JSON.stringify(hold.body));
     const talent = await post(ctx, '/api/talent/me', talentProfile, auth);
     assert.equal(talent.status, 201, JSON.stringify(talent.body));
+    const { CONDUCT_VERSION } = await import('@elite/shared');
+    assert.equal((await post(ctx, '/api/users/me/conduct', { version: CONDUCT_VERSION }, auth)).status, 200);
     await post(ctx, '/api/talent/me/submit', { acceptAgreement: true, agreementVersion: TALENT_AGREEMENT_VERSION }, auth);
     await post(ctx, `/api/admin/talent/${talent.body.id}/verify`, {}, admin.auth);
     await post(ctx, `/api/admin/talent/${talent.body.id}/kyc`, { decision: 'approve', reason: 'ID checked', idType: 'pan', idLast4: '1234' }, admin.auth);

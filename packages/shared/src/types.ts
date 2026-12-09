@@ -2,6 +2,10 @@ import {
   ADMIN_PERMISSIONS,
   CHECK_STATUSES,
   ID_TYPES,
+  INCIDENT_OUTCOMES,
+  INCIDENT_STATUSES,
+  REPORT_CATEGORIES,
+  REPORT_SUBJECTS,
   MEDIA_KINDS,
   SOCIAL_PLATFORMS,
   SOCIAL_STATUSES,
@@ -168,6 +172,9 @@ export interface AdminDashboard {
   /** Open gigs and applications waiting for a decision. */
   openGigs: number;
   gigApplications: number;
+  /** Incidents not yet resolved, and how many are past their review time. */
+  openIncidents: number;
+  overdueIncidents: number;
 }
 
 // ---------------------------------------------------------------- talent search
@@ -422,4 +429,52 @@ export interface ShowcaseItem {
   liked: boolean;
   saved: boolean;
   createdAt: string;
+}
+
+// ---------------------------------------------------------------- Safety: reports and incidents
+
+export type ReportCategory = (typeof REPORT_CATEGORIES)[number];
+export type ReportSubject = (typeof REPORT_SUBJECTS)[number];
+export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
+export type IncidentOutcome = (typeof INCIDENT_OUTCOMES)[number];
+
+/** What the reporter sees about their own report: status only, never the action taken against anyone. */
+export interface MyReport {
+  id: number;
+  category: ReportCategory;
+  subjectType: ReportSubject;
+  subjectLabel: string | null;
+  status: 'received' | 'under_review' | 'resolved';
+  createdAt: string;
+}
+
+export interface IncidentEvent {
+  id: number;
+  kind: 'reported' | 'note' | 'investigation_started' | 'resolved';
+  note: string | null;
+  actor: string | null;
+  createdAt: string;
+}
+
+/** Safety team view. The reporter is confidential and appears only here. */
+export interface AdminIncident {
+  id: number;
+  category: ReportCategory;
+  isSafety: boolean;
+  subjectType: ReportSubject;
+  subjectId: number | null;
+  subjectLabel: string | null;
+  reporter: { id: number; name: string | null; phone: string };
+  accusedUser: { id: number; name: string | null; phone: string; suspended: boolean; banned: boolean } | null;
+  accusedTalent: { id: number; displayName: string; legalName: string; slug: string; status: string } | null;
+  description: string;
+  status: IncidentStatus;
+  outcome: IncidentOutcome | null;
+  policeReferred: boolean;
+  dueAt: string;
+  overdue: boolean;
+  resolvedAt: string | null;
+  createdAt: string;
+  files: { id: number; mimeType: string; sizeBytes: number }[];
+  events: IncidentEvent[];
 }

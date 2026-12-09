@@ -17,6 +17,7 @@ import { audit } from '../../utils/audit';
 import { findContactInfo } from '../../utils/contactFilter';
 import { addWorkingHours } from '../../utils/workingHours';
 import { PUBLIC_COLUMNS, PUBLIC_WHERE, toSummary } from '../talent/service';
+import { assertConductAccepted } from '../users/service';
 import type { MatchBriefBody, ShortlistBody } from './schema';
 
 const OPEN = "('new', 'shortlisted', 'more_requested')";
@@ -86,6 +87,7 @@ export async function createRequest(userId: number, body: MatchBriefBody): Promi
   assertNoContact(body);
   const id = await withTransaction(async (conn) => {
     await conn.query('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]); // one request at a time per user
+    await assertConductAccepted(conn, userId);
     const [[open]] = await conn.query<RowDataPacket[]>(`SELECT COUNT(*) AS n FROM match_requests WHERE user_id = ? AND status IN ${OPEN}`, [userId]);
     if (Number(open.n) >= MAX_OPEN_MATCH_REQUESTS) {
       throw new HttpError(409, `You already have ${open.n} open requests. Pick from a shortlist or cancel one first.`, 'too_many_requests');

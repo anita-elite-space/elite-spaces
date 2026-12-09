@@ -31,10 +31,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   const menu = ADMIN_MENU.filter((item) => has(permissions, ...item.anyOf));
   // Red badge on Enquiries: new "I'm interested" requests waiting for an admin.
-  const counts = has(permissions, 'talent.manage')
+  const counts = has(permissions, 'talent.manage', 'safety.manage')
     ? await api<AdminDashboard>('/api/admin/dashboard').catch(() => null)
     : null;
-  const badges: Record<string, number | undefined> = { '/admin/enquiries': counts?.newEnquiries, '/admin/matches': counts?.openMatches, '/admin/gigs': counts?.gigApplications };
+  const badges: Record<string, number | undefined> = { '/admin/enquiries': counts?.newEnquiries, '/admin/matches': counts?.openMatches, '/admin/gigs': counts?.gigApplications, '/admin/safety': counts?.openIncidents };
 
   return (
     <div className="admin-shell">

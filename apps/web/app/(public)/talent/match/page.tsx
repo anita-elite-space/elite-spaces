@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { ENQUIRY_EVENT_TYPES, MATCH_RESPONSE_HOURS, TALENT_CATEGORIES, TALENT_CITIES } from '@elite/shared';
 import { getMe } from '@/lib/api';
 import { createMatchAction } from '@/lib/actions';
+import { ConductGate } from '@/components/ConductGate';
 import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, istToday, minutesLabel, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
 export const metadata: Metadata = {
@@ -12,10 +13,10 @@ export const metadata: Metadata = {
 
 const DURATIONS = [60, 90, 120, 180, 240, 360, 480];
 
-export default async function GetMatchedPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function GetMatchedPage({ searchParams }: { searchParams: Promise<{ error?: string; conduct_error?: string }> }) {
   const me = await getMe();
   if (!me) redirect('/signin?next=/talent/match');
-  const { error } = await searchParams;
+  const { error, conduct_error } = await searchParams;
 
   return (
     <>
@@ -36,6 +37,9 @@ export default async function GetMatchedPage({ searchParams }: { searchParams: P
       </section>
 
       <div className="container section" style={{ maxWidth: 860 }}>
+        {!me.conductAccepted ? (
+          <ConductGate returnTo="/talent/match" error={conduct_error} />
+        ) : (
         <form action={createMatchAction} className="stack" style={{ gap: 18 }}>
           {error && <div className="alert alert-bad" role="alert">{error}</div>}
 
@@ -127,6 +131,7 @@ export default async function GetMatchedPage({ searchParams }: { searchParams: P
             <span className="faint">Free. No obligation to book.</span>
           </div>
         </form>
+        )}
       </div>
     </>
   );

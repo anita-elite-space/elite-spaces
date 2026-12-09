@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { asyncHandler } from '../../middleware/asyncHandler';
 import { requireAuth } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
-import { deleteAccountSchema, profileUpdateSchema } from './schema';
-import { getMe, requestDeletion, updateMe } from './service';
+import { conductSchema, deleteAccountSchema, profileUpdateSchema } from './schema';
+import { acceptConduct, getMe, requestDeletion, updateMe } from './service';
 
 export const userRoutes = Router();
 
@@ -21,6 +21,11 @@ userRoutes.patch('/me', requireAuth, validateBody(profileUpdateSchema), asyncHan
  */
 userRoutes.delete('/me', requireAuth, validateBody(deleteAccountSchema), asyncHandler(async (req, res) => {
   res.json(await requestDeletion(req.user!.id));
+}));
+
+/** Accept the current Code of Conduct (rules section 21). */
+userRoutes.post('/me/conduct', requireAuth, validateBody(conductSchema), asyncHandler(async (req, res) => {
+  res.json(await acceptConduct(req.user!.id, req.body.version));
 }));
 
 // Planned: POST /me/device-token (push notifications)

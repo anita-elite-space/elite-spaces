@@ -6,6 +6,7 @@ import { api, getMe } from '@/lib/api';
 import { submitMyTalentAction } from '@/lib/actions';
 import { BADGE_ICONS, BADGE_LABELS, istDate, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName } from '@/lib/format';
 import { TalentSelfForm } from '@/components/TalentSelfForm';
+import { ConductGate } from '@/components/ConductGate';
 import { VerificationPanel } from '@/components/VerificationPanel';
 import { PortfolioManager } from '@/components/PortfolioManager';
 
@@ -37,7 +38,7 @@ const STATUS_HELP: Record<string, string> = {
   blocked: 'This profile is blocked and cannot be submitted again.',
 };
 
-export default async function MyTalentPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function MyTalentPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; conduct_error?: string }> }) {
   const me = await getMe();
   if (!me) redirect('/signin?next=/me/talent');
   if (me.role === 'admin') {
@@ -108,7 +109,8 @@ export default async function MyTalentPage({ searchParams }: { searchParams: Pro
 
         {profile && <VerificationPanel profile={profile} />}
 
-        {profile?.canSubmit && (
+        {profile?.canSubmit && !me.conductAccepted && <ConductGate returnTo="/me/talent" error={sp.conduct_error} />}
+        {profile?.canSubmit && me.conductAccepted && (
           <form action={submitMyTalentAction} className="card stack submit-card">
             <h2 className="form-step"><span>6</span> Submit for review</h2>
             <input type="hidden" name="agreementVersion" value={TALENT_AGREEMENT_VERSION} />

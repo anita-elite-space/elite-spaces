@@ -10,7 +10,7 @@ export const CITIES = ['Pune', 'Mumbai', 'Bengaluru'] as const;
 export const SPACE_STATUSES = ['draft', 'pending_review', 'verified', 'suspended'] as const;
 
 /** Admin permissions. `admins.manage` makes someone a super admin (can manage other admins). */
-export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'admins.manage'] as const;
+export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'safety.manage', 'admins.manage'] as const;
 
 /** Talent search. */
 export const TALENT_CATEGORIES = ['choreographer', 'dancer', 'singer', 'musician', 'dj', 'anchor', 'other'] as const;
@@ -36,6 +36,18 @@ export const MATCH_RESPONSE_HOURS = 6;
 export const MATCH_SHORTLIST_MAX = 3;
 export const MAX_OPEN_MATCH_REQUESTS = 3;
 /** Concierge working hours, India time: every day 9 am to 9 pm. */
+/** Safety (rules section 21): Report a problem. Safety reports are reviewed within 1 hour, others within 24. */
+export const REPORT_CATEGORIES = ['safety', 'misconduct', 'fake_profile', 'off_platform', 'payment_fraud', 'other'] as const;
+export const REPORT_SUBJECTS = ['talent', 'showcase_video', 'gig', 'match_request', 'general'] as const;
+export const INCIDENT_STATUSES = ['open', 'investigating', 'resolved'] as const;
+export const INCIDENT_OUTCOMES = ['no_action', 'warning', 'permanent_ban'] as const;
+export const SAFETY_REVIEW_HOURS = 1;
+export const REPORT_REVIEW_HOURS = 24;
+export const MAX_REPORT_FILES = 3;
+export const MAX_REPORTS_PER_DAY = 10;
+/** Code of Conduct version. Change it when the text changes so everyone accepts the new version. */
+export const CONDUCT_VERSION = '2026-12-draft-1';
+
 /** Open gigs board (rules section 20). */
 export const GIG_STATUSES = ['draft', 'open', 'closed', 'filled', 'cancelled'] as const;
 export const GIG_APPLICATION_STATUSES = ['applied', 'withdrawn', 'shortlisted', 'not_selected'] as const;

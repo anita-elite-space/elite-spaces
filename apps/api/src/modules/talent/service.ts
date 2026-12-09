@@ -10,6 +10,7 @@ import { audit } from '../../utils/audit';
 import { slugify } from '../owner/service';
 import { assertBadgeAllowed } from './verification';
 import { publicFile, publicPortfolio } from './portfolio';
+import { assertConductAccepted } from '../users/service';
 import type {
   AdminTalentQuery,
   EnquiryBody,
@@ -124,6 +125,7 @@ export async function createEnquiry(userId: number, slug: string, body: EnquiryB
   return withTransaction(async (conn) => {
     // Lock the user's row so two quick clicks cannot both pass the limits below.
     await conn.query('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
+    await assertConductAccepted(conn, userId);
     const [talent] = await conn.query<RowDataPacket[]>(`SELECT t.id FROM talent_profiles t WHERE t.slug = ? AND ${PUBLIC_WHERE}`, [slug]);
     if (!talent[0]) throw new HttpError(404, 'Profile not found', 'talent_not_found');
     const talentId = Number(talent[0].id);

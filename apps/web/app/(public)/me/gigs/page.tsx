@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import type { TalentGig } from '@elite/shared';
 import { api, getMe } from '@/lib/api';
 import { applyGigAction, withdrawGigAction } from '@/lib/actions';
+import { ConductGate } from '@/components/ConductGate';
+import { ReportLink } from '@/components/ReportLink';
 import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, istDayTime, minutesLabel, paiseToRupeesInput, rupees, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Gigs for you', robots: { index: false } };
@@ -18,7 +20,7 @@ const APP_STATUS: Record<string, { text: string; tone: string }> = {
 const eventDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
-export default async function GigsForYouPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function GigsForYouPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; conduct_error?: string }> }) {
   const me = await getMe();
   if (!me) redirect('/signin?next=/me/gigs');
   const sp = await searchParams;
@@ -35,6 +37,7 @@ export default async function GigsForYouPage({ searchParams }: { searchParams: P
       </p>
       {sp.error && <div className="alert alert-bad" role="alert">{sp.error}</div>}
       {sp.ok && <div className="alert alert-ok" role="status">{sp.ok}</div>}
+      {eligible && !me.conductAccepted && <ConductGate returnTo="/me/gigs" error={sp.conduct_error} />}
 
       {!eligible ? (
         <div className="empty-state">
@@ -49,7 +52,7 @@ export default async function GigsForYouPage({ searchParams }: { searchParams: P
       ) : (
         items.map((g) => {
           const app = g.myApplication;
-          const canApply = openNow.includes(g);
+          const canApply = openNow.includes(g) && me.conductAccepted;
           const s = app ? APP_STATUS[app.status] : null;
           return (
             <article key={g.id} id={`gig-${g.id}`} className="card stack gig-card">
@@ -94,6 +97,7 @@ export default async function GigsForYouPage({ searchParams }: { searchParams: P
                   </div>
                 </form>
               )}
+              <ReportLink type="gig" id={g.id} label={g.title} text="🚩 Report this gig" />
               {canApply && app?.status === 'applied' && (
                 <form action={withdrawGigAction}>
                   <input type="hidden" name="gigId" value={g.id} />

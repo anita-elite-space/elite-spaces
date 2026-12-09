@@ -55,6 +55,8 @@ Full detail: section 21 of `docs/product/elite-talent-business-rules.md`. When i
 7. **Children:** talent at events with minors need a police verification badge; talent under 18 only with a guardian's consent and presence, never late-night.
 8. **Every talent has at least one emergency contact** before getting bookings; SOS is available in every active booking.
 
+Built so far (safety): Code of Conduct (`/code-of-conduct`, `CONDUCT_VERSION`; `assertConductAccepted` guards enquiries, Get Matched requests, gig applications and talent submissions) and Report a problem (`/report`, `/me/reports`, Admin → Safety; module `apps/api/src/modules/safety`; permission `safety.manage`; investigating suspends the accused, account deletion waits for open investigations). New features that let people interact must add a report link and respect `users.suspended_at`.
+
 ## Booking states
 held, awaiting_owner, confirmed, completed, cancelled, refunded, no_show. Hold length is 10 minutes. Slot size is 30 minutes. Details are in `docs/product/booking-states.md`.
 
