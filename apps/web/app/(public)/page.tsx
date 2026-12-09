@@ -164,7 +164,10 @@ export default async function HomePage() {
               <p className="hero-sub" style={{ marginTop: 6 }}>Verified talent in Pune for weddings, office events, shoots and stage shows. Tap “I’m interested” and our team handles the rest.</p>
             </div>
             <span className="spacer" />
-            <Link href="/talent" className="btn btn-white">Find talent →</Link>
+            <div className="row">
+              <Link href="/talent/match" className="btn btn-white">🎯 Get Matched</Link>
+              <Link href="/talent" className="btn btn-glass">Browse talent →</Link>
+            </div>
           </div>
           {talent && talent.items.length > 0 ? (
             <div className="grid">

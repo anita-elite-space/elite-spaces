@@ -38,6 +38,8 @@ import {
 import * as talent from '../talent/service';
 import * as verification from '../talent/verification';
 import * as portfolio from '../talent/portfolio';
+import * as matches from '../matches/service';
+import { adminMatchQuerySchema, closeSchema, shortlistSchema } from '../matches/schema';
 import { MAX_IMAGE_BYTES, MAX_PORTFOLIO_PHOTOS, MAX_VIDEO_BYTES } from '@elite/shared';
 import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/uploads';
 import { sendStoredFile } from '../../utils/sendStoredFile';
@@ -217,6 +219,24 @@ adminRoutes.post('/talent-media/:mediaId/review', can('talent.manage'), validate
 adminRoutes.delete('/talent-media/:mediaId', can('talent.manage'), asyncHandler(async (req, res) => {
   await portfolio.adminDelete(me(req), parseId(req.params.mediaId, 'File'));
   res.status(204).end();
+}));
+
+// ---------------------------------------------------------------- Get Matched
+
+adminRoutes.get('/matches', can('talent.manage'), asyncHandler(async (req, res) => {
+  res.json({ items: await matches.adminList(adminMatchQuerySchema.parse(req.query).status) });
+}));
+
+adminRoutes.get('/matches/:id', can('talent.manage'), asyncHandler(async (req, res) => {
+  res.json(await matches.adminGet(parseId(req.params.id, 'Request')));
+}));
+
+adminRoutes.put('/matches/:id/shortlist', can('talent.manage'), validateBody(shortlistSchema), asyncHandler(async (req, res) => {
+  res.json(await matches.sendShortlist(me(req), parseId(req.params.id, 'Request'), req.body));
+}));
+
+adminRoutes.post('/matches/:id/close', can('talent.manage'), validateBody(closeSchema), asyncHandler(async (req, res) => {
+  res.json(await matches.close(me(req), parseId(req.params.id, 'Request'), req.body.reason));
 }));
 
 adminRoutes.get('/enquiries', can('talent.manage'), asyncHandler(async (req, res) => {

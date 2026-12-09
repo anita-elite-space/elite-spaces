@@ -10,6 +10,7 @@ import {
   CITIES,
   ENQUIRY_EVENT_TYPES,
   ENQUIRY_STATUSES,
+  MATCH_STATUSES,
   EVENT_TYPES,
   SPACE_STATUSES,
   SPACE_TYPES,
@@ -159,6 +160,9 @@ export interface AdminDashboard {
   publishedTalent: number;
   newEnquiries: number;
   talentToReview: number;
+  /** Get Matched requests waiting for a shortlist, and how many are past their 6-working-hour promise. */
+  openMatches: number;
+  overdueMatches: number;
 }
 
 // ---------------------------------------------------------------- talent search
@@ -304,4 +308,53 @@ export interface TalentEnquiry {
   adminNote: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+// ---------------------------------------------------------------- Get Matched
+
+export type MatchStatus = (typeof MATCH_STATUSES)[number];
+
+export interface MatchBrief {
+  categories: TalentCategory[];
+  eventType: EnquiryEventType;
+  /** Local date "YYYY-MM-DD" */
+  eventDate: string;
+  /** Local time "HH:MM" */
+  eventTime: string | null;
+  durationMinutes: number | null;
+  city: string;
+  venue: string | null;
+  guests: number | null;
+  budgetMinPaise: number | null;
+  budgetMaxPaise: number | null;
+  style: string | null;
+  mood: string | null;
+  notes: string | null;
+}
+
+/** A shortlisted talent as the customer sees it: public information only. */
+export interface MatchPick {
+  talent: TalentSummary | null;
+  /** false if the talent is no longer visible (e.g. paused); they cannot be picked then. */
+  available: boolean;
+  note: string | null;
+  availabilityConfirmed: boolean;
+}
+
+export interface MatchRequest extends MatchBrief {
+  id: number;
+  status: MatchStatus;
+  dueAt: string;
+  customerComment: string | null;
+  adminNote: string | null;
+  shortlist: MatchPick[];
+  pickedTalentId: number | null;
+  createdAt: string;
+}
+
+export interface AdminMatchRequest extends MatchRequest {
+  customer: { id: number; name: string | null; phone: string };
+  overdue: boolean;
+  /** Admin view of the shortlist (talent id and public name, even if no longer public). */
+  shortlistAdmin: { talentId: number; displayName: string; slug: string; note: string | null; availabilityConfirmed: boolean }[];
 }

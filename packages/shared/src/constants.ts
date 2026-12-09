@@ -30,6 +30,14 @@ export const TALENT_AGREEMENT_VERSION = '2026-12-draft-1';
 export const TALENT_REAPPLY_DAYS = 30;
 export const MAX_TEAM_SIZE = 200;
 
+/** Get Matched (rules section 20): our team replies with up to 3 talents within 6 working hours. */
+export const MATCH_STATUSES = ['new', 'shortlisted', 'more_requested', 'picked', 'cancelled', 'closed'] as const;
+export const MATCH_RESPONSE_HOURS = 6;
+export const MATCH_SHORTLIST_MAX = 3;
+export const MAX_OPEN_MATCH_REQUESTS = 3;
+/** Concierge working hours, India time: every day 9 am to 9 pm. */
+export const CONCIERGE_HOURS = { openHour: 9, closeHour: 21, days: [0, 1, 2, 3, 4, 5, 6] } as const;
+
 /** Phase 3b verification. Aadhaar only as a masked copy (last 4 digits visible). */
 export const ID_TYPES = ['pan', 'aadhaar_masked', 'passport', 'driving_licence', 'voter_id'] as const;
 export const CHECK_STATUSES = ['not_submitted', 'pending', 'approved', 'rejected'] as const;

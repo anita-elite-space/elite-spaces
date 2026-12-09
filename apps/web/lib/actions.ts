@@ -3,7 +3,7 @@
 // Next.js checks the request origin, which protects these from cross-site form posts (CSRF).
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { CITIES, EVENT_TYPES, TALENT_AGREEMENT_VERSION, type BookingView, type SpaceAvailability } from '@elite/shared';
+import { CITIES, EVENT_TYPES, TALENT_AGREEMENT_VERSION, TALENT_CATEGORIES, type BookingView, type SpaceAvailability } from '@elite/shared';
 import { api, ApiError } from './api';
 import { rupeesToPaise } from './format';
 import { clearSession, REFRESH_COOKIE, writeSession, type TokenPair } from './session';
@@ -217,4 +217,78 @@ export async function deleteAccountAction(f: FormData) {
     target = `/account/delete?error=${encodeURIComponent(err.message)}`;
   }
   redirect(target);
+}
+
+// ---------------------------------------------------------------- Get Matched
+
+const toMatches = (key: 'ok' | 'error', message: string) => `/me/matches?${key}=${encodeURIComponent(message)}`;
+
+/** Sends the customer's event brief. */
+export async function createMatchAction(f: FormData) {
+  let target = toMatches('ok', 'Thanks! Our team is finding your best matches and will send a shortlist soon.');
+  try {
+    const money = (key: string) => {
+      const v = field(f, key);
+      if (!v) return null;
+      const p = rupeesToPaise(v);
+      if (p === null) throw new ApiError(400, 'bad_budget', 'Enter the budget in rupees, like 50000');
+      return p;
+    };
+    const num = (key: string) => (field(f, key) ? Number(field(f, key)) : null);
+    await api('/api/matches', {
+      method: 'POST',
+      body: {
+        categories: f.getAll('categories').map(String).filter((c) => (TALENT_CATEGORIES as readonly string[]).includes(c)),
+        eventType: field(f, 'eventType'),
+        eventDate: field(f, 'eventDate'),
+        eventTime: field(f, 'eventTime') || null,
+        durationMinutes: num('durationMinutes'),
+        city: field(f, 'city') || 'Pune',
+        venue: field(f, 'venue') || null,
+        guests: num('guests'),
+        budgetMinPaise: money('budgetMin'),
+        budgetMaxPaise: money('budgetMax'),
+        style: field(f, 'style') || null,
+        mood: field(f, 'mood') || null,
+        notes: field(f, 'notes') || null,
+      },
+    });
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = `/talent/match?error=${encodeURIComponent(err.message)}`;
+  }
+  redirect(target);
+}
+
+async function matchStep(okMessage: string, fn: () => Promise<unknown>): Promise<never> {
+  let target = toMatches('ok', okMessage);
+  try {
+    await fn();
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = toMatches('error', err.message);
+  }
+  redirect(target);
+}
+
+const matchId = (f: FormData) => {
+  const id = field(f, 'matchId');
+  if (!/^\d{1,15}$/.test(id)) throw new ApiError(400, 'bad_id', 'Something went wrong. Please reload the page.');
+  return id;
+};
+
+export async function pickMatchAction(f: FormData) {
+  await matchStep('Great choice! Our team will check the details and call you with a quote.', () =>
+    api(`/api/matches/${matchId(f)}/pick`, { method: 'POST', body: { talentId: Number(field(f, 'talentId')) } }),
+  );
+}
+
+export async function moreMatchAction(f: FormData) {
+  await matchStep('Got it. Our team will look for other options.', () =>
+    api(`/api/matches/${matchId(f)}/more`, { method: 'POST', body: { comment: field(f, 'comment') } }),
+  );
+}
+
+export async function cancelMatchAction(f: FormData) {
+  await matchStep('Request cancelled', () => api(`/api/matches/${matchId(f)}/cancel`, { method: 'POST' }));
 }

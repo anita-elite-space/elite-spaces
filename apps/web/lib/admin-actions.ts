@@ -347,3 +347,26 @@ export async function deleteMediaAction(f: FormData) {
   const mediaId = id(f, 'mediaId');
   await finish(`/admin/talent/${talentId}#portfolio`, 'Deleted', () => api(`/api/admin/talent-media/${mediaId}`, { method: 'DELETE' }));
 }
+
+// ---------------------------------------------------------------- Get Matched
+
+/** Sends (or replaces) the shortlist: ticked talents, each with an optional note and an availability tick. */
+export async function sendShortlistAction(f: FormData) {
+  const requestId = id(f);
+  const picked = f.getAll('pick').map(String).filter((v) => /^\d{1,15}$/.test(v));
+  const items = picked.map((t) => ({
+    talentId: Number(t),
+    note: str(f, `note_${t}`) || null,
+    availabilityConfirmed: f.get(`avail_${t}`) === 'on',
+  }));
+  await finish(`/admin/matches/${requestId}`, 'Shortlist sent to the customer', () =>
+    api(`/api/admin/matches/${requestId}/shortlist`, { method: 'PUT', body: { items } }),
+  );
+}
+
+export async function closeMatchAction(f: FormData) {
+  const requestId = id(f);
+  await finish(`/admin/matches/${requestId}`, 'Request closed', () =>
+    api(`/api/admin/matches/${requestId}/close`, { method: 'POST', body: { reason: str(f, 'reason') } }),
+  );
+}

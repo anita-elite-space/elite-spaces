@@ -162,3 +162,17 @@ export const BADGE_HELP: Record<string, string> = {
 /** Public name (rules section 3): stage name, or the first name. Never the surname. */
 export const talentDisplayName = (t: { stageName: string | null; firstName: string }) => t.stageName ?? t.firstName;
 
+
+// ---------------------------------------------------------------- Get Matched
+
+export const MATCH_STATUS_LABELS: Record<string, { text: string; tone: string }> = {
+  new: { text: 'Finding your matches', tone: 'badge-warn' },
+  more_requested: { text: 'Finding more options', tone: 'badge-warn' },
+  shortlisted: { text: 'Your shortlist is ready', tone: 'badge-ok' },
+  picked: { text: 'Picked', tone: 'badge-ok' },
+  cancelled: { text: 'Cancelled', tone: '' },
+  closed: { text: 'Closed', tone: '' },
+};
+
+/** "Sat 14 Feb, 6:30 pm" from an ISO time (India time). */
+export const istDayTime = (iso: string) => `${istDate(iso)}, ${istTime(iso)}`;

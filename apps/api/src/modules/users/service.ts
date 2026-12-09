@@ -107,6 +107,8 @@ export async function requestDeletion(userId: number): Promise<{ deleteAfter: st
     }
     await conn.execute("UPDATE spaces SET status = 'suspended', review_note = ? WHERE owner_id = ? AND status = 'verified'", [OWNER_LEAVING_NOTE, userId]);
     await conn.execute('UPDATE refresh_tokens SET revoked_at = UTC_TIMESTAMP() WHERE user_id = ? AND revoked_at IS NULL', [userId]);
+    // Open Get Matched requests are cancelled so our team stops working on them.
+    await conn.execute("UPDATE match_requests SET status = 'cancelled' WHERE user_id = ? AND status IN ('new', 'shortlisted', 'more_requested')", [userId]);
     await conn.execute('UPDATE users SET deletion_requested_at = UTC_TIMESTAMP() WHERE id = ?', [userId]);
     await audit(conn, userId, 'account_delete_requested', 'user', userId, { heldReleased: held.length });
 
@@ -177,6 +179,10 @@ async function purgeOne(conn: PoolConnection, userId: number): Promise<string[]>
 
   // Free text the person wrote as a customer.
   await conn.execute('UPDATE talent_enquiries SET message = NULL, venue = NULL WHERE user_id = ?', [userId]);
+  await conn.execute(
+    'UPDATE match_requests SET venue = NULL, style = NULL, mood = NULL, notes = NULL, customer_comment = NULL WHERE user_id = ?',
+    [userId],
+  );
   await conn.execute('DELETE FROM refresh_tokens WHERE user_id = ?', [userId]);
   await conn.execute('DELETE FROM device_tokens WHERE user_id = ?', [userId]);
   await conn.execute('DELETE FROM notifications WHERE user_id = ?', [userId]);

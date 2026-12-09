@@ -7,6 +7,7 @@ import { audit } from '../../utils/audit';
 import { buildSpaceDetail, DETAIL_COLUMNS } from '../spaces/service';
 import { assertComplete, createSpace, type SpaceScope } from '../owner/service';
 import { counts as talentCounts } from '../talent/service';
+import { counts as matchCounts } from '../matches/service';
 import type { AdminCreateBody, AdminSpaceCreateBody, AdminSpacesQuery, OwnerCreateBody } from './schema';
 
 export const adminScope = (adminId: number): SpaceScope => ({ actorId: adminId, ownerId: null });
@@ -25,8 +26,10 @@ export async function dashboard(): Promise<AdminDashboard> {
        (SELECT COUNT(*) FROM bookings WHERE starts_at > UTC_TIMESTAMP() AND status IN ('confirmed', 'awaiting_owner')) AS upcoming`,
   );
   const talent = await talentCounts();
+  const match = await matchCounts();
   return {
     ...talent,
+    ...match,
     studios: {
       draft: Number(row.draft),
       pending_review: Number(row.pending_review),

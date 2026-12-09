@@ -32,10 +32,10 @@ const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 /** Constant SQL fragments (no user input). */
 const PUBLIC_BADGES_SQL = PUBLIC_TALENT_BADGES.map((b) => `'${b}'`).join(', ');
 /** Visible to customers: admin-verified and at least ✅ ID Verified (rules sections 4 and 5). */
-const PUBLIC_WHERE = `t.status = 'verified' AND t.badge IN (${PUBLIC_BADGES_SQL})
+export const PUBLIC_WHERE = `t.status = 'verified' AND t.badge IN (${PUBLIC_BADGES_SQL})
   AND NOT EXISTS (SELECT 1 FROM users du WHERE du.id = t.user_id AND du.deletion_requested_at IS NOT NULL)`;
 
-const PUBLIC_COLUMNS = `
+export const PUBLIC_COLUMNS = `
   t.id, t.slug, t.stage_name, t.first_name, t.category, t.city, t.headline, t.badge, t.experience_years,
   t.event_types, t.starting_price_paise,
   (SELECT m.id FROM talent_media m WHERE m.talent_id = t.id AND m.kind = 'photo' AND m.status = 'approved'
@@ -206,7 +206,7 @@ export async function adminGet(id: number): Promise<AdminTalent> {
 
 /** API field -> column. Only these can be written. */
 /** Page addresses under /talent/ that a profile slug must never take. */
-const RESERVED_SLUGS = new Set(['join', 'me', 'new', 'admin', 'search', 'agreement']);
+const RESERVED_SLUGS = new Set(['join', 'me', 'new', 'admin', 'search', 'agreement', 'match']);
 
 /** Unique URL slug from the PUBLIC name only (never the legal name, which may contain the surname). */
 export async function uniqueTalentSlug(conn: import('mysql2/promise').PoolConnection, publicName: string): Promise<string> {
