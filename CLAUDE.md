@@ -44,6 +44,17 @@ Full rules: `docs/product/elite-talent-business-rules.md`. These apply to every 
 7. **ID and bank details** are visible only to authorised admins; show only masked ID data (last 4 digits).
 8. **Audit everything:** every approval, rejection, badge change, refund, penalty and status change goes to `audit_log` with the admin and the reason.
 
+## Safety rules that must not be broken (section 21)
+Full detail: section 21 of `docs/product/elite-talent-business-rules.md`. When in doubt, pause or cancel: people's safety comes before revenue.
+1. **Talent may decline any enquiry or booking for a safety reason, with no penalty**, at any time before the event.
+2. **Higher-risk bookings need manual safety approval** before confirmation (private residence/farmhouse, ending after 11 PM, outside the talent's home city, solo female talent at a private or all-male gathering, customers with no history or low trust).
+3. **Customer ID verification** (ID + selfie) is required for bookings above ₹25,000, private residences, events ending after 11 PM, out-of-city events, or any booking with a solo female talent.
+4. **Live location only between check-in and check-out** of an active booking, deleted after 30 days unless an incident is open. Never track at other times.
+5. **Reports are confidential:** never show the reporter's identity to the reported person. Safety reports are reviewed within 1 hour; during an investigation the accused account is suspended and payouts held, and account deletion waits.
+6. **Zero tolerance** (harassment, violence, recording without consent, intoxication, forcing scope changes, fake identity): immediate permanent ban, payout hold, police complaint where needed. Users accept the Code of Conduct before their first booking.
+7. **Children:** talent at events with minors need a police verification badge; talent under 18 only with a guardian's consent and presence, never late-night.
+8. **Every talent has at least one emergency contact** before getting bookings; SOS is available in every active booking.
+
 ## Booking states
 held, awaiting_owner, confirmed, completed, cancelled, refunded, no_show. Hold length is 10 minutes. Slot size is 30 minutes. Details are in `docs/product/booking-states.md`.
 

@@ -1,7 +1,7 @@
 # Elite Talent – Business Rules
 
 Source of truth for the talent marketplace. CLAUDE.md lists the rules the code must never break;
-this file has the full detail. Last updated: 2026-12-09 (section 20 added).
+this file has the full detail. Last updated: 2026-12-09 (sections 20 and 21 added).
 
 ## 1. What we are
 Elite Talent is a MANAGED talent marketplace. We connect customers with verified
@@ -284,3 +284,120 @@ Status: planned. None of these are built yet (as of 2026-12-09).
 - "Top Rated" is a performance level, separate from the verification badges (✅ ID Verified / ⭐ Pro / 👑 Elite). Confirm.
 - Video calls and check-in location need outside services (video calling provider, maps) and their costs.
 - Check-in location is collected only at check-in time for that booking (DPDP: collect only what is needed).
+
+## 21. Safety first (for talent, customers and the platform)
+Status: planned, added 2026-12-09. Most of it depends on bookings, payments and the mobile app.
+Safety is our top priority. When in doubt, the booking is paused or cancelled, and
+the safety of people comes before revenue.
+
+### Customer verification
+- All customers verify their mobile number (OTP).
+- Customers must also verify their identity (government ID + selfie) for:
+  bookings above ₹25,000, private residence events, events ending after 11 PM,
+  out-of-city events, or any booking with a solo female talent.
+- Customers get a trust rating from talent (visible only to talent and admins).
+
+### Higher-risk booking review
+The following bookings need manual approval by our safety team before confirmation:
+- Private residence or farmhouse events
+- Events ending after 11 PM
+- Events outside the talent's home city
+- A solo female talent at a private or all-male gathering
+- Customers with no booking history or low trust ratings
+
+The safety team may call the customer, ask for more details, or decline the booking.
+
+### Talent rights
+- Talent can decline any enquiry or booking they feel unsafe about, at any time
+  before the event, with NO penalty, by giving a safety reason.
+- Talent can leave an event immediately if they feel unsafe, and still receive
+  their full payout (after a safety review).
+- Talent can always bring a companion or manager; the customer is informed in advance.
+- Every booking must provide a private changing area / green room and drinking water.
+- For events ending after 10 PM, the customer provides a safe ride home, or we arrange
+  one and add it to the bill.
+
+### Event-day safety
+- The talent checks in at the venue (location + photo) and the customer confirms
+  arrival with a 4-digit event-day OTP.
+- The talent's live location is shared with our safety team from check-in to
+  check-out.
+- During events longer than 2 hours or ending after 10 PM, the app asks the talent
+  to confirm "I'm safe" every 90 minutes. If they miss 2 check-ins in a row, our team
+  calls them; if there's no answer, the emergency process starts.
+- The talent marks "Leaving venue" and "Reached home safely". If "Reached home" isn't
+  marked within the expected travel time + 1 hour, our team follows up.
+- The talent carries a digital Elite Talent ID card the customer can scan to confirm.
+
+### SOS / emergency button
+- Available to talent and customers in every active booking.
+- One tap: alerts our 24/7 safety team, shares live location, calls the assigned
+  coordinator, and optionally alerts the user's emergency contact.
+- Our team responds within 2 minutes; if needed, contacts the police (112) and
+  arranges a pick-up.
+- Every talent must add at least one emergency contact before getting bookings.
+
+### Children and sensitive events
+- Talent at children's parties, schools or events with minors must hold a police
+  verification badge.
+- Talent under 18 can only be booked with a parent/guardian's consent and presence,
+  and never for late-night events.
+
+### Code of conduct (zero tolerance)
+Immediate permanent ban, payout hold, and a police complaint where needed, for:
+- Sexual harassment, inappropriate touching, unwanted advances or comments
+- Threats, violence, abuse or discrimination
+- Recording or photographing anyone in changing areas or without consent
+- Performing under the influence of alcohol or drugs (talent)
+- Forcing talent to change dress, performance or hours beyond the agreed scope
+  (customer)
+- Fake identity, documents or reviews
+
+All users must accept the Code of Conduct before their first booking.
+
+### Reporting and incidents
+- A "Report a problem" button on every booking, profile and chat.
+- Reports are reviewed within 24 hours; safety reports within 1 hour.
+- The reporter's identity is kept confidential.
+- Every incident is logged with time, people involved, evidence and action taken.
+- During an investigation, the accused account is suspended and payouts are held.
+- Victims of harassment get support from our team (and are referred to legal or
+  counselling help if needed).
+
+### Fraud and account security
+- One account per phone number and per government ID; duplicates are blocked.
+- Portfolio photos are checked for stolen content.
+- Changing bank details needs OTP + a 24-hour hold before payouts resume.
+- Unusual activity (many cancellations, payment failures, new devices) is flagged
+  for admin review.
+- Admin accounts use two-step login and role-based permissions; every view of ID
+  documents is logged.
+
+### Data privacy
+- ID documents and bank details are encrypted, shown masked, and accessible only to
+  authorised safety/verification admins.
+- Live location is collected ONLY during an active booking (check-in to check-out)
+  and deleted after 30 days unless an incident is open.
+- Users can see and delete their data, except records we must keep by law or for an
+  open investigation.
+
+### Safety team
+- A 24/7 safety helpline (phone + WhatsApp) during all event hours.
+- A trained safety officer on duty for every evening and night event.
+- Monthly safety review of incidents, with rules updated as needed.
+- Safety training for all coordinators; safety guidelines shared with every new
+  talent during onboarding.
+
+### Open questions and gaps in the current build (section 21)
+- **One account per government ID:** today only the ID type and last 4 characters are stored, which cannot detect
+  duplicates. Blocking duplicates needs a keyed one-way fingerprint of the full ID number (like the blocked-phone
+  fingerprint), entered once at verification and never stored in readable form. Confirm before building.
+- **Admin two-step login:** admins currently sign in with phone OTP only. A second step (e.g. an authenticator-app
+  code) needs a small library or provider. Confirm the method.
+- **ID documents encrypted:** files are private and stored with server-side encryption in the bucket; app-level
+  encryption of ID images and bank details (key in the server environment) is still to do.
+- **Account deletion vs open investigations:** deletion must pause while an incident about the account is open.
+- **Talent gender and age** are needed for "solo female talent" and "under 18" rules but are not collected yet;
+  collect only what these rules need (DPDP).
+- **Live location, SOS, "I'm safe" check-ins and the 4-digit event-day OTP** need the mobile app and an SMS/push
+  provider; they also need a decision on the 24/7 helpline number.
