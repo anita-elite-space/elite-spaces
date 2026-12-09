@@ -124,7 +124,7 @@ export const EVENT_TYPE_EMOJI: Record<string, string> = {
   other: '✨',
 };
 
-export const ENQUIRY_STATUS_LABELS: Record<string, string> = { new: 'New', contacted: 'Contacted', closed: 'Closed' };
+export const ENQUIRY_STATUS_LABELS: Record<string, string> = { new: 'New', contacted: 'Contacted', closed: 'Closed', talent_declined: 'Talent declined (safety)' };
 export const TALENT_STATUS_LABELS: Record<string, string> = {
   draft: 'Draft',
   submitted: 'Submitted',

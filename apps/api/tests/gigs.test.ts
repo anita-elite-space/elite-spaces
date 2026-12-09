@@ -3,7 +3,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TALENT_AGREEMENT_VERSION } from '@elite/shared';
-import { createUser, futureDate, get, post, send, startTestApp, type TestContext } from './helpers';
+import { createUser, futureDate, get, post, randomPhone, send, startTestApp, type TestContext } from './helpers';
 
 let ctx: TestContext;
 let admin: Awaited<ReturnType<typeof createUser>>;
@@ -50,6 +50,9 @@ async function verifiedTalent(firstName: string, category = 'choreographer', ext
   await post(ctx, `/api/admin/talent/${id}/kyc`, { decision: 'approve', reason: 'ID checked', idType: 'pan', idLast4: '1234' }, admin.auth);
   const b = await send(ctx, 'PUT', `/api/admin/talent/${id}/badge`, { badge: 'id_verified', reason: 'ID checked' }, admin.auth);
   assert.equal(b.status, 200, JSON.stringify(b.body));
+  // Safety rule: an emergency contact before getting work.
+  const c = await send(ctx, 'PUT', '/api/talent/me/emergency-contacts', { contacts: [{ name: 'Parent', relation: 'Mother', phone: randomPhone() }] }, user.auth);
+  assert.equal(c.status, 200, JSON.stringify(c.body));
   return { user, id };
 }
 

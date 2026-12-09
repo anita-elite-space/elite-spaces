@@ -59,6 +59,7 @@ export default async function MyMatchesPage({ searchParams }: { searchParams: Pr
                 {r.categories.map((c) => <span key={c} className="city-pill">{TALENT_CATEGORY_EMOJI[c]} {TALENT_CATEGORY_LABELS[c]}</span>)}
                 <span className="city-pill">📍 {r.venue ? `${r.venue}, ` : ''}{r.city}</span>
                 {r.guests && <span className="city-pill">👥 {r.guests}</span>}
+                {r.involvesMinors && <span className="city-pill">👶 With children · 🛡️ police-verified talent only</span>}
                 {(r.budgetMinPaise != null || r.budgetMaxPaise != null) && (
                   <span className="city-pill">
                     💰 {r.budgetMinPaise != null ? rupees(r.budgetMinPaise) : ''}{r.budgetMinPaise != null && r.budgetMaxPaise != null ? ' – ' : ''}

@@ -203,6 +203,8 @@ export interface TalentSummary {
   experienceYears: number | null;
   eventTypes: EventType[];
   startingPricePaise: number | null;
+  /** 🛡️ Police verified (valid today). Needed for events with children. */
+  policeVerified: boolean;
   /** Approved, watermarked cover photo (first portfolio photo). Fetch via the public media endpoint. */
   coverMediaId: number | null;
 }
@@ -248,6 +250,11 @@ export interface AdminTalent extends TalentProfile {
   contactEmail: string | null;
   consentAt: string | null;
   enquiryCount: number;
+  /** Police verification valid until (local date), and the admin's note. */
+  policeVerifiedUntil: string | null;
+  policeNote: string | null;
+  /** Number of emergency contacts (the contacts themselves are shown only to safety/verification admins). */
+  emergencyContactCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -315,6 +322,7 @@ export interface TalentEnquiry {
   city: string | null;
   venue: string | null;
   guests: number | null;
+  involvesMinors: boolean;
   budgetPaise: number | null;
   /** The customer's requirements. */
   message: string | null;
@@ -339,6 +347,8 @@ export interface MatchBrief {
   city: string;
   venue: string | null;
   guests: number | null;
+  /** The event involves children: only police-verified talent. */
+  involvesMinors: boolean;
   budgetMinPaise: number | null;
   budgetMaxPaise: number | null;
   style: string | null;
@@ -390,6 +400,7 @@ export interface TalentGig {
   city: string;
   area: string | null;
   guests: number | null;
+  involvesMinors: boolean;
   requirements: string | null;
   applyBy: string;
   status: GigStatus;
@@ -477,4 +488,11 @@ export interface AdminIncident {
   createdAt: string;
   files: { id: number; mimeType: string; sizeBytes: number }[];
   events: IncidentEvent[];
+}
+
+/** A talent's emergency contact (private: the talent and safety/verification admins only). */
+export interface EmergencyContact {
+  name: string;
+  relation: string;
+  phone: string;
 }

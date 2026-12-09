@@ -92,6 +92,13 @@ export default async function GetMatchedPage({ searchParams }: { searchParams: P
                 <label htmlFor="guests">Guests (optional)</label>
                 <input id="guests" name="guests" type="number" min={1} max={100000} placeholder="150" />
               </div>
+              <label className="check span-2">
+                <input type="checkbox" name="involvesMinors" />
+                <span>
+                  This event involves children (under 18)
+                  <span className="faint perm-help">We will only suggest 🛡️ police-verified talent.</span>
+                </span>
+              </label>
               <div className="field span-2">
                 <label htmlFor="venue">Venue (optional)</label>
                 <input id="venue" name="venue" maxLength={255} placeholder="e.g. Lawns in Baner, a hotel ballroom, our office" />

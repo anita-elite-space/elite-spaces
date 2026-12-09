@@ -55,6 +55,24 @@ async function addEvent(conn: PoolConnection, incidentId: number, actorId: numbe
   await conn.execute('INSERT INTO incident_events (incident_id, actor_id, kind, note) VALUES (?, ?, ?, ?)', [incidentId, actorId, kind, note]);
 }
 
+/**
+ * Opens a 🚨 safety incident from inside another action (e.g. a talent declining a gig for safety),
+ * so the safety team follows up within 1 hour. Runs in the caller's transaction.
+ */
+export async function openSafetyIncident(
+  conn: PoolConnection,
+  i: { reporterId: number; subjectType: 'gig' | 'general' | 'talent'; subjectId: number | null; accusedUserId?: number | null; accusedTalentId?: number | null; description: string },
+): Promise<number> {
+  const [res] = await conn.execute<ResultSetHeader>(
+    `INSERT INTO incidents (reporter_id, category, subject_type, subject_id, accused_user_id, accused_talent_id, description, due_at)
+     VALUES (?, 'safety', ?, ?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? HOUR)`,
+    [i.reporterId, i.subjectType, i.subjectId, i.accusedUserId ?? null, i.accusedTalentId ?? null, i.description.slice(0, 4000), SAFETY_REVIEW_HOURS],
+  );
+  await addEvent(conn, res.insertId, i.reporterId, 'reported', null);
+  await audit(conn, i.reporterId, 'report_create', 'incident', res.insertId, { category: 'safety', subject: i.subjectType, automatic: true });
+  return res.insertId;
+}
+
 // ---------------------------------------------------------------- reporting (any signed-in user)
 
 export async function createReport(reporterId: number, body: ReportBody, filePaths: string[]): Promise<{ id: number }> {

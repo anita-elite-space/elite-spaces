@@ -18,6 +18,7 @@ import { findContactInfo } from '../../utils/contactFilter';
 import { addWorkingHours } from '../../utils/workingHours';
 import { PUBLIC_COLUMNS, PUBLIC_WHERE, toSummary } from '../talent/service';
 import { assertConductAccepted } from '../users/service';
+import { assertHaveEmergencyContacts, assertPoliceVerified } from '../talent/safetyBasics';
 import type { MatchBriefBody, ShortlistBody } from './schema';
 
 const OPEN = "('new', 'shortlisted', 'more_requested')";
@@ -25,7 +26,7 @@ const OPEN = "('new', 'shortlisted', 'more_requested')";
 const WAITING = "('new', 'more_requested')";
 
 const REQUEST_COLUMNS = `r.id, r.user_id, r.categories, r.event_type, r.event_date, TIME_FORMAT(r.event_time, '%H:%i') AS event_time,
-  r.duration_minutes, r.city, r.venue, r.guests, r.budget_min_paise, r.budget_max_paise, r.style, r.mood, r.notes,
+  r.duration_minutes, r.city, r.venue, r.guests, r.involves_minors, r.budget_min_paise, r.budget_max_paise, r.style, r.mood, r.notes,
   r.status, r.customer_comment, r.admin_note, r.due_at, r.picked_talent_id, r.created_at`;
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -41,6 +42,7 @@ function toRequest(r: RowDataPacket, shortlist: MatchPick[]): MatchRequest {
     city: r.city,
     venue: r.venue ?? null,
     guests: num(r.guests),
+    involvesMinors: Boolean(r.involves_minors),
     budgetMinPaise: num(r.budget_min_paise),
     budgetMaxPaise: num(r.budget_max_paise),
     style: r.style ?? null,
@@ -95,11 +97,11 @@ export async function createRequest(userId: number, body: MatchBriefBody): Promi
     const dueAt = addWorkingHours(new Date(), MATCH_RESPONSE_HOURS);
     const [res] = await conn.execute<ResultSetHeader>(
       `INSERT INTO match_requests (user_id, categories, event_type, event_date, event_time, duration_minutes, city, venue, guests,
-                                   budget_min_paise, budget_max_paise, style, mood, notes, due_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                   involves_minors, budget_min_paise, budget_max_paise, style, mood, notes, due_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         userId, body.categories.join(','), body.eventType, body.eventDate, body.eventTime ?? null, body.durationMinutes ?? null, body.city,
-        body.venue ?? null, body.guests ?? null, body.budgetMinPaise ?? null, body.budgetMaxPaise ?? null, body.style ?? null,
+        body.venue ?? null, body.guests ?? null, body.involvesMinors ? 1 : 0, body.budgetMinPaise ?? null, body.budgetMaxPaise ?? null, body.style ?? null,
         body.mood ?? null, body.notes ?? null, dueAt,
       ],
     );
@@ -140,6 +142,7 @@ export async function pick(userId: number, id: number, talentId: number): Promis
       [id, talentId],
     );
     if (!inList[0]) throw new HttpError(400, 'Choose one of the talents on your shortlist.', 'not_in_shortlist');
+    if (r.involves_minors) await assertPoliceVerified(conn, [talentId]);
 
     const brief = toRequest(r, []);
     const details = [
@@ -234,10 +237,13 @@ export async function adminGet(id: number): Promise<AdminMatchRequest> {
 /** Our team sends (or replaces) the shortlist of up to 3 public talents. */
 export async function sendShortlist(adminId: number, id: number, body: ShortlistBody): Promise<AdminMatchRequest> {
   await withTransaction(async (conn) => {
-    const [rows] = await conn.query<RowDataPacket[]>('SELECT status FROM match_requests WHERE id = ? FOR UPDATE', [id]);
+    const [rows] = await conn.query<RowDataPacket[]>('SELECT status, involves_minors FROM match_requests WHERE id = ? FOR UPDATE', [id]);
     if (!rows[0]) throw new HttpError(404, 'Request not found', 'match_not_found');
     if (!['new', 'more_requested', 'shortlisted'].includes(rows[0].status)) throw new HttpError(409, 'This request is already finished.', 'match_finished');
     const ids = body.items.map((i) => i.talentId);
+    // Safety rules (section 21): emergency contact for everyone; police verification for events with children.
+    await assertHaveEmergencyContacts(conn, ids);
+    if (rows[0].involves_minors) await assertPoliceVerified(conn, ids);
     const [ok] = await conn.query<RowDataPacket[]>(`SELECT t.id FROM talent_profiles t WHERE t.id IN (?) AND ${PUBLIC_WHERE}`, [ids]);
     if (ok.length !== ids.length) throw new HttpError(400, 'Only verified talents who are visible to customers can be shortlisted.', 'talent_not_public');
 

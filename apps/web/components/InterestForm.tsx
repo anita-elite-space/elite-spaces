@@ -10,12 +10,14 @@ interface Props {
   talentName: string;
   signedIn: boolean;
   defaultEventType?: string;
+  /** 🛡️ Police verified: may take events with children. */
+  policeVerified?: boolean;
 }
 
 const DURATIONS = [30, 60, 90, 120, 180, 240, 360, 480];
 
 /** The "I'm interested" box. Sends an enquiry to our team, who check availability and send a quote (rules section 8). */
-export function InterestForm({ slug, talentName, signedIn, defaultEventType }: Props) {
+export function InterestForm({ slug, talentName, signedIn, defaultEventType, policeVerified }: Props) {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +73,7 @@ export function InterestForm({ slug, talentName, signedIn, defaultEventType }: P
         city: get('city'),
         venue: get('venue'),
         guests: get('guests') ? Number(get('guests')) : null,
+        involvesMinors: form.get('involvesMinors') === 'on',
         budgetPaise,
         message: get('message'),
       });
@@ -125,6 +128,15 @@ export function InterestForm({ slug, talentName, signedIn, defaultEventType }: P
           <input id="budget" name="budget" inputMode="decimal" placeholder="50000" />
         </div>
       </div>
+      <label className="check">
+        <input type="checkbox" name="involvesMinors" />
+        <span>
+          This event involves children (under 18)
+          <span className="faint perm-help">
+            {policeVerified ? 'This talent is 🛡️ police verified.' : 'Only 🛡️ police-verified talent can take events with children.'}
+          </span>
+        </span>
+      </label>
       <div className="field">
         <label htmlFor="message">Requirements (optional)</label>
         <textarea id="message" name="message" rows={3} maxLength={1000} placeholder="Style, songs, rehearsals, dress code…" />

@@ -3,7 +3,7 @@ import { asyncHandler } from '../../middleware/asyncHandler';
 import { requireAuth } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
 import { validateBody } from '../../middleware/validate';
-import { applySchema } from './schema';
+import { applySchema, declineSchema } from './schema';
 import * as gigs from './service';
 
 /** Open gigs board, talent side. Admin endpoints live in the admin module. */
@@ -25,6 +25,11 @@ gigRoutes.get('/count', asyncHandler(async (req, res) => {
 
 gigRoutes.post('/:id/apply', validateBody(applySchema), asyncHandler(async (req, res) => {
   res.json(await gigs.apply(req.user!.id, parseId(req.params.id), req.body));
+}));
+
+/** Decline for a safety reason: no penalty; the safety team follows up. */
+gigRoutes.post('/:id/decline', validateBody(declineSchema), asyncHandler(async (req, res) => {
+  res.json(await gigs.declineForSafety(req.user!.id, parseId(req.params.id), req.body.reason));
 }));
 
 gigRoutes.post('/:id/withdraw', asyncHandler(async (req, res) => {

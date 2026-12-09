@@ -77,6 +77,7 @@ export default async function MatchRequestPage({ params, searchParams }: { param
           {r.durationMinutes && <span className="city-pill">⏱️ {minutesLabel(r.durationMinutes)}</span>}
           <span className="city-pill">📍 {r.venue ? `${r.venue}, ` : ''}{r.city}</span>
           {r.guests && <span className="city-pill">👥 {r.guests}</span>}
+          {r.involvesMinors && <span className="city-pill">👶 With children · 🛡️ police-verified only</span>}
           {(r.budgetMinPaise != null || r.budgetMaxPaise != null) && (
             <span className="city-pill">💰 {r.budgetMinPaise != null ? rupees(r.budgetMinPaise) : '…'} – {r.budgetMaxPaise != null ? rupees(r.budgetMaxPaise) : '…'}</span>
           )}

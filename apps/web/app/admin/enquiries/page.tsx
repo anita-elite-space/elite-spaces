@@ -8,7 +8,7 @@ import { ENQUIRY_STATUS_LABELS, EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, istDateTime
 
 export const metadata = { title: 'Enquiries' };
 
-const TONE: Record<string, string> = { new: 'badge-warn', contacted: 'badge-ok', closed: '' };
+const TONE: Record<string, string> = { new: 'badge-warn', contacted: 'badge-ok', closed: '', talent_declined: 'badge-bad' };
 
 const eventDateLabel = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -58,13 +58,14 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
               {e.durationMinutes && <span className="city-pill">⏱️ {minutesLabel(e.durationMinutes)}</span>}
               {e.city && <span className="city-pill">📍 {e.venue ? `${e.venue}, ` : ''}{e.city}</span>}
               {e.guests && <span className="city-pill">👥 {e.guests} guests</span>}
+              {e.involvesMinors && <span className="city-pill">👶 With children</span>}
               {e.budgetPaise != null && <span className="city-pill">💰 Budget {rupees(e.budgetPaise)}</span>}
             </div>
             {e.message && <blockquote className="enquiry-message">“{e.message}”</blockquote>}
             <form action={updateEnquiryAction} className="row">
               <input type="hidden" name="id" value={e.id} />
               <input type="hidden" name="filter" value={status ?? ''} />
-              <input name="adminNote" defaultValue={e.adminNote ?? ''} maxLength={500} placeholder="Note (e.g. called, shared quote)" style={{ flex: 1, minWidth: 220 }} />
+              <input name="adminNote" defaultValue={e.adminNote ?? ''} maxLength={500} placeholder="Note (required for “Talent declined (safety)”: the reason)" style={{ flex: 1, minWidth: 220 }} />
               <select name="status" defaultValue={e.status} style={{ width: 160 }} aria-label="Status">
                 {ENQUIRY_STATUSES.map((s) => <option key={s} value={s}>{ENQUIRY_STATUS_LABELS[s]}</option>)}
               </select>

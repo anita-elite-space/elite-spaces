@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { TalentGig } from '@elite/shared';
 import { api, getMe } from '@/lib/api';
-import { applyGigAction, withdrawGigAction } from '@/lib/actions';
+import { applyGigAction, declineGigAction, withdrawGigAction } from '@/lib/actions';
 import { ConductGate } from '@/components/ConductGate';
 import { ReportLink } from '@/components/ReportLink';
 import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, istDayTime, minutesLabel, paiseToRupeesInput, rupees, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
@@ -15,6 +15,7 @@ const APP_STATUS: Record<string, { text: string; tone: string }> = {
   withdrawn: { text: 'Withdrawn', tone: '' },
   shortlisted: { text: 'Shortlisted ✓', tone: 'badge-ok' },
   not_selected: { text: 'Not selected this time', tone: '' },
+  declined_safety: { text: 'Declined (safety): no penalty', tone: '' },
 };
 
 const eventDate = (d: string) =>
@@ -69,6 +70,7 @@ export default async function GigsForYouPage({ searchParams }: { searchParams: P
                 {g.durationMinutes && <span className="city-pill">⏱️ {minutesLabel(g.durationMinutes)}</span>}
                 <span className="city-pill">📍 {g.area ? `${g.area}, ` : ''}{g.city}</span>
                 {g.guests && <span className="city-pill">👥 {g.guests} guests</span>}
+                {g.involvesMinors && <span className="city-pill">👶 Event with children</span>}
               </div>
               {g.requirements && <p className="muted pre-line" style={{ margin: 0 }}>{g.requirements}</p>}
 
@@ -96,6 +98,19 @@ export default async function GigsForYouPage({ searchParams }: { searchParams: P
                     <button className="btn btn-gradient" type="submit">{app && app.status === 'applied' ? 'Update my application' : 'Apply'}</button>
                   </div>
                 </form>
+              )}
+              {app && (app.status === 'applied' || app.status === 'shortlisted') && (
+                <details className="decline-box">
+                  <summary>🛑 Decline for safety</summary>
+                  <form action={declineGigAction} className="stack" style={{ gap: 8, marginTop: 8 }}>
+                    <input type="hidden" name="gigId" value={g.id} />
+                    <p className="faint" style={{ margin: 0 }}>
+                      You can decline any gig where you feel unsafe, at any time, with no penalty. Our safety team will follow up with you.
+                    </p>
+                    <input name="reason" required minLength={3} maxLength={500} placeholder="Why do you feel unsafe? (only our safety team sees this)" />
+                    <div><button className="btn btn-danger btn-small" type="submit">Decline this gig</button></div>
+                  </form>
+                </details>
               )}
               <ReportLink type="gig" id={g.id} label={g.title} text="🚩 Report this gig" />
               {canApply && app?.status === 'applied' && (

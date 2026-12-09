@@ -848,3 +848,9 @@ a.user-chip:hover { background: var(--brand-soft); }
 .row-safety td { background: #fff6f6; }
 .confidential { border: 1px dashed #f5c26b; background: #fffbf2; }
 .timeline { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 10px; }
+
+/* ================================================================ Talent safety basics */
+.contact-row { display: grid; gap: 8px; grid-template-columns: 1.2fr 1fr 1fr; }
+.police-badge { align-self: flex-start; padding: 6px 14px; border-radius: 999px; background: #e0f2fe; color: #075985; font-weight: 700; font-size: 0.9rem; }
+.decline-box summary { cursor: pointer; color: var(--bad); font-weight: 600; font-size: 0.92rem; }
+@media (max-width: 700px) { .contact-row { grid-template-columns: 1fr; } }

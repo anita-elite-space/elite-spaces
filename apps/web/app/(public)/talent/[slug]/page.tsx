@@ -70,6 +70,7 @@ export default async function TalentProfilePage({ params }: Params) {
               <span className={`tier tier-${t.badge} tier-glow`} title={BADGE_HELP[t.badge]}>{BADGE_ICONS[t.badge]} {BADGE_LABELS[t.badge]}</span>
             </div>
             <h1 className="page-hero-title">{name}</h1>
+            {t.policeVerified && <span className="police-badge">🛡️ Police verified: can perform at events with children</span>}
             {t.stageName && <p className="hero-sub" style={{ marginTop: -6 }}>{t.firstName}</p>}
             <p className="hero-sub">{t.headline}</p>
             <ul className="perks">
@@ -183,7 +184,7 @@ export default async function TalentProfilePage({ params }: Params) {
             {me && !me.conductAccepted ? (
               <ConductGate returnTo={`/talent/${t.slug}#book`} />
             ) : (
-              <InterestForm slug={t.slug} talentName={name} signedIn={Boolean(me)} defaultEventType={t.eventTypes[0]} />
+              <InterestForm slug={t.slug} talentName={name} signedIn={Boolean(me)} defaultEventType={t.eventTypes[0]} policeVerified={t.policeVerified} />
             )}
           </aside>
         </div>

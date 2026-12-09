@@ -20,7 +20,7 @@ export function TalentCard({ talent }: { talent: TalentSummary }) {
         <span className={`video-pill tier-pill tier-${talent.badge}`}>{BADGE_ICONS[talent.badge]} {BADGE_LABELS[talent.badge]}</span>
         <div className="talent-name">
           <strong>{name}</strong>
-          <span>{talent.stageName ? `${talent.firstName} · ` : ''}📍 {talent.city}{talent.experienceYears ? ` · ${talent.experienceYears}+ yrs` : ''}</span>
+          <span>{talent.policeVerified ? '🛡️ ' : ''}{talent.stageName ? `${talent.firstName} · ` : ''}📍 {talent.city}{talent.experienceYears ? ` · ${talent.experienceYears}+ yrs` : ''}</span>
         </div>
       </div>
       <div className="body">

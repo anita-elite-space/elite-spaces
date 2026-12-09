@@ -21,6 +21,8 @@ export const matchBriefSchema = z
     city: z.enum(TALENT_CITIES),
     venue: optional(text(2, 255)),
     guests: optional(z.number().int().min(1).max(100_000)),
+    /** The event involves children: only police-verified talent can be shortlisted (rules section 21). */
+    involvesMinors: z.boolean().default(false),
     budgetMinPaise: optional(paise),
     budgetMaxPaise: optional(paise),
     style: optional(text(2, 255)),

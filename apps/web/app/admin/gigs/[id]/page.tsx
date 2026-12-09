@@ -14,6 +14,7 @@ const APP_LABELS: Record<string, { text: string; tone: string }> = {
   withdrawn: { text: 'Withdrawn', tone: '' },
   shortlisted: { text: 'Sent to customer', tone: 'badge-ok' },
   not_selected: { text: 'Not selected', tone: '' },
+  declined_safety: { text: 'Declined (safety)', tone: 'badge-bad' },
 };
 
 export default async function GigPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<FlashMessage> }) {
@@ -56,6 +57,7 @@ export default async function GigPage({ params, searchParams }: { params: Promis
           {g.durationMinutes && <span className="city-pill">⏱️ {minutesLabel(g.durationMinutes)}</span>}
           <span className="city-pill">📍 {g.area ? `${g.area}, ` : ''}{g.city}</span>
           {g.guests && <span className="city-pill">👥 {g.guests}</span>}
+          {g.involvesMinors && <span className="city-pill">👶 With children · 🛡️ police-verified only</span>}
           {(g.budgetMinPaise != null || g.budgetMaxPaise != null) && (
             <span className="city-pill">🔒 Budget {g.budgetMinPaise != null ? rupees(g.budgetMinPaise) : '…'} – {g.budgetMaxPaise != null ? rupees(g.budgetMaxPaise) : '…'}</span>
           )}

@@ -3,10 +3,12 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { PUBLIC_TALENT_BADGES, TALENT_AGREEMENT_VERSION, type MyTalentProfile } from '@elite/shared';
 import { api, getMe } from '@/lib/api';
-import { submitMyTalentAction } from '@/lib/actions';
+import { saveEmergencyContactsAction, submitMyTalentAction } from '@/lib/actions';
 import { BADGE_ICONS, BADGE_LABELS, istDate, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName } from '@/lib/format';
 import { TalentSelfForm } from '@/components/TalentSelfForm';
 import { ConductGate } from '@/components/ConductGate';
+import { EmergencyContactsFields } from '@/components/EmergencyContactsForm';
+import type { EmergencyContact } from '@elite/shared';
 import { VerificationPanel } from '@/components/VerificationPanel';
 import { PortfolioManager } from '@/components/PortfolioManager';
 
@@ -54,6 +56,7 @@ export default async function MyTalentPage({ searchParams }: { searchParams: Pro
   }
   const sp = await searchParams;
   const { profile } = await api<{ profile: MyTalentProfile | null }>('/api/talent/me');
+  const contacts = profile ? await api<{ items: EmergencyContact[] }>('/api/talent/me/emergency-contacts').then((r) => r.items).catch(() => []) : [];
   const gigCount = profile ? await api<{ count: number }>('/api/gigs/count').then((r) => r.count).catch(() => 0) : 0;
   const isPublic = profile?.status === 'verified' && (PUBLIC_TALENT_BADGES as readonly string[]).includes(profile.badge);
   const current = profile ? stepIndex(profile.status) : 0;
@@ -104,6 +107,20 @@ export default async function MyTalentPage({ searchParams }: { searchParams: Pro
         )}
 
         <TalentSelfForm profile={profile} />
+
+        {profile && (
+          <form id="safety" action={saveEmergencyContactsAction} className="card stack">
+            <h2 style={{ margin: 0 }}>🆘 Emergency contacts</h2>
+            <p className="muted" style={{ margin: 0 }}>
+              People our safety team can reach if something happens at an event. Private: customers never see them.
+            </p>
+            {contacts.length === 0 && (
+              <div className="alert alert-warn">Add at least one emergency contact before you can apply to gigs or be booked.</div>
+            )}
+            <EmergencyContactsFields contacts={contacts} />
+            <div><button className="btn" type="submit">Save emergency contacts</button></div>
+          </form>
+        )}
 
         {profile && <PortfolioManager items={profile.myPortfolio} blocked={profile.status === 'blocked'} />}
 

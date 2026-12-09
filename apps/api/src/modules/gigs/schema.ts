@@ -20,6 +20,8 @@ const gigFields = {
   /** General area only (e.g. "Baner"), never the customer's exact address. */
   area: optional(text(2, 120)),
   guests: optional(z.number().int().min(1).max(100_000)),
+  /** The event involves children: only police-verified talent see and apply (rules section 21). */
+  involvesMinors: z.boolean(),
   budgetMinPaise: optional(paise),
   budgetMaxPaise: optional(paise),
   requirements: optional(text(1, 2000)),
@@ -42,6 +44,7 @@ export const gigCreateSchema = dateRules(
       durationMinutes: gigFields.durationMinutes.default(null),
       area: gigFields.area.default(null),
       guests: gigFields.guests.default(null),
+      involvesMinors: gigFields.involvesMinors.default(false),
       budgetMinPaise: gigFields.budgetMinPaise.default(null),
       budgetMaxPaise: gigFields.budgetMaxPaise.default(null),
       requirements: gigFields.requirements.default(null),
@@ -77,6 +80,8 @@ export const selectSchema = z
       .refine((i) => new Set(i.map((x) => x.applicationId)).size === i.length, 'Each application only once'),
   })
   .strict();
+
+export const declineSchema = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 
 export const adminGigQuerySchema = z.object({ status: z.enum(GIG_STATUSES).optional() });
 

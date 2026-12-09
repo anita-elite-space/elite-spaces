@@ -6,6 +6,7 @@ import {
   CITIES,
   MAX_PRICE_PER_HOUR_PAISE,
   MAX_TEAM_SIZE,
+  MAX_EMERGENCY_CONTACTS,
   MAX_TALENT_VIDEOS,
   TALENT_BADGES,
   TALENT_CATEGORIES,
@@ -48,6 +49,8 @@ export const enquirySchema = z
     city: z.enum(TALENT_CITIES),
     venue: optional(text(2, 255)).optional(),
     guests: optional(z.number().int().min(1).max(100_000)).optional(),
+    /** The event involves children: only police-verified talent (rules section 21). */
+    involvesMinors: z.boolean().default(false),
     budgetPaise: optional(z.number().int().min(0).max(1_000_000_000)).optional(),
     message: optional(text(1, 1000)).optional(),
   })
@@ -195,3 +198,35 @@ export type TalentVideosBody = z.infer<typeof talentVideosSchema>;
 export type AdminTalentQuery = z.infer<typeof adminTalentQuerySchema>;
 export type EnquiryUpdateBody = z.infer<typeof enquiryUpdateSchema>;
 export type TalentAction = (typeof TALENT_ACTIONS)[number];
+
+// ---------------------------------------------------------------- safety basics (rules section 21)
+
+export const emergencyContactsSchema = z
+  .object({
+    contacts: z
+      .array(
+        z
+          .object({
+            name: text(2, 120),
+            relation: text(2, 60),
+            phone: phoneSchema,
+          })
+          .strict(),
+      )
+      .min(1, 'Add at least one emergency contact')
+      .max(MAX_EMERGENCY_CONTACTS),
+  })
+  .strict();
+
+export const policeSchema = z
+  .object({
+    verifiedUntil: z.string().refine(isValidDate, 'Use a date like 2027-12-31'),
+    note: text(3, 500),
+  })
+  .strict()
+  .refine((b) => b.verifiedUntil > new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10), {
+    message: 'The expiry date must be in the future',
+    path: ['verifiedUntil'],
+  });
+
+export const policeRemoveSchema = z.object({ note: text(3, 500) }).strict();

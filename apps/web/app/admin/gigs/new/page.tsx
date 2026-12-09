@@ -107,6 +107,7 @@ export default async function NewGigPage({ searchParams }: { searchParams: Promi
             />
           </div>
         </div>
+        <label className="check"><input type="checkbox" name="involvesMinors" defaultChecked={match?.involvesMinors} /> <span>This event involves children (under 18): only 🛡️ police-verified talent will see it</span></label>
         <p className="faint" style={{ margin: 0 }}>Talent never see the budget or who the customer is.</p>
         <label className="check"><input type="checkbox" name="publish" defaultChecked /> Post now to matching verified talent (untick to save as a draft)</label>
         <div><button className="btn btn-gradient" type="submit">Save gig</button></div>

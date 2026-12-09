@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { PUBLIC_TALENT_BADGES, TALENT_BADGES, type AdminTalent, type AdminTalentVerification } from '@elite/shared';
 import { AdminVerificationPanel } from '@/components/admin/AdminVerificationPanel';
 import { AdminPortfolioPanel } from '@/components/admin/AdminPortfolioPanel';
+import { AdminTalentSafetyPanel } from '@/components/admin/AdminTalentSafetyPanel';
+import type { EmergencyContact } from '@elite/shared';
 import { Flash } from '@/components/admin/Flash';
 import { TalentFields } from '@/components/admin/TalentFields';
 import { setBadgeAction, talentStatusAction, updateTalentAction } from '@/lib/admin-actions';
@@ -48,6 +50,9 @@ export default async function TalentEditPage({ params, searchParams }: { params:
     throw err;
   }
   const verification = await api<AdminTalentVerification>(`/api/admin/talent/${t.id}/verification`);
+  const contacts = perms.includes('safety.manage') || perms.includes('talent.kyc')
+    ? await api<{ items: EmergencyContact[] }>(`/api/admin/talent/${t.id}/emergency-contacts`).then((r) => r.items).catch(() => null)
+    : null;
   const hidden = <input type="hidden" name="id" value={t.id} />;
   const isPublic = t.status === 'verified' && (PUBLIC_TALENT_BADGES as readonly string[]).includes(t.badge);
   const actions = ACTIONS[t.status] ?? [];
@@ -141,6 +146,8 @@ export default async function TalentEditPage({ params, searchParams }: { params:
           <div><button className="btn" type="submit">Save badge</button></div>
         </form>
       </div>
+
+      <AdminTalentSafetyPanel t={t} contacts={contacts} permissions={perms} />
 
       <AdminPortfolioPanel talentId={t.id} items={verification.portfolio} />
 

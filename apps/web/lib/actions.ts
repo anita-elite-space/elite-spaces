@@ -75,6 +75,7 @@ export interface InterestInput {
   city: string;
   venue?: string;
   guests?: number | null;
+  involvesMinors?: boolean;
   budgetPaise?: number | null;
   message?: string;
 }
@@ -93,6 +94,7 @@ export async function expressInterestAction(slug: string, input: InterestInput) 
         city: input.city,
         venue: input.venue?.trim() || null,
         guests: input.guests ?? null,
+        involvesMinors: Boolean(input.involvesMinors),
         budgetPaise: input.budgetPaise ?? null,
         message: input.message?.trim() || null,
       },
@@ -246,6 +248,7 @@ export async function createMatchAction(f: FormData) {
         city: field(f, 'city') || 'Pune',
         venue: field(f, 'venue') || null,
         guests: num('guests'),
+        involvesMinors: f.get('involvesMinors') === 'on',
         budgetMinPaise: money('budgetMin'),
         budgetMaxPaise: money('budgetMax'),
         style: field(f, 'style') || null,
@@ -361,6 +364,44 @@ export async function acceptConductAction(f: FormData) {
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
     target = `${returnTo}${returnTo.includes('?') ? '&' : '?'}conduct_error=${encodeURIComponent(err.message)}`;
+  }
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- talent safety basics
+
+/** Up to 3 emergency contacts from the form rows (name_N, relation_N, phone_N); empty rows are skipped. */
+function contactRows(f: FormData) {
+  const rows: { name: string; relation: string; phone: string }[] = [];
+  for (let i = 0; i < 3; i++) {
+    const name = field(f, `name_${i}`);
+    const relation = field(f, `relation_${i}`);
+    const phone = field(f, `phone_${i}`);
+    if (name || relation || phone) rows.push({ name, relation, phone });
+  }
+  return rows;
+}
+
+export async function saveEmergencyContactsAction(f: FormData) {
+  let target = '/me/talent?ok=' + encodeURIComponent('Emergency contacts saved') + '#safety';
+  try {
+    await api('/api/talent/me/emergency-contacts', { method: 'PUT', body: { contacts: contactRows(f) } });
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = '/me/talent?error=' + encodeURIComponent(err.message) + '#safety';
+  }
+  redirect(target);
+}
+
+export async function declineGigAction(f: FormData) {
+  const gigId = field(f, 'gigId');
+  let target = toGigs('ok', 'You declined this gig. No penalty, and our safety team will follow up with you.', gigId);
+  try {
+    if (!/^\d{1,15}$/.test(gigId)) throw new ApiError(400, 'bad_id', 'Something went wrong. Please reload the page.');
+    await api(`/api/gigs/${gigId}/decline`, { method: 'POST', body: { reason: field(f, 'reason') } });
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = toGigs('error', err.message, gigId);
   }
   redirect(target);
 }

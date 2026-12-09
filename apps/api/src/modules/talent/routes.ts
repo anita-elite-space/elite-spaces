@@ -4,7 +4,8 @@ import { asyncHandler } from '../../middleware/asyncHandler';
 import { requireAuth } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
 import { validateBody } from '../../middleware/validate';
-import { enquirySchema, myTalentCreateSchema, myTalentSubmitSchema, myTalentUpdateSchema, talentSearchSchema } from './schema';
+import * as safetyBasics from './safetyBasics';
+import { emergencyContactsSchema, enquirySchema, myTalentCreateSchema, myTalentSubmitSchema, myTalentUpdateSchema, talentSearchSchema } from './schema';
 import * as onboarding from './onboarding';
 import * as verification from './verification';
 import * as portfolio from './portfolio';
@@ -138,6 +139,17 @@ talentRoutes.delete('/me/media/:mediaId', requireAuth, asyncHandler(async (req, 
 /** The talent previews their own items (any status). */
 talentRoutes.get('/me/media/:mediaId/file', requireAuth, asyncHandler(async (req, res) => {
   await sendStoredFile(req, res, await portfolio.ownFile(req.user!.id, parseMediaId(req.params.mediaId)), 'no-store, private');
+}));
+
+// ---------------------------------------------------------------- emergency contacts (rules section 21)
+
+talentRoutes.get('/me/emergency-contacts', requireAuth, asyncHandler(async (req, res) => {
+  res.json({ items: await safetyBasics.contactsOf(await portfolio.talentIdOfUser(req.user!.id)) });
+}));
+
+talentRoutes.put('/me/emergency-contacts', requireAuth, validateBody(emergencyContactsSchema), asyncHandler(async (req, res) => {
+  const talentId = await portfolio.talentIdOfUser(req.user!.id);
+  res.json({ items: await safetyBasics.replaceContacts(req.user!.id, talentId, req.body.contacts) });
 }));
 
 // ---------------------------------------------------------------- public

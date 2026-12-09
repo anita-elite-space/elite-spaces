@@ -47,10 +47,14 @@ export const MAX_REPORT_FILES = 3;
 export const MAX_REPORTS_PER_DAY = 10;
 /** Code of Conduct version. Change it when the text changes so everyone accepts the new version. */
 export const CONDUCT_VERSION = '2026-12-draft-1';
+/** Every talent needs 1 to 3 emergency contacts before getting work. */
+export const MAX_EMERGENCY_CONTACTS = 3;
+/** Default validity of a police verification. */
+export const POLICE_VERIFICATION_DAYS = 365;
 
 /** Open gigs board (rules section 20). */
 export const GIG_STATUSES = ['draft', 'open', 'closed', 'filled', 'cancelled'] as const;
-export const GIG_APPLICATION_STATUSES = ['applied', 'withdrawn', 'shortlisted', 'not_selected'] as const;
+export const GIG_APPLICATION_STATUSES = ['applied', 'withdrawn', 'shortlisted', 'not_selected', 'declined_safety'] as const;
 export const GIG_SELECT_MAX = 3;
 export const CONCIERGE_HOURS = { openHour: 9, closeHour: 21, days: [0, 1, 2, 3, 4, 5, 6] } as const;
 
@@ -72,7 +76,8 @@ export const MAX_PORTFOLIO_VIDEO_SECONDS = 180;
 /** Showcase feed: approved portfolio videos up to this length (decision 2026-12-09). */
 export const SHOWCASE_MAX_SECONDS = 60;
 export const SHOWCASE_PAGE_SIZE = 8;
-export const ENQUIRY_STATUSES = ['new', 'contacted', 'closed'] as const;
+/** talent_declined: the talent declined for a safety reason (no penalty). */
+export const ENQUIRY_STATUSES = ['new', 'contacted', 'closed', 'talent_declined'] as const;
 export const MAX_TALENT_VIDEOS = 10;
 
 /** Listing limits for owners. */

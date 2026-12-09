@@ -9,6 +9,8 @@ import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { slugify } from '../owner/service';
 import { assertBadgeAllowed } from './verification';
+import { assertPoliceVerified } from './safetyBasics';
+import { openSafetyIncident } from '../safety/service';
 import { publicFile, publicPortfolio } from './portfolio';
 import { assertConductAccepted } from '../users/service';
 import type {
@@ -36,9 +38,12 @@ const PUBLIC_BADGES_SQL = PUBLIC_TALENT_BADGES.map((b) => `'${b}'`).join(', ');
 export const PUBLIC_WHERE = `t.status = 'verified' AND t.badge IN (${PUBLIC_BADGES_SQL})
   AND NOT EXISTS (SELECT 1 FROM users du WHERE du.id = t.user_id AND du.deletion_requested_at IS NOT NULL)`;
 
+/** Police verification valid today (India date). Constant SQL, no user input. */
+export const POLICE_OK_SQL = `(t.police_verified_until IS NOT NULL AND t.police_verified_until >= DATE(UTC_TIMESTAMP() + INTERVAL 330 MINUTE))`;
+
 export const PUBLIC_COLUMNS = `
   t.id, t.slug, t.stage_name, t.first_name, t.category, t.city, t.headline, t.badge, t.experience_years,
-  t.event_types, t.starting_price_paise,
+  t.event_types, t.starting_price_paise, ${POLICE_OK_SQL} AS police_verified,
   (SELECT m.id FROM talent_media m WHERE m.talent_id = t.id AND m.kind = 'photo' AND m.status = 'approved'
     ORDER BY m.sort_order, m.id LIMIT 1) AS cover_media_id`;
 
@@ -46,6 +51,8 @@ export const DETAIL_COLUMNS = `${PUBLIC_COLUMNS}, t.bio, t.languages, t.styles, 
 
 const ADMIN_COLUMNS = `${DETAIL_COLUMNS}, t.name, t.status, t.status_reason, t.status_changed_at, t.resume_url, t.contact_phone,
   t.contact_email, t.consent_at, t.agreement_version, t.agreement_accepted_at, t.user_id, t.created_at, t.updated_at,
+  t.police_verified_until, t.police_note,
+  (SELECT COUNT(*) FROM talent_emergency_contacts ec WHERE ec.talent_id = t.id) AS contact_count,
   (SELECT u.phone FROM users u WHERE u.id = t.user_id) AS account_phone,
   (SELECT COUNT(*) FROM talent_videos v WHERE v.talent_id = t.id) AS video_count,
   (SELECT COUNT(*) FROM talent_enquiries e WHERE e.talent_id = t.id) AS enquiry_count`;
@@ -64,6 +71,7 @@ export function toSummary(r: RowDataPacket): TalentSummary {
     eventTypes: r.event_types ? (String(r.event_types).split(',') as EventType[]) : [],
     startingPricePaise: r.starting_price_paise === null ? null : Number(r.starting_price_paise),
     coverMediaId: r.cover_media_id === null || r.cover_media_id === undefined ? null : Number(r.cover_media_id),
+    policeVerified: Boolean(Number(r.police_verified ?? 0)),
   };
 }
 
@@ -129,6 +137,7 @@ export async function createEnquiry(userId: number, slug: string, body: EnquiryB
     const [talent] = await conn.query<RowDataPacket[]>(`SELECT t.id FROM talent_profiles t WHERE t.slug = ? AND ${PUBLIC_WHERE}`, [slug]);
     if (!talent[0]) throw new HttpError(404, 'Profile not found', 'talent_not_found');
     const talentId = Number(talent[0].id);
+    if (body.involvesMinors) await assertPoliceVerified(conn, [talentId]);
 
     const [[recent]] = await conn.query<RowDataPacket[]>(
       `SELECT COUNT(*) AS total, COALESCE(SUM(talent_id = ?), 0) AS same
@@ -143,11 +152,11 @@ export async function createEnquiry(userId: number, slug: string, body: EnquiryB
     }
     const [res] = await conn.execute<ResultSetHeader>(
       `INSERT INTO talent_enquiries
-         (talent_id, user_id, event_type, event_date, event_time, duration_minutes, city, venue, guests, budget_paise, message)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (talent_id, user_id, event_type, event_date, event_time, duration_minutes, city, venue, guests, involves_minors, budget_paise, message)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         talentId, userId, body.eventType, body.eventDate, body.eventTime, body.durationMinutes, body.city,
-        body.venue ?? null, body.guests ?? null, body.budgetPaise ?? null, body.message ?? null,
+        body.venue ?? null, body.guests ?? null, body.involvesMinors ? 1 : 0, body.budgetPaise ?? null, body.message ?? null,
       ],
     );
     return { id: res.insertId };
@@ -174,6 +183,9 @@ async function toAdmin(r: RowDataPacket): Promise<AdminTalent> {
     contactEmail: r.contact_email ?? null,
     consentAt: iso(r.consent_at),
     enquiryCount: Number(r.enquiry_count),
+    policeVerifiedUntil: r.police_verified_until ? (r.police_verified_until as Date).toISOString().slice(0, 10) : null,
+    policeNote: r.police_note ?? null,
+    emergencyContactCount: Number(r.contact_count ?? 0),
     createdAt: (r.created_at as Date).toISOString(),
     updatedAt: (r.updated_at as Date).toISOString(),
   };
@@ -345,7 +357,7 @@ export async function setBadge(adminId: number, id: number, badge: TalentBadge, 
 
 const ENQUIRY_SELECT = `
   SELECT e.id, e.event_type, e.event_date, TIME_FORMAT(e.event_time, '%H:%i') AS event_time, e.duration_minutes,
-         e.city, e.venue, e.guests, e.budget_paise, e.message, e.status, e.admin_note, e.created_at, e.updated_at,
+         e.city, e.venue, e.guests, e.involves_minors, e.budget_paise, e.message, e.status, e.admin_note, e.created_at, e.updated_at,
          t.id AS talent_id, COALESCE(t.stage_name, t.first_name) AS talent_display, t.name AS talent_legal,
          t.slug AS talent_slug, t.category AS talent_category,
          u.id AS user_id, u.name AS user_name, u.phone AS user_phone
@@ -368,6 +380,7 @@ function toEnquiry(r: RowDataPacket): TalentEnquiry {
     city: r.city ?? null,
     venue: r.venue ?? null,
     guests: num(r.guests),
+    involvesMinors: Boolean(r.involves_minors),
     budgetPaise: num(r.budget_paise),
     message: r.message ?? null,
     status: r.status,
@@ -387,8 +400,19 @@ export async function listEnquiries(status?: string): Promise<TalentEnquiry[]> {
 
 export async function updateEnquiry(adminId: number, id: number, body: EnquiryUpdateBody): Promise<TalentEnquiry> {
   await withTransaction(async (conn) => {
-    const [rows] = await conn.query<RowDataPacket[]>('SELECT status FROM talent_enquiries WHERE id = ? FOR UPDATE', [id]);
+    const [rows] = await conn.query<RowDataPacket[]>('SELECT status, user_id, talent_id FROM talent_enquiries WHERE id = ? FOR UPDATE', [id]);
     if (!rows[0]) throw new HttpError(404, 'Enquiry not found', 'enquiry_not_found');
+    // The talent declined for a safety reason: no penalty, and the safety team follows up (rules section 21).
+    if (body.status === 'talent_declined' && rows[0].status !== 'talent_declined') {
+      if (!body.adminNote) throw new HttpError(400, 'Add the talent’s safety reason in the note.', 'reason_required');
+      await openSafetyIncident(conn, {
+        reporterId: adminId,
+        subjectType: 'general',
+        subjectId: null,
+        accusedUserId: Number(rows[0].user_id),
+        description: `Talent declined enquiry #${id} for a safety reason: ${body.adminNote}`,
+      });
+    }
     const sets = ['handled_by = ?'];
     const params: SqlValue[] = [adminId];
     if (body.status !== undefined) {

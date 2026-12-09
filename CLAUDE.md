@@ -56,6 +56,7 @@ Full detail: section 21 of `docs/product/elite-talent-business-rules.md`. When i
 8. **Every talent has at least one emergency contact** before getting bookings; SOS is available in every active booking.
 
 Built so far (safety): Code of Conduct (`/code-of-conduct`, `CONDUCT_VERSION`; `assertConductAccepted` guards enquiries, Get Matched requests, gig applications and talent submissions) and Report a problem (`/report`, `/me/reports`, Admin → Safety; module `apps/api/src/modules/safety`; permission `safety.manage`; investigating suspends the accused, account deletion waits for open investigations). New features that let people interact must add a report link and respect `users.suspended_at`.
+Also built: emergency contacts (`talent_emergency_contacts`, 1-3, private to the talent and `safety.manage`/`talent.kyc` admins; required for gig applications, shortlists and gig selection: `assertHaveEmergencyContacts`), police verification (`police_verified_until`, admin-marked after an offline check; `assertPoliceVerified` guards everything flagged `involves_minors` on enquiries, match requests and gigs), and decline for safety (gig `declined_safety`, enquiry `talent_declined`; no penalty; opens a safety incident via `openSafetyIncident`).
 
 ## Booking states
 held, awaiting_owner, confirmed, completed, cancelled, refunded, no_show. Hold length is 10 minutes. Slot size is 30 minutes. Details are in `docs/product/booking-states.md`.

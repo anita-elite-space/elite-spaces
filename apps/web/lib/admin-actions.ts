@@ -405,6 +405,7 @@ export async function createGigAction(f: FormData) {
           city: str(f, 'city') || 'Pune',
           area: str(f, 'area') || null,
           guests: num('guests'),
+          involvesMinors: f.get('involvesMinors') === 'on',
           budgetMinPaise: money('budgetMin'),
           budgetMaxPaise: money('budgetMax'),
           requirements: str(f, 'requirements') || null,
@@ -465,4 +466,31 @@ export async function incidentAction(f: FormData) {
       ? { outcome: str(f, 'outcome'), note, policeReferred: f.get('policeReferred') === 'on' }
       : { note };
   await finish(`/admin/safety/${incidentId}`, messages[action], () => api(`/api/admin/incidents/${incidentId}/${action}`, { method: 'POST', body }));
+}
+
+// ---------------------------------------------------------------- talent safety basics (admin)
+
+export async function adminEmergencyContactsAction(f: FormData) {
+  const talentId = id(f);
+  const contacts: { name: string; relation: string; phone: string }[] = [];
+  for (let i = 0; i < 3; i++) {
+    const name = str(f, `name_${i}`);
+    const relation = str(f, `relation_${i}`);
+    const phone = str(f, `phone_${i}`);
+    if (name || relation || phone) contacts.push({ name, relation, phone });
+  }
+  await finish(`/admin/talent/${talentId}#safety`, 'Emergency contacts saved', () =>
+    api(`/api/admin/talent/${talentId}/emergency-contacts`, { method: 'PUT', body: { contacts } }),
+  );
+}
+
+export async function policeAction(f: FormData) {
+  const talentId = id(f);
+  const remove = str(f, 'remove') === '1';
+  await finish(`/admin/talent/${talentId}#safety`, remove ? 'Police verification removed' : 'Marked as police verified', () =>
+    api(`/api/admin/talent/${talentId}/police`, {
+      method: remove ? 'DELETE' : 'PUT',
+      body: remove ? { note: str(f, 'note') } : { verifiedUntil: str(f, 'verifiedUntil'), note: str(f, 'note') },
+    }),
+  );
 }

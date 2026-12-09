@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { pool } from '../../config/db';
+import { audit } from '../../utils/audit';
 import { asyncHandler } from '../../middleware/asyncHandler';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { loadPermissions, requirePermission } from '../../middleware/permissions';
@@ -42,6 +44,8 @@ import * as matches from '../matches/service';
 import * as gigs from '../gigs/service';
 import * as showcase from '../showcase/service';
 import * as safety from '../safety/service';
+import * as safetyBasics from '../talent/safetyBasics';
+import { emergencyContactsSchema, policeRemoveSchema, policeSchema } from '../talent/schema';
 import { incidentQuerySchema, noteSchema, resolveSchema } from '../safety/schema';
 import { z } from 'zod';
 import { adminGigQuerySchema, gigCreateSchema, gigUpdateSchema, selectSchema } from '../gigs/schema';
@@ -277,6 +281,31 @@ for (const action of ['open', 'close', 'cancel'] as const) {
 
 adminRoutes.post('/gigs/:id/select', can('talent.manage'), validateBody(selectSchema), asyncHandler(async (req, res) => {
   res.json(await gigs.select(me(req), parseId(req.params.id, 'Gig'), req.body));
+}));
+
+// ---------------------------------------------------------------- Talent safety basics (rules section 21)
+// Emergency contacts and police checks are for safety/verification admins only.
+
+adminRoutes.get('/talent/:id/emergency-contacts', can('safety.manage', 'talent.kyc'), asyncHandler(async (req, res) => {
+  const talentId = parseId(req.params.id, 'Profile');
+  await audit(pool, me(req), 'emergency_contacts_view', 'talent', talentId);
+  res.json({ items: await safetyBasics.contactsOf(talentId) });
+}));
+
+adminRoutes.put('/talent/:id/emergency-contacts', can('safety.manage', 'talent.kyc'), validateBody(emergencyContactsSchema), asyncHandler(async (req, res) => {
+  res.json({ items: await safetyBasics.replaceContacts(me(req), parseId(req.params.id, 'Profile'), req.body.contacts) });
+}));
+
+adminRoutes.put('/talent/:id/police', can('safety.manage', 'talent.kyc'), validateBody(policeSchema), asyncHandler(async (req, res) => {
+  const talentId = parseId(req.params.id, 'Profile');
+  await safetyBasics.setPolice(me(req), talentId, req.body.verifiedUntil, req.body.note);
+  res.json(await talent.adminGet(talentId));
+}));
+
+adminRoutes.delete('/talent/:id/police', can('safety.manage', 'talent.kyc'), validateBody(policeRemoveSchema), asyncHandler(async (req, res) => {
+  const talentId = parseId(req.params.id, 'Profile');
+  await safetyBasics.clearPolice(me(req), talentId, req.body.note);
+  res.json(await talent.adminGet(talentId));
 }));
 
 // ---------------------------------------------------------------- Safety team (rules section 21)
