@@ -16,25 +16,29 @@ export default async function PublicLayout({ children }: { children: React.React
             <Link href="/talent" className="nav-new">
               Talent <span className="new-dot">New</span>
             </Link>
-            {me && <Link href="/bookings">My bookings</Link>}
-            <Link href={me && me.role !== 'admin' ? '/me/talent' : '/talent/join'}>{me && me.role !== 'admin' ? 'My talent profile' : 'Join as talent'}</Link>
-            {me?.role === 'admin' && (
-              <Link href="/admin" className="nav-admin">
-                Admin
-              </Link>
-            )}
+            {!me && <Link href="/talent/join">Join as talent</Link>}
           </nav>
           <div className="spacer" />
           {me ? (
-            <form action={signOutAction} className="row" style={{ gap: 10 }}>
-              <Link href="/account" className="user-chip" title="My account">
+            // Personal links live in a small menu under the name, so the header stays on one line.
+            <details className="user-menu">
+              <summary className="user-chip" title="My account">
                 <span className="user-dot" aria-hidden>{(me.name ?? '🙂').slice(0, 1).toUpperCase()}</span>
                 <span className="user-name">{me.name ?? me.phone}</span>
-              </Link>
-              <button className="btn btn-ghost btn-small" type="submit">
-                Sign out
-              </button>
-            </form>
+                <span className="user-caret" aria-hidden>▾</span>
+              </summary>
+              <div className="user-menu-panel">
+                <Link href="/account">👤 My account</Link>
+                <Link href="/bookings">📅 My bookings</Link>
+                <Link href="/me/matches">🎯 My match requests</Link>
+                <Link href="/me/saved">🔖 Saved videos</Link>
+                {me.role !== 'admin' && <Link href="/me/talent">🌟 My talent profile</Link>}
+                {me.role === 'admin' && <Link href="/admin" className="nav-admin">🛠️ Admin</Link>}
+                <form action={signOutAction}>
+                  <button className="user-menu-signout" type="submit">🚪 Sign out</button>
+                </form>
+              </div>
+            </details>
           ) : (
             <Link href="/signin" className="btn btn-gradient btn-small">
               Sign in

@@ -805,3 +805,32 @@ a.user-chip:hover { background: var(--brand-soft); }
   .reel { border-radius: 0; max-height: calc(100vh - 70px); width: 100vw; }
   .reel-feed { padding: 0; gap: 4px; scroll-snap-type: y mandatory; }
 }
+
+/* ================================================================ Header: always one line */
+.site-header .container { flex-wrap: nowrap; min-height: 70px; height: auto; }
+.nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.nav::-webkit-scrollbar { display: none; }
+.nav a { white-space: nowrap; flex: none; }
+.brand { flex: none; white-space: nowrap; }
+.user-menu { position: relative; flex: none; }
+.user-menu > summary { list-style: none; cursor: pointer; user-select: none; }
+.user-menu > summary::-webkit-details-marker { display: none; }
+.user-caret { font-size: 0.75rem; opacity: 0.7; margin-left: 2px; }
+.user-menu[open] > summary { background: var(--brand-soft); }
+.user-menu-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 230px;
+  display: flex; flex-direction: column; padding: 8px; border-radius: 16px; background: #fff;
+  border: 1px solid var(--line); box-shadow: 0 18px 40px rgb(23 19 43 / 0.16);
+}
+.user-menu-panel a, .user-menu-signout {
+  display: block; padding: 10px 12px; border-radius: 10px; text-decoration: none; color: var(--ink);
+  font: inherit; font-weight: 600; white-space: nowrap; text-align: left;
+}
+.user-menu-panel a:hover, .user-menu-signout:hover { background: var(--brand-soft); color: var(--brand); }
+.user-menu-panel form { margin: 4px 0 0; padding-top: 4px; border-top: 1px solid var(--line); }
+.user-menu-signout { width: 100%; border: 0; background: none; cursor: pointer; color: var(--bad); }
+@media (max-width: 860px) {
+  .site-header .container { gap: 10px; }
+  .brand { font-size: 1.05rem; }
+  .user-name, .user-caret { display: none; }
+}
