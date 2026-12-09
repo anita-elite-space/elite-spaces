@@ -61,3 +61,38 @@ export async function createHoldAction(spaceId: number, startsAt: string, durati
 export async function cancelHoldAction(bookingId: string) {
   return run(() => api<BookingView>(`/api/bookings/${encodeURIComponent(bookingId)}/cancel`, { method: 'POST' }));
 }
+
+// ---------------------------------------------------------------- talent
+
+export interface InterestInput {
+  eventType: string;
+  eventDate: string;
+  eventTime: string;
+  durationMinutes: number;
+  city: string;
+  venue?: string;
+  guests?: number | null;
+  budgetPaise?: number | null;
+  message?: string;
+}
+
+/** "I'm interested" on a talent profile. The API requires a signed-in user. */
+export async function expressInterestAction(slug: string, input: InterestInput) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return { ok: false as const, code: 'talent_not_found', message: 'Profile not found' };
+  return run(() =>
+    api<{ id: number }>(`/api/talent/${slug}/interest`, {
+      method: 'POST',
+      body: {
+        eventType: input.eventType,
+        eventDate: input.eventDate,
+        eventTime: input.eventTime,
+        durationMinutes: input.durationMinutes,
+        city: input.city,
+        venue: input.venue?.trim() || null,
+        guests: input.guests ?? null,
+        budgetPaise: input.budgetPaise ?? null,
+        message: input.message?.trim() || null,
+      },
+    }),
+  );
+}

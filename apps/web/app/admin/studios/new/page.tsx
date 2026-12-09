@@ -15,7 +15,7 @@ export default async function NewStudioPage({ searchParams }: { searchParams: Pr
     api<{ items: OwnerSummary[] }>('/api/admin/owners'),
     api<{ items: AdminLocality[] }>('/api/admin/localities'),
   ]);
-  const activeAreas = areas.filter((a) => a.isActive).map((a) => a.name);
+  const activeAreas = areas.filter((a) => a.isActive);
 
   return (
     <div className="stack">

@@ -23,7 +23,7 @@ async function loadSpace(slug: string): Promise<SpaceDetail> {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const space = await loadSpace((await params).slug);
-  return { title: `${space.name}, ${space.locality}`, description: space.description ?? undefined };
+  return { title: `${space.name}, ${space.locality}, ${space.city}`, description: space.description ?? undefined };
 }
 
 export default async function SpacePage({ params }: { params: Promise<{ slug: string }> }) {

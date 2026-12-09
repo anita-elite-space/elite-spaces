@@ -28,7 +28,7 @@ export async function startTestApp(): Promise<TestContext> {
   const [[{ db }]] = (await pool.query('SELECT DATABASE() AS db')) as unknown as [[{ db: string }]];
   if (!db.endsWith('_test')) throw new Error(`Refusing to run tests against database "${db}"`);
   for (const table of [
-    'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
+    'talent_enquiries', 'talent_videos', 'talent_profiles', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
     'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'audit_log', 'admin_permissions', 'users',
   ]) {
     await pool.query(`DELETE FROM ${table}`);
@@ -73,7 +73,7 @@ export async function get(ctx: TestContext, path: string, headers: Record<string
 
 export type TestRole = 'renter' | 'owner' | 'admin';
 
-export const ALL_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'admins.manage'];
+export const ALL_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'admins.manage'];
 
 /**
  * Inserts a user directly and returns a valid access token for them.

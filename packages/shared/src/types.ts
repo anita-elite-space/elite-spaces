@@ -1,9 +1,23 @@
-import { ADMIN_PERMISSIONS, BOOKING_STATUSES, CANCELLATION_POLICIES, SPACE_STATUSES, SPACE_TYPES } from './constants';
+import {
+  ADMIN_PERMISSIONS,
+  BOOKING_STATUSES,
+  CANCELLATION_POLICIES,
+  CITIES,
+  ENQUIRY_EVENT_TYPES,
+  ENQUIRY_STATUSES,
+  EVENT_TYPES,
+  SPACE_STATUSES,
+  SPACE_TYPES,
+  TALENT_BADGES,
+  TALENT_CATEGORIES,
+  TALENT_STATUSES,
+} from './constants';
 
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export type SpaceStatus = (typeof SPACE_STATUSES)[number];
 export type SpaceType = (typeof SPACE_TYPES)[number];
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
+export type City = (typeof CITIES)[number];
 
 /** Times in API responses are ISO 8601 strings in UTC; money is integer paise. */
 export interface SpaceSummary {
@@ -11,6 +25,7 @@ export interface SpaceSummary {
   slug: string;
   name: string;
   locality: string;
+  city: string;
   spaceType: SpaceType;
   pricePerHourPaise: number;
   ratingAvg: number | null;
@@ -32,7 +47,6 @@ export interface OpeningHours {
 export interface SpaceDetail extends SpaceSummary {
   description: string | null;
   address: string;
-  city: string;
   minBookingMinutes: number;
   bufferMinutes: number;
   cancellationPolicy: CancellationPolicy;
@@ -137,4 +151,79 @@ export interface AdminDashboard {
   areas: number;
   owners: number;
   upcomingBookings: number;
+  publishedTalent: number;
+  newEnquiries: number;
+  talentToReview: number;
+}
+
+// ---------------------------------------------------------------- talent search
+
+export type TalentCategory = (typeof TALENT_CATEGORIES)[number];
+export type EventType = (typeof EVENT_TYPES)[number];
+export type EnquiryEventType = (typeof ENQUIRY_EVENT_TYPES)[number];
+export type TalentStatus = (typeof TALENT_STATUSES)[number];
+export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
+
+export type TalentBadge = (typeof TALENT_BADGES)[number];
+
+/**
+ * Public card. Golden rule: only stage name and first name, never the surname, contact details,
+ * resume or links to the talent's own social accounts.
+ */
+export interface TalentSummary {
+  id: number;
+  slug: string;
+  stageName: string | null;
+  firstName: string;
+  category: TalentCategory;
+  city: string;
+  headline: string;
+  badge: TalentBadge;
+  experienceYears: number | null;
+  eventTypes: EventType[];
+  startingPricePaise: number | null;
+  photoUrl: string | null;
+}
+
+export interface TalentProfile extends TalentSummary {
+  bio: string | null;
+  languages: string | null;
+}
+
+/** What admins see: everything, including private details. */
+export interface AdminTalent extends TalentProfile {
+  /** Full legal name. Admin-only. */
+  legalName: string;
+  status: TalentStatus;
+  statusReason: string | null;
+  resumeUrl: string | null;
+  videos: { url: string; title: string | null }[];
+  videoCount: number;
+  contactPhone: string | null;
+  contactEmail: string | null;
+  consentAt: string | null;
+  enquiryCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TalentEnquiry {
+  id: number;
+  talent: { id: number; displayName: string; legalName: string; slug: string; category: TalentCategory };
+  user: { id: number; name: string | null; phone: string };
+  eventType: EnquiryEventType;
+  eventDate: string | null;
+  /** Local time "HH:MM". */
+  eventTime: string | null;
+  durationMinutes: number | null;
+  city: string | null;
+  venue: string | null;
+  guests: number | null;
+  budgetPaise: number | null;
+  /** The customer's requirements. */
+  message: string | null;
+  status: EnquiryStatus;
+  adminNote: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

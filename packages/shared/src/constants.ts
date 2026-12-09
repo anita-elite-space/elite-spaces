@@ -2,10 +2,28 @@ export const BOOKING_STATUSES = ['held', 'awaiting_owner', 'confirmed', 'complet
 export const SPACE_TYPES = ['dance', 'music', 'podcast', 'photo', 'fitness', 'workshop', 'other'] as const;
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export const LANGUAGES = ['en', 'hi', 'mr'] as const;
+/** Cities we list studios in. Adding a city here also needs its areas added in Admin → Areas. */
+export const CITIES = ['Pune', 'Mumbai', 'Bengaluru'] as const;
+
 export const SPACE_STATUSES = ['draft', 'pending_review', 'verified', 'suspended'] as const;
 
 /** Admin permissions. `admins.manage` makes someone a super admin (can manage other admins). */
-export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'admins.manage'] as const;
+export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'admins.manage'] as const;
+
+/** Talent search. */
+export const TALENT_CATEGORIES = ['choreographer', 'dancer', 'singer', 'musician', 'dj', 'anchor', 'other'] as const;
+export const EVENT_TYPES = ['corporate', 'wedding', 'private_party', 'film_shoot', 'music_video', 'stage_show'] as const;
+/** An enquiry may also be for an event type not listed on the profile. */
+export const ENQUIRY_EVENT_TYPES = [...EVENT_TYPES, 'other'] as const;
+/** Profile review flow (docs/product/elite-talent-business-rules.md, section 4). */
+export const TALENT_STATUSES = ['draft', 'submitted', 'under_review', 'verified', 'rejected', 'changes_requested', 'suspended', 'blocked'] as const;
+/** Verification badges, lowest first. Only PUBLIC_TALENT_BADGES appear in customer search. */
+export const TALENT_BADGES = ['basic', 'id_verified', 'pro', 'elite'] as const;
+export const PUBLIC_TALENT_BADGES = ['id_verified', 'pro', 'elite'] as const;
+/** Elite Talent launches in Pune only; other cities later. */
+export const TALENT_CITIES = ['Pune'] as const;
+export const ENQUIRY_STATUSES = ['new', 'contacted', 'closed'] as const;
+export const MAX_TALENT_VIDEOS = 10;
 
 /** Listing limits for owners. */
 export const MAX_SPACE_PHOTOS = 10;

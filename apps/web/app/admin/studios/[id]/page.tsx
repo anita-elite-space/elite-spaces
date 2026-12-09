@@ -33,7 +33,9 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
   }
   const canManage = has(perms, 'studios.manage');
   const canReview = has(perms, 'studios.review');
-  const areas = canManage ? (await api<{ items: AdminLocality[] }>('/api/admin/localities')).items.filter((a) => a.isActive).map((a) => a.name) : [space.locality];
+  const areas = canManage
+    ? (await api<{ items: AdminLocality[] }>('/api/admin/localities')).items.filter((a) => a.isActive)
+    : [{ name: space.locality, city: space.city }];
 
   const checklist = [
     { done: Boolean(space.description), label: 'Description' },
@@ -54,7 +56,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
         {space.status === 'verified' && <Link href={`/spaces/${space.slug}`} className="btn btn-ghost btn-small" target="_blank">View live page ↗</Link>}
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        Owner: {space.owner.name ?? 'No name'} · {space.owner.phone}
+        📍 {space.locality}, {space.city} · Owner: {space.owner.name ?? 'No name'} · {space.owner.phone}
       </p>
       <Flash {...flash} />
       {space.reviewNote && <div className="alert alert-warn">Note to owner: {space.reviewNote}</div>}

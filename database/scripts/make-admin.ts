@@ -32,7 +32,7 @@ async function main() {
     const user = rows[0];
     if (!user) throw new Error(`No user with phone ${phone}. Ask them to sign in to the app once, then run this again.`);
     // Run by someone with server/database access: grants full access, including managing other admins.
-    const all = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'admins.manage'];
+    const all = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'admins.manage'];
     await conn.beginTransaction();
     await conn.execute("UPDATE users SET role = 'admin' WHERE id = ?", [user.id]);
     await conn.query('INSERT IGNORE INTO admin_permissions (user_id, permission) VALUES ?', [all.map((p) => [user.id, p])]);

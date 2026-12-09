@@ -1,4 +1,4 @@
-import type { AdminLocality } from '@elite/shared';
+import { CITIES, type AdminLocality } from '@elite/shared';
 import { Flash } from '@/components/admin/Flash';
 import { createAreaAction, toggleAreaAction, updateAreaAction } from '@/lib/admin-actions';
 import { api } from '@/lib/api';
@@ -15,14 +15,20 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
     <div className="stack">
       <h1 className="admin-title">Areas</h1>
       <p className="muted" style={{ margin: 0 }}>
-        Areas of Pune that studios can be listed in. Active areas appear in the website search. Renaming an area also renames it on its studios.
+        Areas in each city that studios can be listed in. Active areas appear in the website search. Renaming an area also renames it on its studios.
       </p>
       <Flash {...flash} />
 
       <form action={createAreaAction} className="card filter-bar">
         <div className="field">
           <label htmlFor="new-name">New area</label>
-          <input id="new-name" name="name" required minLength={2} maxLength={120} placeholder="Wakad" />
+          <input id="new-name" name="name" required minLength={2} maxLength={120} placeholder="Andheri West" />
+        </div>
+        <div className="field" style={{ maxWidth: 200 }}>
+          <label htmlFor="new-city">City</label>
+          <select id="new-city" name="city" defaultValue="Pune">
+            {CITIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
         </div>
         <div className="field" style={{ maxWidth: 140 }}>
           <label htmlFor="new-sort">Order</label>
@@ -34,11 +40,12 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
       <div className="table-wrap">
         <table className="table">
           <thead>
-            <tr><th>Area</th><th>Order</th><th>Studios</th><th>Status</th><th /></tr>
+            <tr><th>City</th><th>Area</th><th>Order</th><th>Studios</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
             {items.map((a) => (
               <tr key={a.id} className={a.isActive ? undefined : 'row-off'}>
+                <td><span className="city-pill">📍 {a.city}</span></td>
                 <td colSpan={2}>
                   <form action={updateAreaAction} className="inline-form">
                     <input type="hidden" name="id" value={a.id} />

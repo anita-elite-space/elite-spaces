@@ -6,7 +6,7 @@ import { SpaceCard } from '@/components/SpaceCard';
 
 export const metadata: Metadata = { title: 'Explore studios' };
 
-const KEYS = ['locality', 'type', 'date', 'startTime', 'endTime', 'minPricePaise', 'maxPricePaise', 'page'] as const;
+const KEYS = ['city', 'locality', 'type', 'date', 'startTime', 'endTime', 'minPricePaise', 'maxPricePaise', 'page'] as const;
 
 export default async function SpacesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams;
@@ -35,18 +35,34 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
   }
 
   return (
+    <>
+    <section className="page-hero">
+      <div className="hero-glow g1" aria-hidden />
+      <div className="hero-glow g2" aria-hidden />
+      <div className="container stack" style={{ gap: 18, position: 'relative' }}>
+        <span className="eyebrow-x">🔎 Explore</span>
+        <h1 className="page-hero-title">
+          Studios in <span className="grad-text">{values.city ?? 'Pune, Mumbai and Bengaluru'}</span>
+        </h1>
+        <SearchForm values={values as SearchValues} />
+      </div>
+    </section>
     <div className="container section stack" style={{ gap: 20 }}>
-      <h1 style={{ margin: 0 }}>Explore studios</h1>
-      <SearchForm values={values as SearchValues} />
       {note && <p className="alert alert-warn">{note}</p>}
       {error && <p className="alert alert-bad">{error}</p>}
       {result && (
         <>
-          <p className="faint" style={{ margin: 0 }}>
-            {result.items.length === 0
-              ? 'No studios match. Try another area, activity or time.'
-              : `${result.items.length} studio${result.items.length === 1 ? '' : 's'}${values.date ? ' free at that time' : ''}`}
-          </p>
+          {result.items.length === 0 ? (
+            <div className="empty-state">
+              <span aria-hidden>🔍</span>
+              <p>No studios match. Try another area, activity or time.</p>
+            </div>
+          ) : (
+            <p className="result-count">
+              <strong>{result.items.length}</strong> studio{result.items.length === 1 ? '' : 's'}
+              {values.date ? ' free at that time' : ''}
+            </p>
+          )}
           <div className="grid">
             {result.items.map((s) => (
               <SpaceCard key={s.id} space={s} />
@@ -55,5 +71,6 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
         </>
       )}
     </div>
+    </>
   );
 }

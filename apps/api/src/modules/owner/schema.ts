@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   CANCELLATION_POLICIES,
+  CITIES,
   MAX_BOOKING_MINUTES,
   MAX_EQUIPMENT_ITEMS,
   MAX_PRICE_PER_HOUR_PAISE,
@@ -21,6 +22,7 @@ const spaceFields = {
   name: text(3, 160),
   description: text(0, 5000).nullable(),
   spaceType: z.enum(SPACE_TYPES),
+  city: z.enum(CITIES),
   locality: text(2, 120),
   address: text(5, 255),
   lat: z.number().min(-90).max(90).nullable(),
@@ -35,6 +37,7 @@ const spaceFields = {
 export const spaceCreateSchema = z
   .object({
     ...spaceFields,
+    city: spaceFields.city.default('Pune'),
     description: spaceFields.description.default(null),
     lat: spaceFields.lat.default(null),
     lng: spaceFields.lng.default(null),

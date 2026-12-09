@@ -9,6 +9,7 @@ export const PERMISSION_LABELS: Record<AdminPermission, { title: string; help: s
   'studios.review': { title: 'Review studios', help: 'Approve or reject studios that owners submit' },
   'areas.manage': { title: 'Manage areas', help: 'Add, rename and switch off areas' },
   'owners.manage': { title: 'Manage owners', help: 'Add studio owners by phone number' },
+  'talent.manage': { title: 'Manage talent', help: 'Add talent profiles and handle “I’m interested” enquiries' },
   'admins.manage': { title: 'Manage admins', help: 'Add admins and choose their permissions (super admin)' },
 };
 
@@ -26,6 +27,8 @@ export const ADMIN_MENU: MenuItem[] = [
   { href: '/admin/review', label: 'Review queue', icon: '✅', anyOf: ['studios.review'] },
   { href: '/admin/areas', label: 'Areas', icon: '📍', anyOf: ['areas.manage'] },
   { href: '/admin/owners', label: 'Owners', icon: '👤', anyOf: ['owners.manage', 'studios.manage'] },
+  { href: '/admin/talent', label: 'Talent', icon: '🌟', anyOf: ['talent.manage'] },
+  { href: '/admin/enquiries', label: 'Enquiries', icon: '📩', anyOf: ['talent.manage'] },
   { href: '/admin/admins', label: 'Admins', icon: '🔐', anyOf: ['admins.manage'] },
 ];
 

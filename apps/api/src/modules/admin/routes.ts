@@ -24,6 +24,18 @@ import {
   reasonSchema,
 } from './schema';
 import * as admin from './service';
+import {
+  TALENT_ACTIONS,
+  adminTalentQuerySchema,
+  badgeSchema,
+  talentActionSchema,
+  enquiryQuerySchema,
+  enquiryUpdateSchema,
+  talentCreateSchema,
+  talentUpdateSchema,
+  talentVideosSchema,
+} from '../talent/schema';
+import * as talent from '../talent/service';
 
 export const adminRoutes = Router();
 // Admin role first; then each route checks a specific permission, read fresh from the database.
@@ -103,6 +115,46 @@ adminRoutes.get('/owners', can('owners.manage', 'studios.manage'), asyncHandler(
 
 adminRoutes.post('/owners', can('owners.manage'), validateBody(ownerCreateSchema), asyncHandler(async (req, res) => {
   res.status(201).json(await admin.createOwner(me(req), req.body));
+}));
+
+// ---------------------------------------------------------------- talent search
+
+adminRoutes.get('/talent', can('talent.manage'), asyncHandler(async (req, res) => {
+  res.json({ items: await talent.adminList(adminTalentQuerySchema.parse(req.query)) });
+}));
+
+adminRoutes.get('/talent/:id', can('talent.manage'), asyncHandler(async (req, res) => {
+  res.json(await talent.adminGet(parseId(req.params.id, 'Profile')));
+}));
+
+adminRoutes.post('/talent', can('talent.manage'), validateBody(talentCreateSchema), asyncHandler(async (req, res) => {
+  res.status(201).json(await talent.create(me(req), req.body));
+}));
+
+adminRoutes.patch('/talent/:id', can('talent.manage'), validateBody(talentUpdateSchema), asyncHandler(async (req, res) => {
+  res.json(await talent.update(me(req), parseId(req.params.id, 'Profile'), req.body));
+}));
+
+adminRoutes.put('/talent/:id/videos', can('talent.manage'), validateBody(talentVideosSchema), asyncHandler(async (req, res) => {
+  res.json(await talent.replaceVideos(me(req), parseId(req.params.id, 'Profile'), req.body));
+}));
+
+for (const action of TALENT_ACTIONS) {
+  adminRoutes.post(`/talent/:id/${action}`, can('talent.manage'), validateBody(talentActionSchema), asyncHandler(async (req, res) => {
+    res.json(await talent.changeStatus(me(req), parseId(req.params.id, 'Profile'), action, req.body.reason));
+  }));
+}
+
+adminRoutes.put('/talent/:id/badge', can('talent.manage'), validateBody(badgeSchema), asyncHandler(async (req, res) => {
+  res.json(await talent.setBadge(me(req), parseId(req.params.id, 'Profile'), req.body.badge, req.body.reason));
+}));
+
+adminRoutes.get('/enquiries', can('talent.manage'), asyncHandler(async (req, res) => {
+  res.json({ items: await talent.listEnquiries(enquiryQuerySchema.parse(req.query).status) });
+}));
+
+adminRoutes.patch('/enquiries/:id', can('talent.manage'), validateBody(enquiryUpdateSchema), asyncHandler(async (req, res) => {
+  res.json(await talent.updateEnquiry(me(req), parseId(req.params.id, 'Enquiry'), req.body));
 }));
 
 // ---------------------------------------------------------------- admins (super admin)

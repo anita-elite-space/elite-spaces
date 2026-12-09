@@ -1,6 +1,6 @@
 // Areas (localities). Studios store the area name; this table is the list of allowed names.
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { AdminLocality, Locality } from '@elite/shared';
+import { CITIES, type AdminLocality, type Locality } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
@@ -8,10 +8,15 @@ import type { LocalityCreateBody, LocalityUpdateBody } from './schema';
 
 export const DEFAULT_CITY = 'Pune';
 
+/** Constant list (not user input), used to sort areas by city in the order of CITIES. */
+const CITY_ORDER = CITIES.map((c) => `'${c}'`).join(', ');
+
 /** Public list for search and forms: active areas only. */
-export async function listActive(): Promise<Locality[]> {
+export async function listActive(city?: string): Promise<Locality[]> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    'SELECT id, name, city FROM localities WHERE is_active = 1 ORDER BY sort_order, name',
+    `SELECT id, name, city FROM localities WHERE is_active = 1 ${city ? 'AND city = ?' : ''}
+      ORDER BY FIELD(city, ${CITY_ORDER}), sort_order, name`,
+    city ? [city] : [],
   );
   return rows.map((r) => ({ id: Number(r.id), name: r.name, city: r.city }));
 }
@@ -36,7 +41,7 @@ function toAdmin(r: RowDataPacket): AdminLocality {
 }
 
 export async function listAll(): Promise<AdminLocality[]> {
-  const [rows] = await pool.query<RowDataPacket[]>(`${ADMIN_SELECT} GROUP BY l.id ORDER BY l.sort_order, l.name`);
+  const [rows] = await pool.query<RowDataPacket[]>(`${ADMIN_SELECT} GROUP BY l.id ORDER BY FIELD(l.city, ${CITY_ORDER}), l.sort_order, l.name`);
   return rows.map(toAdmin);
 }
 
@@ -53,13 +58,13 @@ export async function create(actorId: number, body: LocalityCreateBody): Promise
     try {
       const [res] = await conn.execute<ResultSetHeader>('INSERT INTO localities (name, city, sort_order) VALUES (?, ?, ?)', [
         body.name,
-        DEFAULT_CITY,
+        body.city,
         body.sortOrder ?? 0,
       ]);
-      await audit(conn, actorId, 'area_create', 'locality', res.insertId, { name: body.name });
+      await audit(conn, actorId, 'area_create', 'locality', res.insertId, { name: body.name, city: body.city });
       return res.insertId;
     } catch (err) {
-      if (duplicate(err)) throw new HttpError(409, 'That area already exists', 'area_exists');
+      if (duplicate(err)) throw new HttpError(409, `${body.name} already exists in ${body.city}`, 'area_exists');
       throw err;
     }
   });
@@ -108,5 +113,5 @@ export async function assertActiveLocality(conn: PoolConnection, name: string, c
     name,
     city,
   ]);
-  if (!rows[0]) throw new HttpError(400, `"${name}" is not one of our areas. Choose an area from the list.`, 'unknown_area');
+  if (!rows[0]) throw new HttpError(400, `"${name}" is not one of our areas in ${city}. Choose an area from the list.`, 'unknown_area');
 }

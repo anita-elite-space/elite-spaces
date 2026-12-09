@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AdminNav } from '@/components/admin/AdminNav';
 import { signOutAction } from '@/lib/actions';
+import type { AdminDashboard } from '@elite/shared';
 import { ADMIN_MENU, getAdmin, has } from '@/lib/admin';
+import { api } from '@/lib/api';
 
 export const metadata: Metadata = { title: { default: 'Admin', template: '%s · Admin · Elite Spaces' }, robots: { index: false } };
 
@@ -28,15 +30,20 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   const menu = ADMIN_MENU.filter((item) => has(permissions, ...item.anyOf));
+  // Red badge on Enquiries: new "I'm interested" requests waiting for an admin.
+  const newEnquiries = has(permissions, 'talent.manage')
+    ? await api<AdminDashboard>('/api/admin/dashboard').then((d) => d.newEnquiries).catch(() => 0)
+    : 0;
 
   return (
     <div className="admin-shell">
       <aside className="admin-side">
         <Link href="/admin" className="brand">
+          <span className="logo-mark" aria-hidden>E</span>
           Elite <span>Spaces</span>
         </Link>
         <span className="admin-tag">Admin console</span>
-        <AdminNav items={menu.map(({ href, label, icon }) => ({ href, label, icon }))} />
+        <AdminNav items={menu.map(({ href, label, icon }) => ({ href, label, icon, badge: href === '/admin/enquiries' ? newEnquiries : undefined }))} />
         <div className="spacer" />
         <div className="admin-me">
           <div className="row" style={{ gap: 10 }}>

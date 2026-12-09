@@ -49,7 +49,7 @@ export default async function StudiosPage({ searchParams }: { searchParams: Prom
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Studio</th><th>Area</th><th>Owner</th><th>Price / hr</th><th>Status</th></tr>
+              <tr><th>Studio</th><th>Area and city</th><th>Owner</th><th>Price / hr</th><th>Status</th></tr>
             </thead>
             <tbody>
               {items.map((s) => (
@@ -68,7 +68,7 @@ export default async function StudiosPage({ searchParams }: { searchParams: Prom
                       </div>
                     </div>
                   </td>
-                  <td>{s.locality}</td>
+                  <td>{s.locality}<div className="faint">{s.city}</div></td>
                   <td>{s.owner.name ?? '—'}<div className="faint">{s.owner.phone}</div></td>
                   <td>{rupees(s.pricePerHourPaise)}</td>
                   <td><SpaceStatusBadge status={s.status} /></td>

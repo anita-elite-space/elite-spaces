@@ -70,3 +70,106 @@ export const SPACE_STATUS_LABELS: Record<string, string> = {
 };
 
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// ---------------------------------------------------------------- talent search
+
+export const TALENT_CATEGORY_LABELS: Record<string, string> = {
+  choreographer: 'Choreographer',
+  dancer: 'Dancer',
+  singer: 'Singer',
+  musician: 'Musician',
+  dj: 'DJ',
+  anchor: 'Anchor / Emcee',
+  other: 'Other talent',
+};
+
+export const TALENT_CATEGORY_EMOJI: Record<string, string> = {
+  choreographer: '🕺',
+  dancer: '💃',
+  singer: '🎤',
+  musician: '🎹',
+  dj: '🎧',
+  anchor: '🎙️',
+  other: '🌟',
+};
+
+/** Reuses the activity colour classes (type-*) for each talent category. */
+export const TALENT_CATEGORY_TONE: Record<string, string> = {
+  choreographer: 'type-other',
+  dancer: 'type-dance',
+  singer: 'type-podcast',
+  musician: 'type-music',
+  dj: 'type-photo',
+  anchor: 'type-workshop',
+  other: 'type-fitness',
+};
+
+export const EVENT_TYPE_LABELS: Record<string, string> = {
+  corporate: 'Corporate / office',
+  wedding: 'Wedding / sangeet',
+  private_party: 'Private party',
+  film_shoot: 'Film / ad shoot',
+  music_video: 'Music video',
+  stage_show: 'Stage show',
+  other: 'Something else',
+};
+
+export const EVENT_TYPE_EMOJI: Record<string, string> = {
+  corporate: '🏢',
+  wedding: '💍',
+  private_party: '🎉',
+  film_shoot: '🎬',
+  music_video: '📹',
+  stage_show: '🎭',
+  other: '✨',
+};
+
+export const ENQUIRY_STATUS_LABELS: Record<string, string> = { new: 'New', contacted: 'Contacted', closed: 'Closed' };
+export const TALENT_STATUS_LABELS: Record<string, string> = {
+  draft: 'Draft',
+  submitted: 'Submitted',
+  under_review: 'Under review',
+  verified: 'Verified',
+  rejected: 'Rejected',
+  changes_requested: 'Changes requested',
+  suspended: 'Suspended',
+  blocked: 'Blocked',
+};
+
+export const TALENT_STATUS_TONE: Record<string, string> = {
+  draft: '',
+  submitted: 'badge-warn',
+  under_review: 'badge-warn',
+  verified: 'badge-ok',
+  rejected: 'badge-bad',
+  changes_requested: 'badge-warn',
+  suspended: 'badge-bad',
+  blocked: 'badge-bad',
+};
+
+/** Verification badges (rules section 5). Basic is never shown to customers. */
+export const BADGE_LABELS: Record<string, string> = { basic: 'Basic', id_verified: 'ID Verified', pro: 'Pro', elite: 'Elite' };
+export const BADGE_ICONS: Record<string, string> = { basic: '•', id_verified: '✅', pro: '⭐', elite: '👑' };
+export const BADGE_HELP: Record<string, string> = {
+  basic: 'Mobile and email verified. Not shown to customers.',
+  id_verified: 'Government ID and live selfie match approved. Shown in search.',
+  pro: 'ID Verified + audition approved + portfolio and social ownership checked.',
+  elite: 'Pro + 2 verified client references + interview + 5 or more bookings rated 4.5+.',
+};
+
+/** Public name (rules section 3): stage name, or the first name. Never the surname. */
+export const talentDisplayName = (t: { stageName: string | null; firstName: string }) => t.stageName ?? t.firstName;
+
+/** YouTube links become a privacy-friendly embed URL; anything else returns null (shown as a link). */
+export function youtubeEmbed(url: string): string | null {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\.|^m\./, '');
+    let id: string | null = null;
+    if (host === 'youtu.be') id = u.pathname.slice(1);
+    else if (host === 'youtube.com') id = u.searchParams.get('v') ?? (u.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/)?.[1] ?? null);
+    return id && /^[\w-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
+  } catch {
+    return null;
+  }
+}

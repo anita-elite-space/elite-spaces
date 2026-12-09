@@ -1,6 +1,6 @@
 # Elite Spaces
 
-Booking marketplace for creative spaces (dance, music, podcast, photo, fitness, workshops) in Pune. Tagline: "Find your space. Unleash your talent." First space: Elite Motion Studio (EMS). The builder is one full-stack developer working solo.
+Booking marketplace for creative spaces (dance, music, podcast, photo, fitness, workshops) in Pune, Mumbai and Bengaluru. Tagline: "Find your space. Unleash your talent." First space: Elite Motion Studio (EMS). The builder is one full-stack developer working solo.
 
 ## Stack
 - Mobile: React Native with Expo, TypeScript, Expo Router (`apps/mobile`)
@@ -20,7 +20,8 @@ Booking marketplace for creative spaces (dance, music, podcast, photo, fitness, 
 
 ## Release 1 scope (Spaces and Bookings only)
 Included: phone OTP sign-in, search by locality, activity, date, time and price, map and list, space pages, live availability with a 10-minute slot hold, instant book or owner approval, Razorpay payment, cancellation and refund rules, owner calendar and booking requests, admin verification of listings, reviews after completed bookings, push and SMS reminders.
-Not built yet (show only a "Notify me" or waitlist button): classes and workshops, talent network and industry requests, AI features, in-app chat, memberships.
+Elite Talent (managed talent marketplace): full rules in `docs/product/elite-talent-business-rules.md`. Built so far: admin-created talent profiles, public search and profile pages, "I'm interested" enquiries handled in Admin → Enquiries. Not built yet: talent self sign-up and onboarding, ID/selfie verification and badges, quotes and talent booking payments, in-platform chat with contact-detail filtering, watermarked uploads, payouts, reviews and disputes.
+Not built yet (show only a "Notify me" or waitlist button): classes and workshops, industry requests, AI features, in-app chat, memberships.
 
 ## Rules that must not be broken
 1. **Money** is stored as integer paise. Never use floats for money.
@@ -30,6 +31,17 @@ Not built yet (show only a "Notify me" or waitlist button): classes and workshop
 5. **Roles are checked in the API on every request** (`renter`, `owner`, `admin`). A renter sees only their own bookings; an owner sees only bookings for their own spaces.
 6. **Secrets** live in `.env` files and the server environment, never in Git or in the mobile app. Use `.env.example` files for the variable names.
 7. **Privacy (India's DPDP Act):** collect only what is needed, keep accounts 18+, support in-app account deletion (Apple requires it), and keep a privacy policy link in the app.
+
+## Elite Talent rules that must not be broken
+Full rules: `docs/product/elite-talent-business-rules.md`. These apply to every talent feature:
+1. **No direct contact.** Customers never see a talent's phone, email, surname, address, social handles or any other contact route. Talent never get the customer's phone or email before a booking is confirmed (after that, only our coordinator's contact and the venue address). Public endpoints must not return these fields; add a test for every new public talent endpoint.
+2. **Public name = stage name and first name only.** Never the full legal name.
+3. **Only verified talent are public:** admin-approved, with at least the ✅ ID Verified badge. Profile status: draft → submitted → under_review → verified / rejected / changes_requested; verified can become suspended or blocked.
+4. **All chat stays on the platform.** Messages with a phone number, email, social handle, link or words like "WhatsApp", "call me", "DM me", "Insta", "number" are hidden and flagged for admin review.
+5. **All money goes through us** (Razorpay, webhook-confirmed). Advance 40% to confirm, balance 48 hours before the event. Commission 20% of the talent fee (15% on repeat bookings from the same customer; 0% launch offer for talent joining in the first 3 months), platform fee ₹199–₹999, GST on our commission and fees. Store all amounts in paise.
+6. **Media is shown with our watermark** and must be the talent's own work. Do not embed or link to the talent's own social accounts publicly.
+7. **ID and bank details** are visible only to authorised admins; show only masked ID data (last 4 digits).
+8. **Audit everything:** every approval, rejection, badge change, refund, penalty and status change goes to `audit_log` with the admin and the reason.
 
 ## Booking states
 held, awaiting_owner, confirmed, completed, cancelled, refunded, no_show. Hold length is 10 minutes. Slot size is 30 minutes. Details are in `docs/product/booking-states.md`.
@@ -52,7 +64,7 @@ held, awaiting_owner, confirmed, completed, cancelled, refunded, no_show. Hold l
 - Keep the UI clean and white with dark ink text, as in the app mockup: Home, Explore, Bookings, Profile tabs.
 
 ## Business assumptions (confirm before launch)
-- Launch city: Pune only, 3 to 4 localities, 5 to 10 pilot studios.
-- Commission: about 15 percent of each booking (assumption used for the plan).
+- Studio cities: Pune, Mumbai and Bengaluru. Elite Talent launches in Pune only; other cities later (fixed list `CITIES` in `@elite/shared`). Areas are added per city in Admin → Areas; a studio must use an active area of its own city. Pilot size: 5 to 10 studios.
+- Commission: about 15 percent of each studio booking (assumption used for the plan). Talent bookings: 20 percent, see the talent rules.
 - Studios are paid weekly by bank transfer during the pilot; automatic splits (Razorpay Route) come after the pilot.
 - Sample prices in the mockup: Elite Motion Studio 600 rupees an hour, Podcast and Creator Studio 800 rupees an hour.

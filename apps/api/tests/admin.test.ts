@@ -152,3 +152,50 @@ describe('admins', () => {
     assert.equal(res.status, 400);
   });
 });
+
+describe('cities', () => {
+  test('areas belong to a city; the same name can exist in two cities', async () => {
+    const mumbai = await post(ctx, '/api/admin/localities', { name: 'T-Andheri', city: 'Mumbai' }, superAdmin.auth);
+    assert.equal(mumbai.status, 201, JSON.stringify(mumbai.body));
+    assert.equal(mumbai.body.city, 'Mumbai');
+    assert.equal((await post(ctx, '/api/admin/localities', { name: 'T-Andheri', city: 'Bengaluru' }, superAdmin.auth)).status, 201);
+    assert.equal((await post(ctx, '/api/admin/localities', { name: 'T-Andheri', city: 'Mumbai' }, superAdmin.auth)).status, 409);
+    assert.equal((await post(ctx, '/api/admin/localities', { name: 'T-Nowhere', city: 'Delhi' }, superAdmin.auth)).status, 400);
+
+    const onlyMumbai = await get(ctx, '/api/localities?city=Mumbai');
+    assert.ok(onlyMumbai.body.items.length > 0);
+    assert.ok(onlyMumbai.body.items.every((l: { city: string }) => l.city === 'Mumbai'));
+  });
+
+  test('a studio must use an area of its own city, and search filters by city', async () => {
+    await post(ctx, '/api/admin/localities', { name: 'T-Koramangala', city: 'Bengaluru' }, superAdmin.auth);
+    const ownerId = await newOwner();
+
+    // Baner is a Pune area, not a Bengaluru one.
+    const wrong = await post(ctx, '/api/admin/spaces', { ...studio, ownerId, city: 'Bengaluru', locality: 'Baner' }, superAdmin.auth);
+    assert.equal(wrong.status, 400);
+    assert.equal(wrong.body.error, 'unknown_area');
+
+    const created = await post(ctx, '/api/admin/spaces', { ...studio, ownerId, city: 'Bengaluru', locality: 'T-Koramangala' }, superAdmin.auth);
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.equal(created.body.city, 'Bengaluru');
+    const id = created.body.id;
+
+    // Moving to Mumbai while keeping a Bengaluru area is refused.
+    const move = await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { city: 'Mumbai' }, superAdmin.auth);
+    assert.equal(move.body.error, 'unknown_area');
+
+    await send(ctx, 'PUT', `/api/admin/spaces/${id}/hours`, { hours: fullWeek }, superAdmin.auth);
+    await send(ctx, 'PUT', `/api/admin/spaces/${id}/photos`, { photos: [{ url: 'https://placehold.co/800x600' }] }, superAdmin.auth);
+    assert.equal((await post(ctx, `/api/admin/spaces/${id}/publish`, {}, superAdmin.auth)).status, 200);
+
+    const blr = await get(ctx, '/api/spaces?city=Bengaluru');
+    assert.ok(blr.body.items.some((s: { id: number; city: string }) => s.id === id && s.city === 'Bengaluru'));
+    assert.ok(blr.body.items.every((s: { city: string }) => s.city === 'Bengaluru'));
+    const pune = await get(ctx, '/api/spaces?city=Pune');
+    assert.ok(!pune.body.items.some((s: { id: number }) => s.id === id));
+    // No city filter: every city.
+    assert.ok((await get(ctx, '/api/spaces')).body.items.some((s: { id: number }) => s.id === id));
+    assert.equal((await get(ctx, '/api/spaces?city=Delhi')).status, 400);
+  });
+});

@@ -101,6 +101,7 @@ const COLUMNS: Record<keyof SpaceUpdateBody, string> = {
   name: 'name',
   description: 'description',
   spaceType: 'space_type',
+  city: 'city',
   locality: 'locality',
   address: 'address',
   lat: 'lat',
@@ -115,7 +116,7 @@ const COLUMNS: Record<keyof SpaceUpdateBody, string> = {
 /** Creates a draft for ownerId. actorId is who did it (the owner, or an admin acting for them). */
 export async function createSpace(ownerId: number, input: SpaceCreateBody, actorId = ownerId): Promise<number> {
   return withTransaction(async (conn) => {
-    await assertActiveLocality(conn, input.locality);
+    await assertActiveLocality(conn, input.locality, input.city);
     const base = slugify(input.name);
     const [taken] = await conn.query<RowDataPacket[]>('SELECT 1 FROM spaces WHERE slug = ?', [base]);
     const slug = taken[0] ? `${base}-${crypto.randomBytes(3).toString('hex')}` : base;
@@ -134,7 +135,11 @@ export async function createSpace(ownerId: number, input: SpaceCreateBody, actor
 export async function updateSpace(scope: SpaceScope, spaceId: number, patch: SpaceUpdateBody): Promise<void> {
   await withTransaction(async (conn) => {
     await scopedSpace(conn, scope, spaceId, true);
-    if (patch.locality !== undefined) await assertActiveLocality(conn, patch.locality);
+    if (patch.locality !== undefined || patch.city !== undefined) {
+      // The (possibly new) area must be an active area of the (possibly new) city.
+      const [[current]] = await conn.query<RowDataPacket[]>('SELECT locality, city FROM spaces WHERE id = ?', [spaceId]);
+      await assertActiveLocality(conn, patch.locality ?? current.locality, patch.city ?? current.city);
+    }
     const keys = Object.keys(patch) as (keyof SpaceUpdateBody)[];
     await conn.execute(`UPDATE spaces SET ${keys.map((k) => `${COLUMNS[k]} = ?`).join(', ')} WHERE id = ?`, [
       ...keys.map((k) => patch[k] ?? null),

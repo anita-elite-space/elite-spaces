@@ -2,7 +2,7 @@
 // Admin console form actions. Each one calls the API (which checks the admin's permission on
 // every request) and then returns to the page with ?ok=... or ?error=... for the message.
 import { redirect } from 'next/navigation';
-import { ADMIN_PERMISSIONS, type AdminPermission, type AdminSpace } from '@elite/shared';
+import { ADMIN_PERMISSIONS, EVENT_TYPES, type AdminPermission, type AdminSpace, type AdminTalent } from '@elite/shared';
 import { api, ApiError } from './api';
 import { rupeesToPaise } from './format';
 
@@ -35,6 +35,13 @@ async function finish<T>(back: string, okMessage: string, fn: () => Promise<T>, 
 
 // ---------------------------------------------------------------- studios
 
+/** The studio form sends one "City::Area" value. */
+function cityAndArea(f: FormData) {
+  const [city, locality] = str(f, 'area').split('::');
+  if (!city || !locality) throw new ApiError(400, 'bad_area', 'Choose a city and area');
+  return { city, locality };
+}
+
 function studioDetails(f: FormData) {
   const price = rupeesToPaise(str(f, 'price'));
   if (price === null) throw new ApiError(400, 'bad_price', 'Enter the price in rupees, like 600 or 650.50');
@@ -49,7 +56,7 @@ function studioDetails(f: FormData) {
     name: str(f, 'name'),
     description: str(f, 'description') || null,
     spaceType: str(f, 'spaceType'),
-    locality: str(f, 'locality'),
+    ...cityAndArea(f),
     address: str(f, 'address'),
     lat: coord('lat'),
     lng: coord('lng'),
@@ -147,7 +154,10 @@ export async function studioStatusAction(f: FormData) {
 
 export async function createAreaAction(f: FormData) {
   await finish('/admin/areas', 'Area added', () =>
-    api('/api/admin/localities', { method: 'POST', body: { name: str(f, 'name'), sortOrder: Number(str(f, 'sortOrder') || 0) } }),
+    api('/api/admin/localities', {
+      method: 'POST',
+      body: { name: str(f, 'name'), city: str(f, 'city'), sortOrder: Number(str(f, 'sortOrder') || 0) },
+    }),
   );
 }
 
@@ -201,4 +211,99 @@ export async function setPermissionsAction(f: FormData) {
 export async function removeAdminAction(f: FormData) {
   const userId = id(f);
   await finish('/admin/admins', 'Admin access removed', () => api(`/api/admin/admins/${userId}`, { method: 'DELETE' }));
+}
+
+// ---------------------------------------------------------------- talent
+
+function talentDetails(f: FormData) {
+  const priceText = str(f, 'price');
+  const price = priceText ? rupeesToPaise(priceText) : null;
+  if (priceText && price === null) throw new ApiError(400, 'bad_price', 'Enter the starting price in rupees, like 15000');
+  const years = str(f, 'experienceYears');
+  return {
+    legalName: str(f, 'legalName'),
+    stageName: str(f, 'stageName') || null,
+    firstName: str(f, 'firstName'),
+    category: str(f, 'category'),
+    city: str(f, 'city'),
+    headline: str(f, 'headline'),
+    bio: str(f, 'bio') || null,
+    experienceYears: years ? Number(years) : null,
+    languages: str(f, 'languages') || null,
+    eventTypes: f.getAll('eventTypes').map(String).filter((e) => (EVENT_TYPES as readonly string[]).includes(e)),
+    startingPricePaise: price,
+    photoUrl: str(f, 'photoUrl') || null,
+    resumeUrl: str(f, 'resumeUrl') || null,
+    contactPhone: str(f, 'contactPhone') || null,
+    contactEmail: str(f, 'contactEmail') || null,
+    consent: f.get('consent') === 'on',
+  };
+}
+
+export async function createTalentAction(f: FormData) {
+  await finish(
+    '/admin/talent/new',
+    'Profile created as a draft. Next: submit it for review, verify, and set the badge.',
+    () => api<AdminTalent>('/api/admin/talent', { method: 'POST', body: talentDetails(f) }),
+    (t) => `/admin/talent/${t.id}`,
+  );
+}
+
+export async function updateTalentAction(f: FormData) {
+  const talentId = id(f);
+  await finish(`/admin/talent/${talentId}`, 'Profile saved', () =>
+    api(`/api/admin/talent/${talentId}`, { method: 'PATCH', body: talentDetails(f) }),
+  );
+}
+
+export async function saveTalentVideosAction(f: FormData) {
+  const talentId = id(f);
+  // One video per line: "https://... | Optional title"
+  const videos = lines(f, 'videos').map((line) => {
+    const [url, ...title] = line.split('|');
+    return { url: url.trim(), title: title.join('|').trim() || null };
+  });
+  await finish(`/admin/talent/${talentId}`, 'Videos saved', () =>
+    api(`/api/admin/talent/${talentId}/videos`, { method: 'PUT', body: { videos } }),
+  );
+}
+
+const TALENT_STATUS_MESSAGES = {
+  submit: 'Profile submitted for review',
+  start_review: 'Review started',
+  verify: 'Profile verified. Set at least the ✅ ID Verified badge to show it in search.',
+  request_changes: 'Changes requested',
+  reject: 'Profile rejected',
+  suspend: 'Profile suspended and hidden from search',
+  reinstate: 'Profile reinstated',
+  block: 'Talent blocked',
+} as const;
+
+export async function talentStatusAction(f: FormData) {
+  const talentId = id(f);
+  const action = str(f, 'action') as keyof typeof TALENT_STATUS_MESSAGES;
+  if (!(action in TALENT_STATUS_MESSAGES)) throw new ApiError(400, 'bad_action', 'Unknown action');
+  const reason = str(f, 'reason');
+  await finish(`/admin/talent/${talentId}`, TALENT_STATUS_MESSAGES[action], () =>
+    api(`/api/admin/talent/${talentId}/${action}`, { method: 'POST', body: reason ? { reason } : {} }),
+  );
+}
+
+export async function setBadgeAction(f: FormData) {
+  const talentId = id(f);
+  await finish(`/admin/talent/${talentId}`, 'Badge updated', () =>
+    api(`/api/admin/talent/${talentId}/badge`, { method: 'PUT', body: { badge: str(f, 'badge'), reason: str(f, 'reason') } }),
+  );
+}
+
+export async function updateEnquiryAction(f: FormData) {
+  const enquiryId = id(f);
+  const status = str(f, 'status');
+  const back = `/admin/enquiries${str(f, 'filter') ? `?status=${encodeURIComponent(str(f, 'filter'))}` : ''}`;
+  await finish(back, 'Enquiry updated', () =>
+    api(`/api/admin/enquiries/${enquiryId}`, {
+      method: 'PATCH',
+      body: { ...(status ? { status } : {}), adminNote: str(f, 'adminNote') || null },
+    }),
+  );
 }

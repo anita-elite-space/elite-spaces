@@ -20,6 +20,9 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     { label: 'Active areas', value: d.areas, href: '/admin/areas', tone: 'type-music', icon: '📍' },
     { label: 'Studio owners', value: d.owners, href: '/admin/owners', tone: 'type-photo', icon: '👤' },
     { label: 'Upcoming bookings', value: d.upcomingBookings, href: null, tone: 'type-workshop', icon: '📅' },
+    { label: 'Talent to review', value: d.talentToReview, href: '/admin/talent?status=submitted', tone: 'type-podcast', icon: '🧐' },
+    { label: 'Live talent', value: d.publishedTalent, href: '/admin/talent?status=verified', tone: 'type-other', icon: '🌟' },
+    { label: 'New enquiries', value: d.newEnquiries, href: '/admin/enquiries?status=new', tone: 'type-dance', icon: '📩' },
   ];
 
   // Greeting by the hour in India.

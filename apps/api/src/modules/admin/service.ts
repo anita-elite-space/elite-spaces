@@ -6,6 +6,7 @@ import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { buildSpaceDetail, DETAIL_COLUMNS } from '../spaces/service';
 import { assertComplete, createSpace, type SpaceScope } from '../owner/service';
+import { counts as talentCounts } from '../talent/service';
 import type { AdminCreateBody, AdminSpaceCreateBody, AdminSpacesQuery, OwnerCreateBody } from './schema';
 
 export const adminScope = (adminId: number): SpaceScope => ({ actorId: adminId, ownerId: null });
@@ -23,7 +24,9 @@ export async function dashboard(): Promise<AdminDashboard> {
        (SELECT COUNT(*) FROM users WHERE role = 'owner' AND deleted_at IS NULL) AS owners,
        (SELECT COUNT(*) FROM bookings WHERE starts_at > UTC_TIMESTAMP() AND status IN ('confirmed', 'awaiting_owner')) AS upcoming`,
   );
+  const talent = await talentCounts();
   return {
+    ...talent,
     studios: {
       draft: Number(row.draft),
       pending_review: Number(row.pending_review),

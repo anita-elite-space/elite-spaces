@@ -1,12 +1,12 @@
-import { SPACE_TYPES } from '@elite/shared';
+import { CITIES, SPACE_TYPES } from '@elite/shared';
 import type { Locality } from '@elite/shared';
 import { api } from '@/lib/api';
 import { istToday, SPACE_TYPE_LABELS } from '@/lib/format';
 
-/** Active areas, managed by admins. Search still works (as "All of Pune") if the list cannot load. */
-async function loadAreas(): Promise<string[]> {
+/** Active areas in every city, managed by admins. Search still works (all areas) if the list cannot load. */
+async function loadAreas(): Promise<Locality[]> {
   try {
-    return (await api<{ items: Locality[] }>('/api/localities', { auth: false })).items.map((l) => l.name);
+    return (await api<{ items: Locality[] }>('/api/localities', { auth: false })).items;
   } catch {
     return [];
   }
@@ -15,6 +15,7 @@ async function loadAreas(): Promise<string[]> {
 const times = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
 export interface SearchValues {
+  city?: string;
   locality?: string;
   type?: string;
   date?: string;
@@ -28,12 +29,30 @@ export async function SearchForm({ values = {} }: { values?: SearchValues }) {
   return (
     <form action="/spaces" method="get" className="search-bar">
       <div className="field">
+        <label htmlFor="city">City</label>
+        <select id="city" name="city" defaultValue={values.city ?? ''}>
+          <option value="">All cities</option>
+          {CITIES.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
         <label htmlFor="locality">Area</label>
         <select id="locality" name="locality" defaultValue={values.locality ?? ''}>
-          <option value="">All of Pune</option>
-          {areas.map((l) => (
-            <option key={l}>{l}</option>
-          ))}
+          <option value="">All areas</option>
+          {CITIES.map((c) => {
+            const inCity = areas.filter((a) => a.city === c && (!values.city || values.city === c));
+            return inCity.length ? (
+              <optgroup key={c} label={c}>
+                {inCity.map((a) => (
+                  <option key={`${c}-${a.name}`} value={a.name}>
+                    {a.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null;
+          })}
         </select>
       </div>
       <div className="field">

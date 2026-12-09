@@ -14,13 +14,13 @@ import type { SearchQuery, SpaceRef } from './schema';
 export const ACTIVE_BOOKING_SQL = "NOT (b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP())";
 
 export const SUMMARY_COLUMNS = `
-  s.id, s.slug, s.name, s.locality, s.space_type, s.price_per_hour_paise, s.rating_avg, s.rating_count,
+  s.id, s.slug, s.name, s.locality, s.city, s.space_type, s.price_per_hour_paise, s.rating_avg, s.rating_count,
   s.instant_book, s.lat, s.lng,
   (SELECT p.url FROM space_photos p WHERE p.space_id = s.id ORDER BY p.sort_order, p.id LIMIT 1) AS photo_url`;
 
 /** Columns needed by buildSpaceDetail plus owner/admin fields. Use with `FROM spaces s`. */
 export const DETAIL_COLUMNS = `${SUMMARY_COLUMNS},
-  s.description, s.address, s.city, s.min_booking_minutes, s.buffer_minutes, s.cancellation_policy,
+  s.description, s.address, s.min_booking_minutes, s.buffer_minutes, s.cancellation_policy,
   s.status, s.review_note, s.owner_id, s.created_at, s.updated_at`;
 
 export function toSummary(r: RowDataPacket): SpaceSummary {
@@ -29,6 +29,7 @@ export function toSummary(r: RowDataPacket): SpaceSummary {
     slug: r.slug,
     name: r.name,
     locality: r.locality,
+    city: r.city,
     spaceType: r.space_type,
     pricePerHourPaise: Number(r.price_per_hour_paise),
     ratingAvg: r.rating_avg === null ? null : Number(r.rating_avg),
@@ -42,9 +43,13 @@ export function toSummary(r: RowDataPacket): SpaceSummary {
 
 /** Public search over verified spaces. Every filter value goes in as a bound parameter. */
 export async function searchSpaces(q: SearchQuery): Promise<Paginated<SpaceSummary>> {
-  const where: string[] = ["s.status = 'verified'", "s.city = 'Pune'"];
+  const where: string[] = ["s.status = 'verified'"];
   const params: unknown[] = [];
 
+  if (q.city) {
+    where.push('s.city = ?');
+    params.push(q.city);
+  }
   if (q.locality) {
     where.push('s.locality = ?');
     params.push(q.locality);

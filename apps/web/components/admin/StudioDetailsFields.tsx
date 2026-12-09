@@ -1,4 +1,4 @@
-import { CANCELLATION_POLICIES, SPACE_TYPES, type AdminSpace } from '@elite/shared';
+import { CANCELLATION_POLICIES, CITIES, SPACE_TYPES, type AdminSpace, type Locality } from '@elite/shared';
 import { minutesLabel, paiseToRupeesInput, SPACE_TYPE_LABELS } from '@/lib/format';
 
 const POLICY_LABELS: Record<string, string> = {
@@ -11,9 +11,10 @@ const MIN_BOOKING = [30, 60, 90, 120, 180, 240];
 const BUFFERS = [0, 15, 30, 45, 60];
 
 /** The studio's main details. Used by "Add a studio" and the edit page. */
-export function StudioDetailsFields({ space, areas }: { space?: AdminSpace; areas: string[] }) {
+export function StudioDetailsFields({ space, areas }: { space?: AdminSpace; areas: Pick<Locality, 'name' | 'city'>[] }) {
   // Keep the studio's current area selectable even if it has since been switched off.
-  const areaOptions = space && !areas.includes(space.locality) ? [space.locality, ...areas] : areas;
+  const current = space && !areas.some((a) => a.name === space.locality && a.city === space.city) ? [{ name: space.locality, city: space.city }] : [];
+  const options = [...current, ...areas];
   return (
     <div className="form-grid">
       <div className="field span-2">
@@ -27,10 +28,21 @@ export function StudioDetailsFields({ space, areas }: { space?: AdminSpace; area
         </select>
       </div>
       <div className="field">
-        <label htmlFor="locality">Area</label>
-        <select id="locality" name="locality" required defaultValue={space?.locality ?? ''}>
-          <option value="" disabled>Choose an area</option>
-          {areaOptions.map((a) => <option key={a}>{a}</option>)}
+        <label htmlFor="area">City and area</label>
+        <select id="area" name="area" required defaultValue={space ? `${space.city}::${space.locality}` : ''}>
+          <option value="" disabled>Choose a city and area</option>
+          {CITIES.map((city) => {
+            const inCity = options.filter((a) => a.city === city);
+            return (
+              <optgroup key={city} label={inCity.length ? `📍 ${city}` : `📍 ${city} (add areas first)`}>
+                {inCity.map((a) => (
+                  <option key={`${a.city}::${a.name}`} value={`${a.city}::${a.name}`}>
+                    {a.name}, {a.city}
+                  </option>
+                ))}
+              </optgroup>
+            );
+          })}
         </select>
       </div>
       <div className="field span-2">
