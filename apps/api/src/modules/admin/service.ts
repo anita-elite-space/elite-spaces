@@ -8,6 +8,7 @@ import { buildSpaceDetail, DETAIL_COLUMNS } from '../spaces/service';
 import { assertComplete, createSpace, type SpaceScope } from '../owner/service';
 import { counts as talentCounts } from '../talent/service';
 import { counts as matchCounts } from '../matches/service';
+import { counts as gigCounts } from '../gigs/service';
 import type { AdminCreateBody, AdminSpaceCreateBody, AdminSpacesQuery, OwnerCreateBody } from './schema';
 
 export const adminScope = (adminId: number): SpaceScope => ({ actorId: adminId, ownerId: null });
@@ -27,9 +28,11 @@ export async function dashboard(): Promise<AdminDashboard> {
   );
   const talent = await talentCounts();
   const match = await matchCounts();
+  const gig = await gigCounts();
   return {
     ...talent,
     ...match,
+    ...gig,
     studios: {
       draft: Number(row.draft),
       pending_review: Number(row.pending_review),

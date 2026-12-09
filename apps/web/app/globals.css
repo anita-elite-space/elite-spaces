@@ -776,3 +776,7 @@ a.user-chip:hover { background: var(--brand-soft); }
 .candidate:has(input[name="pick"]:checked) { border-color: #c9b5fb; background: var(--brand-soft); }
 .overdue { color: var(--bad); font-weight: 700; }
 @media (max-width: 800px) { .candidate { grid-template-columns: 1fr; } }
+
+/* ================================================================ Gigs */
+.gig-card { border-left: 5px solid #c4b5fd; }
+.apply-form { padding: 14px; border-radius: 14px; background: var(--surface); }

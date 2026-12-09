@@ -34,7 +34,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const counts = has(permissions, 'talent.manage')
     ? await api<AdminDashboard>('/api/admin/dashboard').catch(() => null)
     : null;
-  const badges: Record<string, number | undefined> = { '/admin/enquiries': counts?.newEnquiries, '/admin/matches': counts?.openMatches };
+  const badges: Record<string, number | undefined> = { '/admin/enquiries': counts?.newEnquiries, '/admin/matches': counts?.openMatches, '/admin/gigs': counts?.gigApplications };
 
   return (
     <div className="admin-shell">

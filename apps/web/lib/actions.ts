@@ -292,3 +292,39 @@ export async function moreMatchAction(f: FormData) {
 export async function cancelMatchAction(f: FormData) {
   await matchStep('Request cancelled', () => api(`/api/matches/${matchId(f)}/cancel`, { method: 'POST' }));
 }
+
+// ---------------------------------------------------------------- Open gigs board (talent)
+
+const toGigs = (key: 'ok' | 'error', message: string, gigId?: string) =>
+  `/me/gigs?${key}=${encodeURIComponent(message)}${gigId ? `#gig-${gigId}` : ''}`;
+
+export async function applyGigAction(f: FormData) {
+  const gigId = field(f, 'gigId');
+  let target = toGigs('ok', 'Application sent. Our team will let you know if you are shortlisted.', gigId);
+  try {
+    if (!/^\d{1,15}$/.test(gigId)) throw new ApiError(400, 'bad_id', 'Something went wrong. Please reload the page.');
+    const price = rupeesToPaise(field(f, 'price'));
+    if (price === null) throw new ApiError(400, 'bad_price', 'Enter your price in rupees, like 25000');
+    await api(`/api/gigs/${gigId}/apply`, {
+      method: 'POST',
+      body: { pricePaise: price, message: field(f, 'message') || null, available: f.get('available') === 'on' },
+    });
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = toGigs('error', err.message, gigId);
+  }
+  redirect(target);
+}
+
+export async function withdrawGigAction(f: FormData) {
+  const gigId = field(f, 'gigId');
+  let target = toGigs('ok', 'Application withdrawn', gigId);
+  try {
+    if (!/^\d{1,15}$/.test(gigId)) throw new ApiError(400, 'bad_id', 'Something went wrong. Please reload the page.');
+    await api(`/api/gigs/${gigId}/withdraw`, { method: 'POST' });
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = toGigs('error', err.message, gigId);
+  }
+  redirect(target);
+}

@@ -145,6 +145,11 @@ export default async function MatchRequestPage({ params, searchParams }: { param
             <div><button className="btn btn-gradient" type="submit">{r.shortlistAdmin.length ? 'Update shortlist' : 'Send shortlist'} to the customer</button></div>
           </form>
 
+          <div className="card row">
+            <span className="muted" style={{ flex: 1, minWidth: 220 }}>Not sure who fits? Let talent come to you: post this brief as a gig and pick from the applications.</span>
+            <Link href={`/admin/gigs/new?match=${r.id}`} className="btn btn-ghost">📋 Post as gig</Link>
+          </div>
+
           <form action={closeMatchAction} className="card row">
             <input type="hidden" name="id" value={r.id} />
             <input name="reason" required minLength={3} maxLength={500} placeholder="No match? Reason shown to the customer" style={{ flex: 1, minWidth: 240 }} />

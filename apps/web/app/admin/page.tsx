@@ -23,6 +23,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     { label: 'Talent to review', value: d.talentToReview, href: '/admin/talent?status=submitted', tone: 'type-podcast', icon: '🧐' },
     { label: 'Live talent', value: d.publishedTalent, href: '/admin/talent?status=verified', tone: 'type-other', icon: '🌟' },
     { label: 'New enquiries', value: d.newEnquiries, href: '/admin/enquiries?status=new', tone: 'type-dance', icon: '📩' },
+    { label: 'Gig applications to review', value: d.gigApplications, href: '/admin/gigs?status=open', tone: 'type-music', icon: '📋' },
     { label: d.overdueMatches > 0 ? `Match requests (${d.overdueMatches} overdue)` : 'Match requests waiting', value: d.openMatches, href: '/admin/matches', tone: 'type-podcast', icon: '🎯' },
   ];
 

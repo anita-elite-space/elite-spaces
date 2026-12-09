@@ -12,6 +12,8 @@ import {
   ENQUIRY_STATUSES,
   MATCH_STATUSES,
   EVENT_TYPES,
+  GIG_APPLICATION_STATUSES,
+  GIG_STATUSES,
   SPACE_STATUSES,
   SPACE_TYPES,
   TALENT_BADGES,
@@ -163,6 +165,9 @@ export interface AdminDashboard {
   /** Get Matched requests waiting for a shortlist, and how many are past their 6-working-hour promise. */
   openMatches: number;
   overdueMatches: number;
+  /** Open gigs and applications waiting for a decision. */
+  openGigs: number;
+  gigApplications: number;
 }
 
 // ---------------------------------------------------------------- talent search
@@ -357,4 +362,46 @@ export interface AdminMatchRequest extends MatchRequest {
   overdue: boolean;
   /** Admin view of the shortlist (talent id and public name, even if no longer public). */
   shortlistAdmin: { talentId: number; displayName: string; slug: string; note: string | null; availabilityConfirmed: boolean }[];
+}
+
+// ---------------------------------------------------------------- Open gigs board
+
+export type GigStatus = (typeof GIG_STATUSES)[number];
+export type GigApplicationStatus = (typeof GIG_APPLICATION_STATUSES)[number];
+
+/** What talent see: event details only. Never the customer and (decision 2026-12-09) never the budget. */
+export interface TalentGig {
+  id: number;
+  title: string;
+  categories: TalentCategory[];
+  eventType: EnquiryEventType;
+  eventDate: string;
+  eventTime: string | null;
+  durationMinutes: number | null;
+  city: string;
+  area: string | null;
+  guests: number | null;
+  requirements: string | null;
+  applyBy: string;
+  status: GigStatus;
+  myApplication: { pricePaise: number; message: string | null; available: boolean; status: GigApplicationStatus } | null;
+}
+
+export interface GigApplication {
+  id: number;
+  talent: { id: number; displayName: string; slug: string; badge: TalentBadge; category: TalentCategory; isPublic: boolean };
+  pricePaise: number;
+  message: string | null;
+  available: boolean;
+  status: GigApplicationStatus;
+  createdAt: string;
+}
+
+export interface AdminGig extends Omit<TalentGig, 'myApplication'> {
+  budgetMinPaise: number | null;
+  budgetMaxPaise: number | null;
+  matchRequestId: number | null;
+  applicationCount: number;
+  applications: GigApplication[];
+  createdAt: string;
 }

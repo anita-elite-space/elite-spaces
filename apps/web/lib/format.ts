@@ -176,3 +176,13 @@ export const MATCH_STATUS_LABELS: Record<string, { text: string; tone: string }>
 
 /** "Sat 14 Feb, 6:30 pm" from an ISO time (India time). */
 export const istDayTime = (iso: string) => `${istDate(iso)}, ${istTime(iso)}`;
+
+// ---------------------------------------------------------------- Gigs
+
+export const GIG_STATUS_LABELS: Record<string, { text: string; tone: string }> = {
+  draft: { text: 'Draft', tone: '' },
+  open: { text: 'Open', tone: 'badge-ok' },
+  closed: { text: 'Closed', tone: 'badge-warn' },
+  filled: { text: 'Filled', tone: 'badge-ok' },
+  cancelled: { text: 'Cancelled', tone: 'badge-bad' },
+};

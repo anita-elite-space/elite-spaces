@@ -39,6 +39,8 @@ import * as talent from '../talent/service';
 import * as verification from '../talent/verification';
 import * as portfolio from '../talent/portfolio';
 import * as matches from '../matches/service';
+import * as gigs from '../gigs/service';
+import { adminGigQuerySchema, gigCreateSchema, gigUpdateSchema, selectSchema } from '../gigs/schema';
 import { adminMatchQuerySchema, closeSchema, shortlistSchema } from '../matches/schema';
 import { MAX_IMAGE_BYTES, MAX_PORTFOLIO_PHOTOS, MAX_VIDEO_BYTES } from '@elite/shared';
 import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/uploads';
@@ -237,6 +239,34 @@ adminRoutes.put('/matches/:id/shortlist', can('talent.manage'), validateBody(sho
 
 adminRoutes.post('/matches/:id/close', can('talent.manage'), validateBody(closeSchema), asyncHandler(async (req, res) => {
   res.json(await matches.close(me(req), parseId(req.params.id, 'Request'), req.body.reason));
+}));
+
+// ---------------------------------------------------------------- Open gigs board
+
+adminRoutes.get('/gigs', can('talent.manage'), asyncHandler(async (req, res) => {
+  res.json({ items: await gigs.adminList(adminGigQuerySchema.parse(req.query).status) });
+}));
+
+adminRoutes.post('/gigs', can('talent.manage'), validateBody(gigCreateSchema), asyncHandler(async (req, res) => {
+  res.status(201).json(await gigs.create(me(req), req.body));
+}));
+
+adminRoutes.get('/gigs/:id', can('talent.manage'), asyncHandler(async (req, res) => {
+  res.json(await gigs.adminGet(parseId(req.params.id, 'Gig')));
+}));
+
+adminRoutes.patch('/gigs/:id', can('talent.manage'), validateBody(gigUpdateSchema), asyncHandler(async (req, res) => {
+  res.json(await gigs.update(me(req), parseId(req.params.id, 'Gig'), req.body));
+}));
+
+for (const action of ['open', 'close', 'cancel'] as const) {
+  adminRoutes.post(`/gigs/:id/${action}`, can('talent.manage'), asyncHandler(async (req, res) => {
+    res.json(await gigs.changeStatus(me(req), parseId(req.params.id, 'Gig'), action));
+  }));
+}
+
+adminRoutes.post('/gigs/:id/select', can('talent.manage'), validateBody(selectSchema), asyncHandler(async (req, res) => {
+  res.json(await gigs.select(me(req), parseId(req.params.id, 'Gig'), req.body));
 }));
 
 adminRoutes.get('/enquiries', can('talent.manage'), asyncHandler(async (req, res) => {

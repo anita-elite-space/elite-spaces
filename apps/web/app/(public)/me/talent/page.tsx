@@ -53,6 +53,7 @@ export default async function MyTalentPage({ searchParams }: { searchParams: Pro
   }
   const sp = await searchParams;
   const { profile } = await api<{ profile: MyTalentProfile | null }>('/api/talent/me');
+  const gigCount = profile ? await api<{ count: number }>('/api/gigs/count').then((r) => r.count).catch(() => 0) : 0;
   const isPublic = profile?.status === 'verified' && (PUBLIC_TALENT_BADGES as readonly string[]).includes(profile.badge);
   const current = profile ? stepIndex(profile.status) : 0;
 
@@ -93,7 +94,10 @@ export default async function MyTalentPage({ searchParams }: { searchParams: Pro
               <div className="alert alert-warn">You can apply again from {istDate(profile.reapplyFrom)}.</div>
             )}
             {isPublic && (
-              <Link href={`/talent/${profile.slug}`} className="btn btn-ghost" style={{ alignSelf: 'flex-start' }}>See my public profile →</Link>
+              <div className="row">
+                <Link href={`/talent/${profile.slug}`} className="btn btn-ghost">See my public profile →</Link>
+                <Link href="/me/gigs" className="btn btn-gradient">📋 Gigs for you{gigCount > 0 ? ` (${gigCount} new)` : ''}</Link>
+              </div>
             )}
           </section>
         )}

@@ -2,7 +2,7 @@
 // Admin console form actions. Each one calls the API (which checks the admin's permission on
 // every request) and then returns to the page with ?ok=... or ?error=... for the message.
 import { redirect } from 'next/navigation';
-import { ADMIN_PERMISSIONS, CITIES, EVENT_TYPES, type AdminPermission, type AdminSpace, type AdminTalent } from '@elite/shared';
+import { ADMIN_PERMISSIONS, CITIES, EVENT_TYPES, TALENT_CATEGORIES, type AdminPermission, type AdminSpace, type AdminTalent } from '@elite/shared';
 import { api, ApiError } from './api';
 import { rupeesToPaise } from './format';
 
@@ -368,5 +368,71 @@ export async function closeMatchAction(f: FormData) {
   const requestId = id(f);
   await finish(`/admin/matches/${requestId}`, 'Request closed', () =>
     api(`/api/admin/matches/${requestId}/close`, { method: 'POST', body: { reason: str(f, 'reason') } }),
+  );
+}
+
+// ---------------------------------------------------------------- Open gigs board (admin)
+
+/** "2027-01-14T18:00" from a datetime-local input, read as India time. */
+const istLocalToIso = (v: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) throw new ApiError(400, 'bad_time', 'Choose the apply-by date and time');
+  return new Date(`${v}:00+05:30`).toISOString();
+};
+
+export async function createGigAction(f: FormData) {
+  const money = (key: string) => {
+    const v = str(f, key);
+    if (!v) return null;
+    const p = rupeesToPaise(v);
+    if (p === null) throw new ApiError(400, 'bad_budget', 'Enter amounts in rupees, like 50000');
+    return p;
+  };
+  const num = (key: string) => (str(f, key) ? Number(str(f, key)) : null);
+  const matchId = str(f, 'matchRequestId');
+  await finish(
+    `/admin/gigs/new${matchId ? `?match=${encodeURIComponent(matchId)}` : ''}`,
+    f.get('publish') === 'on' ? 'Gig posted to matching talent' : 'Gig saved as a draft',
+    () =>
+      api<{ id: number }>('/api/admin/gigs', {
+        method: 'POST',
+        body: {
+          title: str(f, 'title'),
+          categories: f.getAll('categories').map(String).filter((c) => (TALENT_CATEGORIES as readonly string[]).includes(c)),
+          eventType: str(f, 'eventType'),
+          eventDate: str(f, 'eventDate'),
+          eventTime: str(f, 'eventTime') || null,
+          durationMinutes: num('durationMinutes'),
+          city: str(f, 'city') || 'Pune',
+          area: str(f, 'area') || null,
+          guests: num('guests'),
+          budgetMinPaise: money('budgetMin'),
+          budgetMaxPaise: money('budgetMax'),
+          requirements: str(f, 'requirements') || null,
+          applyBy: istLocalToIso(str(f, 'applyBy')),
+          publish: f.get('publish') === 'on',
+          matchRequestId: /^\d{1,15}$/.test(matchId) ? Number(matchId) : null,
+        },
+      }),
+    (gig) => `/admin/gigs/${gig.id}`,
+  );
+}
+
+const GIG_MESSAGES = { open: 'Gig is open for applications', close: 'Applications closed', cancel: 'Gig cancelled' } as const;
+
+export async function gigStatusAction(f: FormData) {
+  const gigId = id(f);
+  const action = str(f, 'action') as keyof typeof GIG_MESSAGES;
+  if (!(action in GIG_MESSAGES)) throw new ApiError(400, 'bad_action', 'Unknown action');
+  await finish(`/admin/gigs/${gigId}`, GIG_MESSAGES[action], () => api(`/api/admin/gigs/${gigId}/${action}`, { method: 'POST' }));
+}
+
+export async function selectGigAction(f: FormData) {
+  const gigId = id(f);
+  const items = f.getAll('pick').map(String).filter((v) => /^\d{1,15}$/.test(v)).map((a) => ({
+    applicationId: Number(a),
+    note: str(f, `note_${a}`) || null,
+  }));
+  await finish(`/admin/gigs/${gigId}`, 'Selected talent sent to the customer', () =>
+    api(`/api/admin/gigs/${gigId}/select`, { method: 'POST', body: { items } }),
   );
 }

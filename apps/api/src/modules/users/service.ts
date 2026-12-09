@@ -163,6 +163,7 @@ async function purgeOne(conn: PoolConnection, userId: number): Promise<string[]>
     for (const m of media) keys.push(...([m.storage_key, m.source_key].filter(Boolean) as string[]));
     await conn.execute('DELETE FROM talent_media WHERE talent_id = ?', [t.id]);
     await conn.execute('DELETE FROM talent_videos WHERE talent_id = ?', [t.id]);
+    await conn.execute("UPDATE gig_applications SET message = NULL, status = IF(status = 'applied', 'withdrawn', status) WHERE talent_id = ?", [t.id]);
     await conn.execute(
       `UPDATE talent_profiles SET
          status = 'closed', status_reason = 'Account deleted', status_changed_at = UTC_TIMESTAMP(), badge = 'basic',

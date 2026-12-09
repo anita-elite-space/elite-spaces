@@ -36,6 +36,10 @@ export const MATCH_RESPONSE_HOURS = 6;
 export const MATCH_SHORTLIST_MAX = 3;
 export const MAX_OPEN_MATCH_REQUESTS = 3;
 /** Concierge working hours, India time: every day 9 am to 9 pm. */
+/** Open gigs board (rules section 20). */
+export const GIG_STATUSES = ['draft', 'open', 'closed', 'filled', 'cancelled'] as const;
+export const GIG_APPLICATION_STATUSES = ['applied', 'withdrawn', 'shortlisted', 'not_selected'] as const;
+export const GIG_SELECT_MAX = 3;
 export const CONCIERGE_HOURS = { openHour: 9, closeHour: 21, days: [0, 1, 2, 3, 4, 5, 6] } as const;
 
 /** Phase 3b verification. Aadhaar only as a masked copy (last 4 digits visible). */
