@@ -15,3 +15,6 @@
   (`talent.kyc`) to open IDs and selfies, and every view is written to `audit_log` (`talent_media_view`).
 - `npm ci` downloads the ffmpeg binary (package `ffmpeg-static`) used to measure and process videos. If the download is
   blocked, run `node node_modules/ffmpeg-static/install.js` again.
+- Watermarks are drawn as text, so the server needs a font: on Ubuntu run `sudo apt install -y fonts-dejavu-core`
+  once. Portfolio videos are watermarked in a background queue inside the API; if the API restarts, unfinished
+  videos are picked up again on start. A video that cannot be processed is marked "failed" and the talent can retry.

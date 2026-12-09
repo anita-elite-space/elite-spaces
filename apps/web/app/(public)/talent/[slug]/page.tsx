@@ -54,13 +54,12 @@ export default async function TalentProfilePage({ params }: Params) {
         <div className="hero-glow g2" aria-hidden />
         <div className="container profile-hero-grid">
           <div className="profile-avatar">
-            {t.photoUrl ? (
+            {t.coverMediaId ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={t.photoUrl} alt={name} />
+              <img src={`/talent/${t.slug}/media/${t.coverMediaId}`} alt={name} />
             ) : (
               <span aria-hidden>{TALENT_CATEGORY_EMOJI[t.category]}</span>
             )}
-            <span className="watermark" aria-hidden>Elite Spaces</span>
           </div>
           <div className="stack" style={{ gap: 10 }}>
             <Link href="/talent" className="back-link">← All talent</Link>
@@ -129,13 +128,38 @@ export default async function TalentProfilePage({ params }: Params) {
 
             <section className="stack">
               <h2 style={{ margin: 0 }}>Portfolio</h2>
-              <div className="portfolio-soon">
-                <span aria-hidden>🎬</span>
-                <div>
-                  <strong>Performance videos on request</strong>
-                  <p className="muted" style={{ margin: 0 }}>Send an enquiry and our team will share {name}’s showreel with you.</p>
+              {t.portfolio.length === 0 ? (
+                <div className="portfolio-soon">
+                  <span aria-hidden>🎬</span>
+                  <div>
+                    <strong>Performance videos on request</strong>
+                    <p className="muted" style={{ margin: 0 }}>Send an enquiry and our team will share {name}’s showreel with you.</p>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <>
+                  {t.portfolio.some((p) => p.kind === 'video') && (
+                    <div className="video-grid">
+                      {t.portfolio.filter((p) => p.kind === 'video').map((p) => (
+                        <figure key={p.id} className="video-card">
+                          <video src={`/talent/${t.slug}/media/${p.id}`} controls preload="metadata" playsInline controlsList="nodownload" />
+                        </figure>
+                      ))}
+                    </div>
+                  )}
+                  {t.portfolio.some((p) => p.kind === 'photo') && (
+                    <div className="photo-gallery">
+                      {t.portfolio.filter((p) => p.kind === 'photo').map((p) => (
+                        <a key={p.id} href={`/talent/${t.slug}/media/${p.id}`} target="_blank" rel="noopener noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={`/talent/${t.slug}/media/${p.id}`} alt={`${name} portfolio photo`} loading="lazy" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                  <p className="faint" style={{ margin: 0 }}>All photos and videos are the talent’s own work, checked by our team and watermarked.</p>
+                </>
+              )}
             </section>
 
             <section className="promise-grid">

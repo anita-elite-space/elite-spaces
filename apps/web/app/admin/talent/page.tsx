@@ -54,9 +54,9 @@ export default async function AdminTalentPage({ searchParams }: { searchParams: 
                 <tr key={t.id}>
                   <td>
                     <div className="studio-cell">
-                      {t.photoUrl ? (
+                      {t.coverMediaId ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={t.photoUrl} alt="" className="studio-thumb talent-thumb" loading="lazy" />
+                        <img src={`/admin/files/${t.coverMediaId}`} alt="" className="studio-thumb talent-thumb" loading="lazy" />
                       ) : (
                         <span className={`studio-thumb talent-thumb studio-thumb-empty ${TALENT_CATEGORY_TONE[t.category]}`} aria-hidden>{TALENT_CATEGORY_EMOJI[t.category]}</span>
                       )}

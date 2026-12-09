@@ -187,7 +187,8 @@ export interface TalentSummary {
   experienceYears: number | null;
   eventTypes: EventType[];
   startingPricePaise: number | null;
-  photoUrl: string | null;
+  /** Approved, watermarked cover photo (first portfolio photo). Fetch via the public media endpoint. */
+  coverMediaId: number | null;
 }
 
 export interface TalentProfile extends TalentSummary {
@@ -201,6 +202,16 @@ export interface TalentProfile extends TalentSummary {
   /** 1 = individual; more = group or team. */
   teamSize: number;
   pastEvents: string | null;
+  /** Approved, watermarked portfolio items. */
+  portfolio: PortfolioItem[];
+}
+
+export interface PortfolioItem {
+  id: number;
+  kind: 'photo' | 'video';
+  width: number | null;
+  height: number | null;
+  durationSeconds: number | null;
 }
 
 /** What admins see: everything, including private details. */
@@ -239,6 +250,8 @@ export interface MyTalentProfile extends TalentProfile {
   /** For rejected profiles: the date (ISO) from which they can resubmit. */
   reapplyFrom: string | null;
   verification: TalentVerification;
+  /** The talent's own portfolio items, in any status. */
+  myPortfolio: TalentMediaItem[];
 }
 
 export type IdType = (typeof ID_TYPES)[number];
@@ -268,6 +281,8 @@ export interface TalentMediaItem {
 
 export interface AdminTalentVerification extends TalentVerification {
   media: TalentMediaItem[];
+  /** Every portfolio item in any status, for review. */
+  portfolio: TalentMediaItem[];
 }
 
 export interface TalentEnquiry {

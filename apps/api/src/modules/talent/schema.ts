@@ -69,7 +69,6 @@ const talentFields = {
   languages: optional(text(1, 255)),
   eventTypes: z.array(z.enum(EVENT_TYPES)).max(EVENT_TYPES.length).transform((e) => [...new Set(e)]),
   startingPricePaise: optional(z.number().int().min(0).max(MAX_PRICE_PER_HOUR_PAISE)),
-  photoUrl: optional(httpsUrl),
   resumeUrl: optional(httpsUrl),
   contactPhone: optional(phoneSchema),
   contactEmail: optional(z.string().trim().max(190).email()),
@@ -95,7 +94,6 @@ export const talentCreateSchema = z
     languages: talentFields.languages.default(null),
     eventTypes: talentFields.eventTypes.default([]),
     startingPricePaise: talentFields.startingPricePaise.default(null),
-    photoUrl: talentFields.photoUrl.default(null),
     resumeUrl: talentFields.resumeUrl.default(null),
     contactPhone: talentFields.contactPhone.default(null),
     contactEmail: talentFields.contactEmail.default(null),
@@ -111,11 +109,10 @@ export const talentCreateSchema = z
 // ---------------------------------------------------------------- talent's own profile (self-onboarding)
 
 /**
- * What a talent may write about themselves. Not included on purpose: photoUrl (links can reveal their accounts;
- * photos come with watermarked uploads), contactPhone (their verified login phone is used) and consent
+ * What a talent may write about themselves. Not included on purpose: contactPhone (their verified login phone is used) and consent
  * (given by accepting the Talent Agreement on submit).
  */
-const { photoUrl: _photo, contactPhone: _phone, consent: _consent, ...selfFields } = talentFields;
+const { contactPhone: _phone, consent: _consent, ...selfFields } = talentFields;
 
 export const myTalentCreateSchema = z
   .object({

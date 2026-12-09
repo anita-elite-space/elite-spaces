@@ -2,12 +2,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PUBLIC_TALENT_BADGES, TALENT_BADGES, type AdminTalent, type AdminTalentVerification } from '@elite/shared';
 import { AdminVerificationPanel } from '@/components/admin/AdminVerificationPanel';
+import { AdminPortfolioPanel } from '@/components/admin/AdminPortfolioPanel';
 import { Flash } from '@/components/admin/Flash';
 import { TalentFields } from '@/components/admin/TalentFields';
-import { saveTalentVideosAction, setBadgeAction, talentStatusAction, updateTalentAction } from '@/lib/admin-actions';
+import { setBadgeAction, talentStatusAction, updateTalentAction } from '@/lib/admin-actions';
 import { api, ApiError } from '@/lib/api';
 import { requirePagePermission, type Flash as FlashMessage } from '@/lib/admin';
-import { BADGE_HELP, BADGE_ICONS, BADGE_LABELS, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName, youtubeEmbed } from '@/lib/format';
+import { BADGE_HELP, BADGE_ICONS, BADGE_LABELS, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName } from '@/lib/format';
 
 export const metadata = { title: 'Talent profile' };
 
@@ -138,6 +139,8 @@ export default async function TalentEditPage({ params, searchParams }: { params:
         </form>
       </div>
 
+      <AdminPortfolioPanel talentId={t.id} items={verification.portfolio} />
+
       <AdminVerificationPanel talentId={t.id} v={verification} permissions={perms} />
 
       <form action={updateTalentAction} className="card stack">
@@ -147,29 +150,6 @@ export default async function TalentEditPage({ params, searchParams }: { params:
         <div><button className="btn" type="submit">Save profile</button></div>
       </form>
 
-      <form action={saveTalentVideosAction} className="card stack">
-        <h2 style={{ margin: 0 }}>Portfolio videos 🔒</h2>
-        <div className="alert alert-warn">
-          Admin-only for now. Customers will see videos only after watermarked uploads are built (Phase 3), because links to
-          YouTube or Instagram reveal the talent’s own accounts.
-        </div>
-        <p className="faint" style={{ margin: 0 }}>One video per line. Add a title after a “|”, e.g. <code>https://www.youtube.com/watch?v=abc123 | Sangeet 2026</code></p>
-        {t.videos.length > 0 && (
-          <div className="video-strip">
-            {t.videos.map((v, i) => {
-              const embed = youtubeEmbed(v.url);
-              return embed ? (
-                <iframe key={i} src={embed} title={v.title ?? `Video ${i + 1}`} loading="lazy" allow="encrypted-media; picture-in-picture" allowFullScreen />
-              ) : (
-                <a key={i} href={v.url} target="_blank" rel="noopener noreferrer" className="video-link">▶ {v.title ?? v.url}</a>
-              );
-            })}
-          </div>
-        )}
-        {hidden}
-        <textarea name="videos" rows={4} defaultValue={t.videos.map((v) => (v.title ? `${v.url} | ${v.title}` : v.url)).join('\n')} />
-        <div><button className="btn" type="submit">Save videos</button></div>
-      </form>
     </div>
   );
 }

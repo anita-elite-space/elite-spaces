@@ -4,7 +4,6 @@
 // - Uploaded files are private: admins fetch them through readMediaForAdmin (permission-checked and audited).
 import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
-import type { Readable } from 'node:stream';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import {
   MAX_AUDITION_SECONDS,
@@ -20,6 +19,8 @@ import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { cleanImage, detectType, EXTENSION, isImage, isVideo, videoDurationSeconds, type DetectedType } from '../../utils/uploads';
 import type { Decision, KycDecision, KycFields, SocialBody } from './verificationSchema';
+import { portfolioOf } from './portfolio';
+import type { StoredFileInfo } from '../../utils/sendStoredFile';
 
 export const VERIFICATION_COLUMNS = `t.id_type, t.id_last4, t.kyc_status, t.kyc_note, t.audition_status, t.audition_note,
   t.social_code, t.social_platform, t.social_handle, t.social_status, t.social_note`;
@@ -69,13 +70,14 @@ function toMedia(r: RowDataPacket): TalentMediaItem {
 
 export async function adminVerification(talentId: number): Promise<AdminTalentVerification> {
   const v = await verificationFor(talentId);
+  const portfolio = await portfolioOf(talentId);
   const [media] = await pool.query<RowDataPacket[]>(
     `SELECT id, kind, mime_type, size_bytes, duration_seconds, status, review_note, created_at
        FROM talent_media WHERE talent_id = ? AND kind IN ('id_front', 'id_back', 'selfie', 'audition') AND status <> 'replaced'
       ORDER BY FIELD(kind, 'id_front', 'id_back', 'selfie', 'audition'), id DESC`,
     [talentId],
   );
-  return { ...v, media: media.map(toMedia) };
+  return { ...v, media: media.map(toMedia), portfolio };
 }
 
 // ---------------------------------------------------------------- talent side
@@ -309,19 +311,25 @@ export async function decideSocial(adminId: number, talentId: number, body: Deci
   return adminVerification(talentId);
 }
 
-/** Opens a private file for an admin who holds the right permission. Every view is recorded. */
-export async function readMediaForAdmin(
+/**
+ * Checks that an admin may open this file and records the view (once per viewing: video players send many
+ * range requests, so only the first one, without a range or starting at byte 0, is logged).
+ */
+export async function mediaForAdmin(
   adminId: number,
   permissions: AdminPermission[],
   mediaId: number,
-): Promise<{ stream: Readable; mimeType: string; sizeBytes: number }> {
-  const [rows] = await pool.query<RowDataPacket[]>('SELECT id, talent_id, kind, storage_key, mime_type, size_bytes FROM talent_media WHERE id = ?', [mediaId]);
+  rangeHeader: string | undefined,
+): Promise<StoredFileInfo> {
+  const [rows] = await pool.query<RowDataPacket[]>('SELECT id, talent_id, kind, status, storage_key, mime_type, size_bytes FROM talent_media WHERE id = ?', [mediaId]);
   const m = rows[0];
-  if (!m) throw new HttpError(404, 'File not found', 'file_not_found');
+  if (!m || m.status === 'processing' || m.status === 'failed') throw new HttpError(404, 'File not found', 'file_not_found');
   const needed = VIEW_PERMISSION[m.kind as MediaKind];
   if (!permissions.includes(needed)) throw new HttpError(403, 'You do not have permission to view this file', 'missing_permission');
-  await audit(pool, adminId, 'talent_media_view', 'talent_media', Number(m.id), { talentId: Number(m.talent_id), kind: m.kind });
-  return { stream: await storage.read(m.storage_key), mimeType: m.mime_type, sizeBytes: Number(m.size_bytes) };
+  if (!rangeHeader || /^bytes=0-/.test(rangeHeader)) {
+    await audit(pool, adminId, 'talent_media_view', 'talent_media', Number(m.id), { talentId: Number(m.talent_id), kind: m.kind });
+  }
+  return { key: m.storage_key, mimeType: m.mime_type, sizeBytes: Number(m.size_bytes) };
 }
 
 /** Badge prerequisites (rules section 5). Downgrades are always allowed. */
@@ -333,6 +341,11 @@ export async function assertBadgeAllowed(conn: PoolConnection, talentId: number,
   if (badge === 'pro' || badge === 'elite') {
     if (t.audition_status !== 'approved') missing.push('audition approved');
     if (t.social_status !== 'verified') missing.push('social media ownership confirmed');
+    const [[p]] = await conn.query<RowDataPacket[]>(
+      "SELECT COUNT(*) AS n FROM talent_media WHERE talent_id = ? AND kind IN ('photo', 'video') AND status = 'approved'",
+      [talentId],
+    );
+    if (Number(p.n) === 0) missing.push('at least one approved portfolio photo or video');
   }
   if (missing.length) {
     throw new HttpError(409, `This badge needs: ${missing.join(', ')}.`, 'badge_requirements');

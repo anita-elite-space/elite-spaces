@@ -246,7 +246,6 @@ function talentDetails(f: FormData) {
     pastEvents: str(f, 'pastEvents') || null,
     teamSize: str(f, 'teamSize') ? Number(str(f, 'teamSize')) : 1,
     travelCities: f.getAll('travelCities').map(String).filter((c) => (CITIES as readonly string[]).includes(c)),
-    photoUrl: str(f, 'photoUrl') || null,
     resumeUrl: str(f, 'resumeUrl') || null,
     contactPhone: str(f, 'contactPhone') || null,
     contactEmail: str(f, 'contactEmail') || null,
@@ -267,18 +266,6 @@ export async function updateTalentAction(f: FormData) {
   const talentId = id(f);
   await finish(`/admin/talent/${talentId}`, 'Profile saved', () =>
     api(`/api/admin/talent/${talentId}`, { method: 'PATCH', body: talentDetails(f) }),
-  );
-}
-
-export async function saveTalentVideosAction(f: FormData) {
-  const talentId = id(f);
-  // One video per line: "https://... | Optional title"
-  const videos = lines(f, 'videos').map((line) => {
-    const [url, ...title] = line.split('|');
-    return { url: url.trim(), title: title.join('|').trim() || null };
-  });
-  await finish(`/admin/talent/${talentId}`, 'Videos saved', () =>
-    api(`/api/admin/talent/${talentId}/videos`, { method: 'PUT', body: { videos } }),
   );
 }
 
@@ -341,4 +328,22 @@ export async function decideCheckAction(f: FormData) {
   await finish(`/admin/talent/${talentId}#verification`, CHECK_MESSAGES[check][decision], () =>
     api(`/api/admin/talent/${talentId}/${check}`, { method: 'POST', body }),
   );
+}
+
+// ---------------------------------------------------------------- portfolio review (Phase 3a)
+
+export async function reviewMediaAction(f: FormData) {
+  const talentId = id(f);
+  const mediaId = id(f, 'mediaId');
+  const decision = str(f, 'decision');
+  if (decision !== 'approve' && decision !== 'reject') throw new ApiError(400, 'bad_action', 'Unknown action');
+  await finish(`/admin/talent/${talentId}#portfolio`, decision === 'approve' ? 'Approved: now visible on the profile' : 'Rejected', () =>
+    api(`/api/admin/talent-media/${mediaId}/review`, { method: 'POST', body: { decision, reason: str(f, 'reason') } }),
+  );
+}
+
+export async function deleteMediaAction(f: FormData) {
+  const talentId = id(f);
+  const mediaId = id(f, 'mediaId');
+  await finish(`/admin/talent/${talentId}#portfolio`, 'Deleted', () => api(`/api/admin/talent-media/${mediaId}`, { method: 'DELETE' }));
 }

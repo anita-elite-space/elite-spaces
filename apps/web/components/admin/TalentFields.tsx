@@ -63,10 +63,6 @@ export function TalentFields({ talent }: { talent?: AdminTalent }) {
           <label htmlFor="price">Starting price (₹, optional)</label>
           <input id="price" name="price" inputMode="decimal" pattern="\d{1,7}(\.\d{1,2})?" defaultValue={talent?.startingPricePaise != null ? paiseToRupeesInput(talent.startingPricePaise) : ''} placeholder="Empty = “price on request”" />
         </div>
-        <div className="field">
-          <label htmlFor="photoUrl">Profile photo link (https)</label>
-          <input id="photoUrl" name="photoUrl" type="url" maxLength={500} defaultValue={talent?.photoUrl ?? ''} placeholder="https://…/photo.jpg" />
-        </div>
         <div className="field span-2">
           <label htmlFor="bio">About (no phone numbers, emails or social handles)</label>
           <textarea id="bio" name="bio" rows={5} maxLength={5000} defaultValue={talent?.bio ?? ''} placeholder="Style, training, notable shows…" />

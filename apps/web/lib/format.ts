@@ -160,16 +160,3 @@ export const BADGE_HELP: Record<string, string> = {
 /** Public name (rules section 3): stage name, or the first name. Never the surname. */
 export const talentDisplayName = (t: { stageName: string | null; firstName: string }) => t.stageName ?? t.firstName;
 
-/** YouTube links become a privacy-friendly embed URL; anything else returns null (shown as a link). */
-export function youtubeEmbed(url: string): string | null {
-  try {
-    const u = new URL(url);
-    const host = u.hostname.replace(/^www\.|^m\./, '');
-    let id: string | null = null;
-    if (host === 'youtu.be') id = u.pathname.slice(1);
-    else if (host === 'youtube.com') id = u.searchParams.get('v') ?? (u.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/)?.[1] ?? null);
-    return id && /^[\w-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
-  } catch {
-    return null;
-  }
-}

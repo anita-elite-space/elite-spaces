@@ -7,8 +7,10 @@ import { validateBody } from '../../middleware/validate';
 import { enquirySchema, myTalentCreateSchema, myTalentSubmitSchema, myTalentUpdateSchema, talentSearchSchema } from './schema';
 import * as onboarding from './onboarding';
 import * as verification from './verification';
+import * as portfolio from './portfolio';
+import { sendStoredFile } from '../../utils/sendStoredFile';
 import { kycFieldsSchema, socialSchema } from './verificationSchema';
-import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from '@elite/shared';
+import { MAX_IMAGE_BYTES, MAX_PORTFOLIO_PHOTOS, MAX_VIDEO_BYTES } from '@elite/shared';
 import { uploadLimiter } from '../../middleware/rateLimit';
 import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/uploads';
 import * as talent from './service';
@@ -17,6 +19,11 @@ import * as talent from './service';
 export const talentRoutes = Router();
 
 const slugParam = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(190);
+const parseMediaId = (value: string) => {
+  if (!/^\d{1,15}$/.test(value)) throw new HttpError(404, 'File not found', 'file_not_found');
+  return Number(value);
+};
+
 const parseSlug = (value: string) => {
   const parsed = slugParam.safeParse(value);
   if (!parsed.success) throw new HttpError(404, 'Profile not found', 'talent_not_found');
@@ -90,6 +97,49 @@ talentRoutes.post('/me/social', requireAuth, validateBody(socialSchema), asyncHa
   res.json(await verification.submitSocial(req.user!.id, req.body));
 }));
 
+// ---------------------------------------------------------------- portfolio (Phase 3a): watermarked photos and videos
+
+talentRoutes.post(
+  '/me/photos',
+  requireAuth,
+  uploadLimiter,
+  receiveFiles([{ name: 'photos', maxCount: MAX_PORTFOLIO_PHOTOS }], MAX_IMAGE_BYTES),
+  asyncHandler(async (req, res) => {
+    const files = req.files as UploadedFiles;
+    try {
+      const talentId = await portfolio.talentIdOfUser(req.user!.id);
+      res.json(await portfolio.addPhotos({ kind: 'talent', userId: req.user!.id }, talentId, (files?.photos ?? []).map((f) => f.path)));
+    } finally {
+      cleanupUploads(files);
+    }
+  }),
+);
+
+talentRoutes.post(
+  '/me/videos',
+  requireAuth,
+  uploadLimiter,
+  receiveFiles([{ name: 'video' }], MAX_VIDEO_BYTES),
+  asyncHandler(async (req, res) => {
+    const files = req.files as UploadedFiles;
+    try {
+      const talentId = await portfolio.talentIdOfUser(req.user!.id);
+      res.json(await portfolio.addVideo({ kind: 'talent', userId: req.user!.id }, talentId, files?.video?.[0]?.path));
+    } finally {
+      cleanupUploads(files);
+    }
+  }),
+);
+
+talentRoutes.delete('/me/media/:mediaId', requireAuth, asyncHandler(async (req, res) => {
+  res.json(await portfolio.deleteOwn(req.user!.id, parseMediaId(req.params.mediaId)));
+}));
+
+/** The talent previews their own items (any status). */
+talentRoutes.get('/me/media/:mediaId/file', requireAuth, asyncHandler(async (req, res) => {
+  await sendStoredFile(req, res, await portfolio.ownFile(req.user!.id, parseMediaId(req.params.mediaId)), 'no-store, private');
+}));
+
 // ---------------------------------------------------------------- public
 
 talentRoutes.get('/', asyncHandler(async (req, res) => {
@@ -98,6 +148,12 @@ talentRoutes.get('/', asyncHandler(async (req, res) => {
 
 talentRoutes.get('/:slug', asyncHandler(async (req, res) => {
   res.json(await talent.getPublished(parseSlug(req.params.slug)));
+}));
+
+/** Approved, watermarked portfolio file of a talent visible to customers. */
+talentRoutes.get('/:slug/media/:mediaId', asyncHandler(async (req, res) => {
+  const file = await talent.publicMediaFile(parseSlug(req.params.slug), parseMediaId(req.params.mediaId));
+  await sendStoredFile(req, res, file, 'public, max-age=3600');
 }));
 
 talentRoutes.post('/:slug/interest', requireAuth, validateBody(enquirySchema), asyncHandler(async (req, res) => {

@@ -9,11 +9,16 @@ import { Readable } from 'node:stream';
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { env } from '../config/env';
 
+export interface ByteRange {
+  start: number;
+  end: number;
+}
+
 export interface Storage {
   /** Saves a file from disk under `key`. */
   putFile(key: string, filePath: string, contentType: string): Promise<void>;
-  /** Opens a stored file for reading. Throws if it does not exist. */
-  read(key: string): Promise<Readable>;
+  /** Opens a stored file for reading, optionally only bytes start..end (inclusive). Throws if it does not exist. */
+  read(key: string, range?: ByteRange): Promise<Readable>;
   remove(key: string): Promise<void>;
 }
 
@@ -38,10 +43,10 @@ class LocalStorage implements Storage {
     await fsp.copyFile(filePath, target);
   }
 
-  async read(key: string) {
+  async read(key: string, range?: ByteRange) {
     const target = this.file(key);
     await fsp.access(target);
-    return fs.createReadStream(target);
+    return fs.createReadStream(target, range ? { start: range.start, end: range.end } : undefined);
   }
 
   async remove(key: string) {
@@ -75,9 +80,11 @@ class S3Storage implements Storage {
     );
   }
 
-  async read(key: string) {
+  async read(key: string, range?: ByteRange) {
     assertSafeKey(key);
-    const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    const res = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: key, Range: range ? `bytes=${range.start}-${range.end}` : undefined }),
+    );
     return res.Body as Readable;
   }
 

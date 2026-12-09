@@ -37,6 +37,10 @@ import {
 } from '../talent/schema';
 import * as talent from '../talent/service';
 import * as verification from '../talent/verification';
+import * as portfolio from '../talent/portfolio';
+import { MAX_IMAGE_BYTES, MAX_PORTFOLIO_PHOTOS, MAX_VIDEO_BYTES } from '@elite/shared';
+import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/uploads';
+import { sendStoredFile } from '../../utils/sendStoredFile';
 import { decisionSchema, kycDecisionSchema } from '../talent/verificationSchema';
 
 export const adminRoutes = Router();
@@ -169,18 +173,50 @@ adminRoutes.post('/talent/:id/social', can('talent.manage'), validateBody(decisi
   res.json(await verification.decideSocial(me(req), parseId(req.params.id, 'Profile'), req.body));
 }));
 
-/** Streams a private file (ID, selfie, audition) to an admin with the right permission. Every view is audited. */
+/** Streams a private file (ID, selfie, audition, portfolio) to an admin with the right permission. Views are audited. */
 adminRoutes.get('/talent-media/:mediaId/file', can('talent.manage', 'talent.kyc'), asyncHandler(async (req, res) => {
-  const file = await verification.readMediaForAdmin(me(req), req.permissions ?? [], parseId(req.params.mediaId, 'File'));
-  res.set({
-    'Content-Type': file.mimeType,
-    'Content-Length': String(file.sizeBytes),
-    'Content-Disposition': 'inline',
-    'Cache-Control': 'no-store, private',
-    'X-Content-Type-Options': 'nosniff',
-  });
-  file.stream.on('error', () => res.destroy());
-  file.stream.pipe(res);
+  const file = await verification.mediaForAdmin(me(req), req.permissions ?? [], parseId(req.params.mediaId, 'File'), req.headers.range);
+  await sendStoredFile(req, res, file, 'no-store, private');
+}));
+
+// ---------------------------------------------------------------- talent portfolio (Phase 3a)
+
+adminRoutes.post(
+  '/talent/:id/photos',
+  can('talent.manage'),
+  receiveFiles([{ name: 'photos', maxCount: MAX_PORTFOLIO_PHOTOS }], MAX_IMAGE_BYTES),
+  asyncHandler(async (req, res) => {
+    const files = req.files as UploadedFiles;
+    try {
+      const paths = (files?.photos ?? []).map((f) => f.path);
+      res.json(await portfolio.addPhotos({ kind: 'admin', adminId: me(req) }, parseId(req.params.id, 'Profile'), paths));
+    } finally {
+      cleanupUploads(files);
+    }
+  }),
+);
+
+adminRoutes.post(
+  '/talent/:id/videos',
+  can('talent.manage'),
+  receiveFiles([{ name: 'video' }], MAX_VIDEO_BYTES),
+  asyncHandler(async (req, res) => {
+    const files = req.files as UploadedFiles;
+    try {
+      res.json(await portfolio.addVideo({ kind: 'admin', adminId: me(req) }, parseId(req.params.id, 'Profile'), files?.video?.[0]?.path));
+    } finally {
+      cleanupUploads(files);
+    }
+  }),
+);
+
+adminRoutes.post('/talent-media/:mediaId/review', can('talent.manage'), validateBody(decisionSchema), asyncHandler(async (req, res) => {
+  res.json(await portfolio.reviewItem(me(req), parseId(req.params.mediaId, 'File'), req.body.decision, req.body.reason));
+}));
+
+adminRoutes.delete('/talent-media/:mediaId', can('talent.manage'), asyncHandler(async (req, res) => {
+  await portfolio.adminDelete(me(req), parseId(req.params.mediaId, 'File'));
+  res.status(204).end();
 }));
 
 adminRoutes.get('/enquiries', can('talent.manage'), asyncHandler(async (req, res) => {

@@ -7,6 +7,7 @@ import { submitMyTalentAction } from '@/lib/actions';
 import { BADGE_ICONS, BADGE_LABELS, istDate, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName } from '@/lib/format';
 import { TalentSelfForm } from '@/components/TalentSelfForm';
 import { VerificationPanel } from '@/components/VerificationPanel';
+import { PortfolioManager } from '@/components/PortfolioManager';
 
 export const metadata: Metadata = { title: 'My talent profile', robots: { index: false } };
 
@@ -98,6 +99,8 @@ export default async function MyTalentPage({ searchParams }: { searchParams: Pro
         )}
 
         <TalentSelfForm profile={profile} />
+
+        {profile && <PortfolioManager items={profile.myPortfolio} blocked={profile.status === 'blocked'} />}
 
         {profile && <VerificationPanel profile={profile} />}
 

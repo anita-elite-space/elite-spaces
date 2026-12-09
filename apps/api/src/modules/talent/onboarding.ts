@@ -8,6 +8,7 @@ import { audit } from '../../utils/audit';
 import { findContactInfo } from '../../utils/contactFilter';
 import type { MyTalentCreateBody, MyTalentUpdateBody } from './schema';
 import { toVerification, VERIFICATION_COLUMNS } from './verification';
+import { portfolioOf } from './portfolio';
 import { COLUMNS, DETAIL_COLUMNS, toDb, toProfile, uniqueTalentSlug, type ColumnKey } from './service';
 
 /** The talent may edit only while the profile is not being reviewed or live. */
@@ -57,12 +58,14 @@ function toMine(r: RowDataPacket): MyTalentProfile {
     canSubmit: SUBMITTABLE.includes(r.status) && !waiting,
     reapplyFrom: from ? from.toISOString() : null,
     verification: toVerification(r),
+    myPortfolio: [],
   };
 }
 
 export async function getMine(userId: number): Promise<MyTalentProfile | null> {
   const [rows] = await pool.query<RowDataPacket[]>(`SELECT ${MY_COLUMNS} FROM talent_profiles t WHERE t.user_id = ?`, [userId]);
-  return rows[0] ? toMine(rows[0]) : null;
+  if (!rows[0]) return null;
+  return { ...toMine(rows[0]), myPortfolio: await portfolioOf(Number(rows[0].id)) };
 }
 
 async function lockMine(conn: PoolConnection, userId: number): Promise<RowDataPacket> {

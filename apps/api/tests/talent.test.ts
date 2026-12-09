@@ -27,7 +27,6 @@ const profile = {
   languages: 'Hindi, English, Marathi',
   eventTypes: ['wedding', 'music_video', 'wedding'],
   startingPricePaise: 1_500_000,
-  photoUrl: 'https://placehold.co/600x600',
   resumeUrl: 'https://example.com/riya-resume.pdf',
   contactPhone: '9876501234',
   contactEmail: 'riya@example.com',
@@ -119,7 +118,9 @@ describe('verification flow and badges (admin)', () => {
   test('first name must be one word; talent launches in Pune only; links must be https', async () => {
     assert.equal((await post(ctx, '/api/admin/talent', { ...profile, firstName: 'Riya Sharma' }, admin.auth)).status, 400);
     assert.equal((await post(ctx, '/api/admin/talent', { ...profile, city: 'Mumbai' }, admin.auth)).status, 400);
-    assert.equal((await post(ctx, '/api/admin/talent', { ...profile, photoUrl: 'http://x.com/a.jpg' }, admin.auth)).status, 400);
+    assert.equal((await post(ctx, '/api/admin/talent', { ...profile, resumeUrl: 'http://x.com/cv.pdf' }, admin.auth)).status, 400);
+    // Photo links are gone: photos are uploaded and watermarked instead.
+    assert.equal((await post(ctx, '/api/admin/talent', { ...profile, photoUrl: 'https://x.com/a.jpg' }, admin.auth)).status, 400);
   });
 
   test('only admins with talent.manage can manage talent and enquiries', async () => {

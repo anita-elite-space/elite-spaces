@@ -199,7 +199,11 @@ describe('social media ownership', () => {
     await post(ctx, `/api/admin/talent/${id}/audition`, { decision: 'approve', reason: 'Great' }, admin.auth);
     const early = await send(ctx, 'PUT', `/api/admin/talent/${id}/badge`, { badge: 'pro', reason: 'Almost' }, admin.auth);
     assert.match(early.body.message, /social media ownership/);
+    assert.match(early.body.message, /portfolio/);
     await post(ctx, `/api/admin/talent/${id}/social`, { decision: 'approve', reason: 'Code seen in bio' }, admin.auth);
+    const photos = await upload('/api/talent/me/photos', {}, { photos: { data: files.photo, name: 'p.jpg', type: 'image/jpeg' } }, user.auth);
+    assert.equal(photos.status, 200, JSON.stringify(photos.body));
+    await post(ctx, `/api/admin/talent-media/${photos.body[0].id}/review`, { decision: 'approve', reason: 'Own work' }, admin.auth);
     assert.equal((await send(ctx, 'PUT', `/api/admin/talent/${id}/badge`, { badge: 'pro', reason: 'All checks done' }, admin.auth)).body.badge, 'pro');
 
     // Public profile: no verification data, no handle, no code.

@@ -3,12 +3,13 @@
 // no surname, contact details, resume or links to the talent's own social accounts. Admin functions read the rest.
 import crypto from 'node:crypto';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { PUBLIC_TALENT_BADGES, TALENT_BADGES, type AdminTalent, type EventType, type Paginated, type TalentBadge, type TalentEnquiry, type TalentProfile, type TalentStatus, type TalentSummary } from '@elite/shared';
+import { PUBLIC_TALENT_BADGES, TALENT_BADGES, type AdminTalent, type EventType, type Paginated, type PortfolioItem, type TalentBadge, type TalentEnquiry, type TalentProfile, type TalentStatus, type TalentSummary } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { slugify } from '../owner/service';
 import { assertBadgeAllowed } from './verification';
+import { publicFile, publicPortfolio } from './portfolio';
 import type {
   AdminTalentQuery,
   EnquiryBody,
@@ -35,7 +36,9 @@ const PUBLIC_WHERE = `t.status = 'verified' AND t.badge IN (${PUBLIC_BADGES_SQL}
 
 const PUBLIC_COLUMNS = `
   t.id, t.slug, t.stage_name, t.first_name, t.category, t.city, t.headline, t.badge, t.experience_years,
-  t.event_types, t.starting_price_paise, t.photo_url`;
+  t.event_types, t.starting_price_paise,
+  (SELECT m.id FROM talent_media m WHERE m.talent_id = t.id AND m.kind = 'photo' AND m.status = 'approved'
+    ORDER BY m.sort_order, m.id LIMIT 1) AS cover_media_id`;
 
 export const DETAIL_COLUMNS = `${PUBLIC_COLUMNS}, t.bio, t.languages, t.styles, t.travel_cities, t.price_max_paise, t.team_size, t.past_events`;
 
@@ -58,13 +61,13 @@ export function toSummary(r: RowDataPacket): TalentSummary {
     experienceYears: r.experience_years === null ? null : Number(r.experience_years),
     eventTypes: r.event_types ? (String(r.event_types).split(',') as EventType[]) : [],
     startingPricePaise: r.starting_price_paise === null ? null : Number(r.starting_price_paise),
-    photoUrl: r.photo_url ?? null,
+    coverMediaId: r.cover_media_id === null || r.cover_media_id === undefined ? null : Number(r.cover_media_id),
   };
 }
 
 const iso = (d: unknown) => (d ? (d as Date).toISOString() : null);
 
-export const toProfile = (r: RowDataPacket): TalentProfile => ({
+export const toProfile = (r: RowDataPacket, portfolio: PortfolioItem[] = []): TalentProfile => ({
   ...toSummary(r),
   bio: r.bio ?? null,
   languages: r.languages ?? null,
@@ -73,6 +76,7 @@ export const toProfile = (r: RowDataPacket): TalentProfile => ({
   priceMaxPaise: r.price_max_paise === null || r.price_max_paise === undefined ? null : Number(r.price_max_paise),
   teamSize: Number(r.team_size ?? 1),
   pastEvents: r.past_events ?? null,
+  portfolio,
 });
 
 // ---------------------------------------------------------------- public
@@ -108,8 +112,11 @@ export async function search(q: TalentSearchQuery): Promise<Paginated<TalentSumm
 export async function getPublished(slug: string): Promise<TalentProfile> {
   const [rows] = await pool.query<RowDataPacket[]>(`SELECT ${DETAIL_COLUMNS} FROM talent_profiles t WHERE t.slug = ? AND ${PUBLIC_WHERE}`, [slug]);
   if (!rows[0]) throw new HttpError(404, 'Profile not found', 'talent_not_found');
-  return toProfile(rows[0]);
+  return toProfile(rows[0], await publicPortfolio(Number(rows[0].id)));
 }
+
+/** A public portfolio file (approved, watermarked) of a talent visible to customers. */
+export const publicMediaFile = (slug: string, mediaId: number) => publicFile(slug, mediaId, PUBLIC_WHERE);
 
 /** A signed-in customer asks for this talent. Only admins see it; the talent never gets the customer's contact. */
 export async function createEnquiry(userId: number, slug: string, body: EnquiryBody): Promise<{ id: number }> {
@@ -149,7 +156,7 @@ export async function createEnquiry(userId: number, slug: string, body: EnquiryB
 async function toAdmin(r: RowDataPacket): Promise<AdminTalent> {
   const [videos] = await pool.query<RowDataPacket[]>('SELECT url, title FROM talent_videos WHERE talent_id = ? ORDER BY sort_order, id', [r.id]);
   return {
-    ...toProfile(r),
+    ...toProfile(r, await publicPortfolio(Number(r.id))),
     legalName: r.name,
     status: r.status,
     statusReason: r.status_reason ?? null,
@@ -219,7 +226,6 @@ export const COLUMNS = {
   languages: 'languages',
   eventTypes: 'event_types',
   startingPricePaise: 'starting_price_paise',
-  photoUrl: 'photo_url',
   resumeUrl: 'resume_url',
   contactPhone: 'contact_phone',
   contactEmail: 'contact_email',

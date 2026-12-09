@@ -7,9 +7,9 @@ export function TalentCard({ talent }: { talent: TalentSummary }) {
   return (
     <Link href={`/talent/${talent.slug}`} className={`talent-card ${TALENT_CATEGORY_TONE[talent.category]}`}>
       <div className="talent-photo">
-        {talent.photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- admin-provided links from any host
-          <img src={talent.photoUrl} alt={name} loading="lazy" />
+        {talent.coverMediaId ? (
+          // eslint-disable-next-line @next/next/no-img-element -- watermarked photo streamed by our own site
+          <img src={`/talent/${talent.slug}/media/${talent.coverMediaId}`} alt={name} loading="lazy" />
         ) : (
           <span className="talent-photo-empty" aria-hidden>{TALENT_CATEGORY_EMOJI[talent.category]}</span>
         )}

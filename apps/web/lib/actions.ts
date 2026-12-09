@@ -176,3 +176,11 @@ export async function submitSocialAction(f: FormData) {
     api('/api/talent/me/social', { method: 'POST', body: { platform: field(f, 'platform'), handle: field(f, 'handle') } }),
   );
 }
+
+// ---------------------------------------------------------------- portfolio (Phase 3a)
+
+export async function deleteMyMediaAction(f: FormData) {
+  const id = field(f, 'mediaId');
+  if (!/^\d{1,15}$/.test(id)) redirect(back('error', 'Something went wrong. Please reload the page.'));
+  await talentStep('Removed from your portfolio', () => api(`/api/talent/me/media/${id}`, { method: 'DELETE' }));
+}

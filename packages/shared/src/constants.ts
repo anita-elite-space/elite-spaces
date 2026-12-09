@@ -39,6 +39,10 @@ export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 150 * 1024 * 1024;
 /** The audition is a 60-second performance; a little extra is allowed for start/stop. */
 export const MAX_AUDITION_SECONDS = 90;
+/** Portfolio limits (rules section 4: up to 10 photos and 3 videos). */
+export const MAX_PORTFOLIO_PHOTOS = 10;
+export const MAX_PORTFOLIO_VIDEOS = 3;
+export const MAX_PORTFOLIO_VIDEO_SECONDS = 180;
 export const ENQUIRY_STATUSES = ['new', 'contacted', 'closed'] as const;
 export const MAX_TALENT_VIDEOS = 10;
 
