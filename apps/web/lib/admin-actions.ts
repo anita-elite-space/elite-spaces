@@ -494,3 +494,25 @@ export async function policeAction(f: FormData) {
     }),
   );
 }
+
+// ---------------------------------------------------------------- customer care chat
+
+/** Called by the chat window (no page reload). */
+export async function adminSupportReplyAction(conversationId: number, message: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (!Number.isSafeInteger(conversationId) || conversationId <= 0) return { ok: false, message: 'Please reload the page.' };
+  try {
+    await api(`/api/admin/support/${conversationId}/messages`, { method: 'POST', body: { message } });
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false, message: err.message };
+    throw err;
+  }
+}
+
+export async function adminSupportAction(f: FormData) {
+  const chatId = id(f);
+  const action = str(f, 'action') === 'close' ? 'close' : 'assign';
+  await finish(`/admin/support/${chatId}`, action === 'close' ? 'Chat closed' : 'Chat assigned to you', () =>
+    api(`/api/admin/support/${chatId}/${action}`, { method: 'POST' }),
+  );
+}

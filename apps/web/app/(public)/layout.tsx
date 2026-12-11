@@ -1,10 +1,12 @@
 import Link from 'next/link';
-import { getMe } from '@/lib/api';
+import { api, getMe } from '@/lib/api';
 import { signOutAction } from '@/lib/actions';
 import { Logo } from '@/components/Logo';
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
+  // Unread replies from our support team (badge in the menu and on the chat button).
+  const unread = me ? ((await api<{ unread: number }>('/api/support/unread').catch(() => null))?.unread ?? 0) : 0;
   return (
     <>
       <header className="site-header">
@@ -23,6 +25,7 @@ export default async function PublicLayout({ children }: { children: React.React
             // Personal links live in a small menu under the name, so the header stays on one line.
             <details className="user-menu">
               <summary className="user-chip" title="My account">
+                {unread > 0 && <span className="user-badge" aria-label={`${unread} new support messages`}>{unread}</span>}
                 <span className="user-dot" aria-hidden>{(me.name ?? '🙂').slice(0, 1).toUpperCase()}</span>
                 <span className="user-name">{me.name ?? me.phone}</span>
                 <span className="user-caret" aria-hidden>▾</span>
@@ -32,6 +35,7 @@ export default async function PublicLayout({ children }: { children: React.React
                 <Link href="/bookings">📅 My bookings</Link>
                 <Link href="/me/matches">🎯 My match requests</Link>
                 <Link href="/me/saved">🔖 Saved videos</Link>
+                <Link href="/me/support">💬 Help &amp; support{unread > 0 && <span className="badge badge-bad" style={{ marginLeft: 6 }}>{unread}</span>}</Link>
                 <Link href="/report">🚩 Report a problem</Link>
                 {me.role !== 'admin' && <Link href="/me/talent">🌟 My talent profile</Link>}
                 {me.role === 'admin' && <Link href="/admin" className="nav-admin">🛠️ Admin</Link>}
@@ -48,6 +52,11 @@ export default async function PublicLayout({ children }: { children: React.React
         </div>
       </header>
       <main>{children}</main>
+      {/* Customer care chat, on every page. */}
+      <Link href={me ? '/me/support' : '/signin?next=/me/support'} className="chat-fab">
+        💬 <span className="chat-fab-text">Chat with us</span>
+        {unread > 0 && <span className="chat-fab-badge">{unread}</span>}
+      </Link>
       <footer className="site-footer">
         <div className="container footer-grid">
           <div className="stack" style={{ gap: 8 }}>
@@ -71,6 +80,7 @@ export default async function PublicLayout({ children }: { children: React.React
             <Link href="/privacy">Privacy policy</Link>
             <Link href="/talent-agreement">Talent Agreement</Link>
             <Link href="/code-of-conduct">Code of Conduct</Link>
+            <Link href={me ? '/me/support' : '/signin?next=/me/support'}>Help &amp; support</Link>
             {me && <Link href="/report">Report a problem</Link>}
           </div>
         </div>

@@ -9,6 +9,8 @@ import {
   MEDIA_KINDS,
   SOCIAL_PLATFORMS,
   SOCIAL_STATUSES,
+  SUPPORT_STATUSES,
+  SUPPORT_TOPICS,
   BOOKING_STATUSES,
   CANCELLATION_POLICIES,
   CITIES,
@@ -175,6 +177,9 @@ export interface AdminDashboard {
   /** Incidents not yet resolved, and how many are past their review time. */
   openIncidents: number;
   overdueIncidents: number;
+  /** Customer care chats waiting for a reply from us, and how many nobody has answered yet. */
+  supportWaiting: number;
+  supportNew: number;
 }
 
 // ---------------------------------------------------------------- talent search
@@ -495,4 +500,41 @@ export interface EmergencyContact {
   name: string;
   relation: string;
   phone: string;
+}
+
+// ---------------------------------------------------------------- customer care chat
+export type SupportTopic = (typeof SUPPORT_TOPICS)[number];
+export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
+
+/** A chat message. Team replies show to customers as "Elite Spaces support"; staffName is only in the admin view. */
+export interface SupportMessage {
+  id: number;
+  sender: 'user' | 'support' | 'system';
+  body: string;
+  createdAt: string;
+  staffName?: string | null;
+}
+
+/** A customer's own chat. */
+export interface SupportConversation {
+  id: number;
+  topic: SupportTopic;
+  status: SupportStatus;
+  /** Who wrote last: "support" means the team has replied and is waiting for the customer. */
+  lastSender: 'user' | 'support';
+  lastMessageAt: string;
+  lastMessage: string | null;
+  unread: number;
+  createdAt: string;
+  closedAt: string | null;
+}
+
+/** Support team view of a chat. Phone is masked: customer care identifies people by name and last 4 digits. */
+export interface AdminSupportConversation extends SupportConversation {
+  user: { id: number; name: string | null; role: string; phoneLast4: string; talentId: number | null; joinedAt: string };
+  assignedTo: { id: number; name: string | null } | null;
+  /** The customer wrote last and is waiting for us. */
+  waitingForUs: boolean;
+  /** Nobody from the team has replied yet. */
+  isNew: boolean;
 }

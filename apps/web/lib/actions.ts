@@ -405,3 +405,39 @@ export async function declineGigAction(f: FormData) {
   }
   redirect(target);
 }
+
+// ---------------------------------------------------------------- customer care chat
+
+export async function startSupportChatAction(f: FormData) {
+  let target = '/me/support';
+  try {
+    const { id } = await api<{ id: number }>('/api/support/conversations', {
+      method: 'POST',
+      body: { topic: field(f, 'topic'), message: field(f, 'message') },
+    });
+    target = `/me/support/${id}`;
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = `/me/support?error=${encodeURIComponent(err.message)}`;
+  }
+  redirect(target);
+}
+
+/** Called by the chat window (no page reload). */
+export async function sendSupportMessageAction(conversationId: number, message: string): Promise<ActionResult<{ ok: true }>> {
+  if (!Number.isSafeInteger(conversationId) || conversationId <= 0) return { ok: false, code: 'bad_id', message: 'Please reload the page.' };
+  return run(() => api<{ ok: true }>(`/api/support/conversations/${conversationId}/messages`, { method: 'POST', body: { message } }));
+}
+
+export async function closeSupportChatAction(f: FormData) {
+  const id = field(f, 'id');
+  if (!/^\d{1,15}$/.test(id)) redirect('/me/support');
+  let target = `/me/support/${id}?ok=${encodeURIComponent('Chat closed. Write here any time to reopen it.')}`;
+  try {
+    await api(`/api/support/conversations/${id}/close`, { method: 'POST' });
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = `/me/support/${id}?error=${encodeURIComponent(err.message)}`;
+  }
+  redirect(target);
+}

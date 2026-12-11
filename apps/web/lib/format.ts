@@ -202,3 +202,19 @@ export const INCIDENT_CATEGORY_SHORT: Record<string, string> = {
   safety: '🚨 Safety', misconduct: 'Misconduct', fake_profile: 'Fake profile/content', off_platform: 'Off-platform contact',
   payment_fraud: 'Payment/fraud', other: 'Other',
 };
+
+/** Customer care chat topics. */
+export const SUPPORT_TOPIC_LABELS: Record<string, string> = {
+  booking: '📅 A booking',
+  refund: '💸 Payment or refund',
+  talent: '🌟 Elite Talent',
+  studio: '🏢 Listing my studio',
+  account: '👤 My account',
+  other: '💬 Something else',
+};
+
+/** "We reply every day, 9 am to 9 pm" from CONCIERGE_HOURS. */
+export function supportHoursText(openHour: number, closeHour: number): string {
+  const h = (n: number) => `${n % 12 === 0 ? 12 : n % 12} ${n < 12 ? 'am' : 'pm'}`;
+  return `We reply every day, ${h(openHour)} to ${h(closeHour)}`;
+}

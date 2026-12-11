@@ -45,6 +45,8 @@ import * as gigs from '../gigs/service';
 import * as showcase from '../showcase/service';
 import * as safety from '../safety/service';
 import * as safetyBasics from '../talent/safetyBasics';
+import * as support from '../support/service';
+import { adminSupportQuerySchema, afterQuerySchema, messageSchema } from '../support/schema';
 import { emergencyContactsSchema, policeRemoveSchema, policeSchema } from '../talent/schema';
 import { incidentQuerySchema, noteSchema, resolveSchema } from '../safety/schema';
 import { z } from 'zod';
@@ -340,6 +342,28 @@ adminRoutes.get('/enquiries', can('talent.manage'), asyncHandler(async (req, res
 
 adminRoutes.patch('/enquiries/:id', can('talent.manage'), validateBody(enquiryUpdateSchema), asyncHandler(async (req, res) => {
   res.json(await talent.updateEnquiry(me(req), parseId(req.params.id, 'Enquiry'), req.body));
+}));
+
+// ---------------------------------------------------------------- customer care chat (support.manage)
+
+adminRoutes.get('/support', can('support.manage'), asyncHandler(async (req, res) => {
+  res.json({ items: await support.adminList(me(req), adminSupportQuerySchema.parse(req.query).filter) });
+}));
+
+adminRoutes.get('/support/:id', can('support.manage'), asyncHandler(async (req, res) => {
+  res.json(await support.adminGet(parseId(req.params.id, 'Chat'), afterQuerySchema.parse(req.query).after));
+}));
+
+adminRoutes.post('/support/:id/messages', can('support.manage'), validateBody(messageSchema), asyncHandler(async (req, res) => {
+  res.status(201).json(await support.adminReply(me(req), parseId(req.params.id, 'Chat'), req.body.message));
+}));
+
+adminRoutes.post('/support/:id/assign', can('support.manage'), asyncHandler(async (req, res) => {
+  res.json(await support.adminAssign(me(req), parseId(req.params.id, 'Chat')));
+}));
+
+adminRoutes.post('/support/:id/close', can('support.manage'), asyncHandler(async (req, res) => {
+  res.json(await support.adminClose(me(req), parseId(req.params.id, 'Chat')));
 }));
 
 // ---------------------------------------------------------------- admins (super admin)

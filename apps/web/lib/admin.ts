@@ -12,6 +12,7 @@ export const PERMISSION_LABELS: Record<AdminPermission, { title: string; help: s
   'talent.manage': { title: 'Manage talent', help: 'Add talent profiles and handle “I’m interested” enquiries' },
   'talent.kyc': { title: 'View talent documents', help: 'Open ID documents and selfies, and approve ID checks (every view is logged)' },
   'safety.manage': { title: 'Safety team', help: 'Review reports, open investigations (suspends the accused) and decide outcomes; sees who reported' },
+  'support.manage': { title: 'Customer care', help: 'Read and answer Help & support chats from customers, talent and owners' },
   'admins.manage': { title: 'Manage admins', help: 'Add admins and choose their permissions (super admin)' },
 };
 
@@ -34,6 +35,7 @@ export const ADMIN_MENU: MenuItem[] = [
   { href: '/admin/gigs', label: 'Gigs', icon: '📋', anyOf: ['talent.manage'] },
   { href: '/admin/enquiries', label: 'Enquiries', icon: '📩', anyOf: ['talent.manage'] },
   { href: '/admin/safety', label: 'Safety', icon: '🛡️', anyOf: ['safety.manage'] },
+  { href: '/admin/support', label: 'Support chats', icon: '💬', anyOf: ['support.manage'] },
   { href: '/admin/admins', label: 'Admins', icon: '🔐', anyOf: ['admins.manage'] },
 ];
 

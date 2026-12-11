@@ -10,6 +10,7 @@ import { counts as talentCounts } from '../talent/service';
 import { counts as matchCounts } from '../matches/service';
 import { counts as gigCounts } from '../gigs/service';
 import { counts as incidentCounts } from '../safety/service';
+import { counts as supportCounts } from '../support/service';
 import type { AdminCreateBody, AdminSpaceCreateBody, AdminSpacesQuery, OwnerCreateBody } from './schema';
 
 export const adminScope = (adminId: number): SpaceScope => ({ actorId: adminId, ownerId: null });
@@ -31,11 +32,13 @@ export async function dashboard(): Promise<AdminDashboard> {
   const match = await matchCounts();
   const gig = await gigCounts();
   const incidents = await incidentCounts();
+  const supportChats = await supportCounts();
   return {
     ...talent,
     ...match,
     ...gig,
     ...incidents,
+    ...supportChats,
     studios: {
       draft: Number(row.draft),
       pending_review: Number(row.pending_review),

@@ -14,7 +14,7 @@ export const CITIES = ['Pune'] as const;
 export const SPACE_STATUSES = ['draft', 'pending_review', 'verified', 'suspended'] as const;
 
 /** Admin permissions. `admins.manage` makes someone a super admin (can manage other admins). */
-export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'safety.manage', 'admins.manage'] as const;
+export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'safety.manage', 'support.manage', 'admins.manage'] as const;
 
 /** Talent search. */
 export const TALENT_CATEGORIES = ['choreographer', 'dancer', 'singer', 'musician', 'dj', 'anchor', 'other'] as const;
@@ -53,6 +53,14 @@ export const MAX_REPORTS_PER_DAY = 10;
 export const CONDUCT_VERSION = '2026-12-draft-1';
 /** Every talent needs 1 to 3 emergency contacts before getting work. */
 export const MAX_EMERGENCY_CONTACTS = 3;
+/** Customer care chat (Help & support). Replies come during CONCIERGE_HOURS. */
+export const SUPPORT_TOPICS = ['booking', 'refund', 'talent', 'studio', 'account', 'other'] as const;
+export const SUPPORT_STATUSES = ['open', 'closed'] as const;
+export const SUPPORT_MESSAGE_MAX = 2000;
+export const MAX_OPEN_SUPPORT_CHATS = 3;
+export const MAX_SUPPORT_MESSAGES_PER_HOUR = 60;
+/** How often an open chat checks for new messages (no websockets needed). */
+export const SUPPORT_POLL_SECONDS = 5;
 /** Default validity of a police verification. */
 export const POLICE_VERIFICATION_DAYS = 365;
 
