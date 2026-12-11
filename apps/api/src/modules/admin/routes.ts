@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { HttpError } from '../../middleware/error';
 import { pool } from '../../config/db';
 import { audit } from '../../utils/audit';
 import { asyncHandler } from '../../middleware/asyncHandler';
@@ -46,6 +47,8 @@ import * as showcase from '../showcase/service';
 import * as safety from '../safety/service';
 import * as safetyBasics from '../talent/safetyBasics';
 import * as spacePhotos from '../owner/photos';
+import * as payments from '../payments/service';
+import { adminBookingsQuerySchema, adminCancelSchema } from '../payments/schema';
 import * as support from '../support/service';
 import { adminSupportQuerySchema, afterQuerySchema, messageSchema } from '../support/schema';
 import { emergencyContactsSchema, policeRemoveSchema, policeSchema } from '../talent/schema';
@@ -387,6 +390,27 @@ adminRoutes.post('/support/:id/assign', can('support.manage'), asyncHandler(asyn
 
 adminRoutes.post('/support/:id/close', can('support.manage'), asyncHandler(async (req, res) => {
   res.json(await support.adminClose(me(req), parseId(req.params.id, 'Chat')));
+}));
+
+// ---------------------------------------------------------------- bookings and refunds (payments.manage)
+
+adminRoutes.get('/bookings', can('payments.manage'), asyncHandler(async (req, res) => {
+  res.json({ items: await payments.adminListBookings(adminBookingsQuerySchema.parse(req.query)) });
+}));
+
+const bookingRef = (value: string) => {
+  if (!/^[0-9a-f-]{36}$/i.test(value)) throw new HttpError(404, 'Booking not found', 'booking_not_found');
+  return value;
+};
+
+adminRoutes.get('/bookings/:id', can('payments.manage'), asyncHandler(async (req, res) => {
+  res.json(await payments.adminGetBooking(bookingRef(req.params.id)));
+}));
+
+adminRoutes.post('/bookings/:id/cancel', can('payments.manage'), validateBody(adminCancelSchema), asyncHandler(async (req, res) => {
+  const id = bookingRef(req.params.id);
+  await payments.adminCancel(me(req), id, req.body);
+  res.json(await payments.adminGetBooking(id));
 }));
 
 // ---------------------------------------------------------------- admins (super admin)

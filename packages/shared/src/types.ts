@@ -99,6 +99,44 @@ export interface BookingView {
   createdAt: string;
   /** Short code the customer shows at the studio, e.g. ES-4K7P2A. */
   code: string;
+  /** When Razorpay confirmed the payment (webhook), or null if not paid. */
+  paidAt: string | null;
+  /** Refund for a paid booking that was cancelled (customer and admin views only). */
+  refund: BookingRefund | null;
+}
+
+export interface BookingRefund {
+  /** What the customer gets back. */
+  amountPaise: number;
+  /** Razorpay's fee; taken off this refund when feeChargedTo is 'customer'. */
+  feePaise: number;
+  feeChargedTo: 'customer' | 'owner';
+  status: 'pending' | 'processed' | 'failed';
+}
+
+/** Shown before a customer cancels a paid booking. */
+export interface CancelPreview {
+  canCancel: boolean;
+  /** Why it cannot be cancelled online (e.g. it has started). */
+  reason: string | null;
+  policy: CancellationPolicy;
+  refundPercent: number;
+  amountPaise: number;
+  feePaise: number;
+  refundPaise: number;
+}
+
+/** What the browser needs to open Razorpay Checkout for a held booking. */
+export interface PaymentOrder {
+  orderId: string;
+  amountPaise: number;
+  currency: 'INR';
+  /** Razorpay public key; null when the fake Razorpay is used (development without keys). */
+  keyId: string | null;
+  isFake: boolean;
+  bookingId: string;
+  description: string;
+  contact: string;
 }
 
 export interface Paginated<T> {
@@ -135,7 +173,7 @@ export interface AvailabilityBlock {
  * A booking on one of the owner's studios. No amounts (owners are paid by Elite Spaces, not by customers)
  * and no customer contact details: the studio recognises the customer by first name and booking code.
  */
-export interface OwnerBooking extends Omit<BookingView, 'amountPaise'> {
+export interface OwnerBooking extends Omit<BookingView, 'amountPaise' | 'refund'> {
   /** First name only. Owners never get the customer's phone, email or surname; contact goes through Elite Spaces. */
   renter: { firstName: string | null };
   /** Requests only: the owner must answer before this time, or the request is declined automatically. */
@@ -561,4 +599,14 @@ export interface AdminSupportConversation extends SupportConversation {
   waitingForUs: boolean;
   /** Nobody from the team has replied yet. */
   isNew: boolean;
+}
+
+/** Admin → Bookings: everything about a booking, including the customer's contact and the payment. */
+export interface AdminBooking extends BookingView {
+  spaceSlug: string;
+  ownerName: string | null;
+  customer: { name: string | null; phone: string };
+  cancelledBy: 'renter' | 'owner' | 'admin' | 'system' | null;
+  cancelReason: string | null;
+  payment: { orderId: string; paymentId: string | null; status: 'created' | 'paid' | 'failed' | 'refunded'; feePaise: number | null; method: string | null } | null;
 }

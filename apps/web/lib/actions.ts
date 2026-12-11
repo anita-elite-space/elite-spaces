@@ -3,7 +3,7 @@
 // Next.js checks the request origin, which protects these from cross-site form posts (CSRF).
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { CITIES, EVENT_TYPES, TALENT_AGREEMENT_VERSION, TALENT_CATEGORIES, type BookingView, type ShowcaseItem, type SpaceAvailability } from '@elite/shared';
+import { CITIES, EVENT_TYPES, TALENT_AGREEMENT_VERSION, TALENT_CATEGORIES, type BookingView, type PaymentOrder, type ShowcaseItem, type SpaceAvailability } from '@elite/shared';
 import { api, ApiError } from './api';
 import { rupeesToPaise } from './format';
 import { clearSession, REFRESH_COOKIE, writeSession, type TokenPair } from './session';
@@ -438,6 +438,37 @@ export async function closeSupportChatAction(f: FormData) {
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
     target = `/me/support/${id}?error=${encodeURIComponent(err.message)}`;
+  }
+  redirect(target);
+}
+
+// ---------------------------------------------------------------- payments
+
+const validBookingId = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
+
+/** Opens checkout: the API creates (or reuses) the Razorpay order for my held booking. */
+export async function createPaymentOrderAction(bookingId: string) {
+  if (!validBookingId(bookingId)) return { ok: false as const, code: 'bad_id', message: 'Please reload the page.' };
+  return run(() => api<PaymentOrder>('/api/payments/order', { method: 'POST', body: { bookingId } }));
+}
+
+/** Development only (no Razorpay keys): pays with the fake Razorpay through a signed test webhook. */
+export async function simulatePaymentAction(bookingId: string) {
+  if (!validBookingId(bookingId)) return { ok: false as const, code: 'bad_id', message: 'Please reload the page.' };
+  return run(() => api<{ result: string }>('/api/payments/simulate', { method: 'POST', body: { bookingId } }));
+}
+
+/** Cancels a paid booking after the customer saw the refund amount (the API refuses if it changed). */
+export async function cancelPaidBookingAction(f: FormData) {
+  const bookingId = field(f, 'bookingId');
+  const expected = Number(field(f, 'expectedRefundPaise'));
+  if (!validBookingId(bookingId) || !Number.isSafeInteger(expected) || expected < 0) redirect('/bookings');
+  let target = `/bookings/${bookingId}?ok=${encodeURIComponent(expected > 0 ? 'Booking cancelled. Your refund is on its way.' : 'Booking cancelled.')}`;
+  try {
+    await api(`/api/bookings/${bookingId}/cancel`, { method: 'POST', body: { expectedRefundPaise: expected } });
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = `/bookings/${bookingId}/cancel?error=${encodeURIComponent(err.message)}`;
   }
   redirect(target);
 }

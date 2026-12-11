@@ -141,7 +141,10 @@ export async function releaseExpiredHolds(
 export const BOOKING_COLUMNS = `
   b.public_id, b.space_id, s.name AS space_name, s.owner_id, b.renter_id, b.starts_at, b.ends_at,
   b.duration_minutes, b.amount_paise, b.hold_expires_at, b.created_at,
-  CASE WHEN b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP() THEN 'cancelled' ELSE b.status END AS status`;
+  CASE WHEN b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP() THEN 'cancelled' ELSE b.status END AS status,
+  (SELECT p.captured_at FROM payments p WHERE p.booking_id = b.id AND p.status IN ('paid', 'refunded') ORDER BY p.id DESC LIMIT 1) AS paid_at,
+  (SELECT JSON_OBJECT('amount', r.amount_paise, 'fee', r.fee_paise, 'feeTo', r.fee_charged_to, 'status', r.status)
+     FROM refunds r WHERE r.booking_id = b.id ORDER BY r.id DESC LIMIT 1) AS refund_json`;
 
 /** Short, readable code from the booking's public id, shown to the customer and the studio. */
 export const bookingCode = (publicId: string) => `ES-${publicId.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
@@ -159,7 +162,15 @@ export function toView(r: RowDataPacket): BookingView {
     holdExpiresAt: r.status === 'held' && r.hold_expires_at ? (r.hold_expires_at as Date).toISOString() : null,
     createdAt: (r.created_at as Date).toISOString(),
     code: bookingCode(r.public_id),
+    paidAt: r.paid_at ? (r.paid_at as Date).toISOString() : null,
+    refund: parseRefund(r.refund_json),
   };
+}
+
+function parseRefund(raw: unknown): BookingView['refund'] {
+  if (!raw) return null;
+  const j = (typeof raw === 'string' ? JSON.parse(raw) : raw) as { amount: number; fee: number; feeTo: 'customer' | 'owner'; status: 'pending' | 'processed' | 'failed' };
+  return { amountPaise: Number(j.amount), feePaise: Number(j.fee), feeChargedTo: j.feeTo, status: j.status };
 }
 
 export async function listMyBookings(userId: number): Promise<BookingView[]> {

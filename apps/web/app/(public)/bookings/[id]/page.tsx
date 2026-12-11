@@ -6,10 +6,12 @@ import { api, ApiError, getMe } from '@/lib/api';
 import { istDate, istTime, minutesLabel, rupees } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
 import { CancelHoldButton, Countdown } from '@/components/HoldActions';
+import { PayButton } from '@/components/PayButton';
 
 export const metadata: Metadata = { title: 'Booking' };
 
-export default async function BookingPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const sp = await searchParams;
   const { id } = await params;
   if (!(await getMe())) redirect(`/signin?next=/bookings/${encodeURIComponent(id)}`);
   let b: BookingView;
@@ -20,9 +22,19 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
     throw e;
   }
   const held = b.status === 'held' && b.holdExpiresAt;
+  const canCancel = (b.status === 'confirmed' || b.status === 'awaiting_owner') && new Date(b.startsAt).getTime() > Date.now();
+  const refundText = b.refund
+    ? b.refund.status === 'processed'
+      ? `✅ ${rupees(b.refund.amountPaise)} has been refunded to your original payment method.`
+      : b.refund.status === 'failed'
+        ? `Your refund of ${rupees(b.refund.amountPaise)} needs our attention. Our team has been told and will contact you.`
+        : `💸 A refund of ${rupees(b.refund.amountPaise)} is on its way. Banks usually take 5–7 working days.`
+    : null;
 
   return (
-    <div className="container section" style={{ maxWidth: 640 }}>
+    <div className="container section stack" style={{ maxWidth: 640 }}>
+      {sp.ok && <div className="alert alert-ok" role="status">{sp.ok}</div>}
+      {sp.error && <div className="alert alert-bad" role="alert">{sp.error}</div>}
       <div className="card stack" style={{ gap: 16 }}>
         <div className="row">
           <h1 style={{ fontSize: '1.5rem', margin: 0 }}>{b.spaceName}</h1>
@@ -50,21 +62,27 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
           <div className="stack hold-box" style={{ alignItems: 'center', textAlign: 'center' }}>
             <span className="muted">Your slot is held for</span>
             <Countdown until={b.holdExpiresAt!} />
-            <p className="alert alert-warn" style={{ margin: 0 }}>
-              Online payment (UPI and cards) is coming soon. This hold will be released automatically when the timer ends.
-            </p>
-            <div className="row">
-              <button className="btn" disabled>
-                Pay {rupees(b.amountPaise)}
-              </button>
-              <CancelHoldButton bookingId={b.id} />
-            </div>
+            <PayButton bookingId={b.id} amountPaise={b.amountPaise} />
+            <CancelHoldButton bookingId={b.id} small />
           </div>
-        ) : b.status === 'cancelled' ? (
+        ) : b.status === 'awaiting_owner' ? (
+          <p className="alert alert-info" style={{ margin: 0 }}>
+            ✅ Paid. The studio confirms requests within 24 hours. If it cannot take your booking, you get a full refund.
+          </p>
+        ) : b.status === 'confirmed' ? (
+          <p className="alert alert-ok" style={{ margin: 0 }}>✅ Paid and confirmed. See you at the studio!</p>
+        ) : b.status === 'cancelled' || b.status === 'refunded' ? (
           <p className="alert alert-bad" style={{ margin: 0 }}>
-            This booking is cancelled and the time has been released.
+            This booking is cancelled and the time has been released.{refundText ? '' : b.paidAt ? ' No refund applies under the cancellation rule.' : ''}
           </p>
         ) : null}
+        {refundText && <p className={`alert ${b.refund?.status === 'processed' ? 'alert-ok' : 'alert-info'}`} style={{ margin: 0 }}>{refundText}{b.refund && b.refund.feeChargedTo === 'customer' && b.refund.feePaise > 0 ? ` (Razorpay's payment fee of ${rupees(b.refund.feePaise)} is not refundable.)` : ''}</p>}
+        {canCancel && (
+          <div className="row">
+            <span className="spacer" />
+            <Link href={`/bookings/${b.id}/cancel`} className="btn btn-danger btn-small">Cancel booking…</Link>
+          </div>
+        )}
 
         <div className="row">
           <Link href="/bookings">← My bookings</Link>

@@ -290,7 +290,7 @@ const OWNER_BOOKING_SELECT = `
 
 /** Owners get no amounts and no contact details: only the customer's first name and the booking code. */
 function toOwnerBooking(r: RowDataPacket): OwnerBooking {
-  const { amountPaise: _amount, ...view } = toView(r);
+  const { amountPaise: _amount, refund: _refund, ...view } = toView(r);
   const firstName = r.renter_deleted ? null : (String(r.renter_name ?? '').trim().split(/\s+/)[0] || null);
   return {
     ...view,

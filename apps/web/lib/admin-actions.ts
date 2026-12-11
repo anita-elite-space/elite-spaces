@@ -477,3 +477,23 @@ export async function deleteStudioPhotoAction(f: FormData) {
     api(`/api/admin/spaces/${spaceId}/photos/${photoId}`, { method: 'DELETE' }),
   );
 }
+
+// ---------------------------------------------------------------- bookings and refunds
+
+export async function adminCancelBookingAction(f: FormData) {
+  const bookingId = str(f, 'bookingId');
+  if (!/^[0-9a-f-]{36}$/i.test(bookingId)) redirect('/admin/bookings');
+  await finish(`/admin/bookings/${bookingId}`, 'Booking cancelled. The refund is sent within 5 minutes.', async () => {
+    const amount = str(f, 'refund');
+    let refundPaise: number | undefined;
+    if (amount) {
+      const p = rupeesToPaise(amount);
+      if (p === null) throw new ApiError(400, 'bad_amount', 'Enter the refund in rupees, like 300 or 299.50, or leave it empty for the full refund');
+      refundPaise = p;
+    }
+    return api(`/api/admin/bookings/${bookingId}/cancel`, {
+      method: 'POST',
+      body: { reason: str(f, 'reason'), feeChargedTo: str(f, 'feeChargedTo') === 'owner' ? 'owner' : 'customer', ...(refundPaise === undefined ? {} : { refundPaise }) },
+    });
+  });
+}

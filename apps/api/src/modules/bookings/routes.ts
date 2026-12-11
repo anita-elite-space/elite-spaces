@@ -5,6 +5,8 @@ import { HttpError } from '../../middleware/error';
 import { validateBody } from '../../middleware/validate';
 import { bookingIdSchema, holdSchema, type HoldBody } from './schema';
 import { cancelHold, createHold, getBookingForUser, listMyBookings } from './service';
+import * as payments from '../payments/service';
+import { cancelPaidSchema } from '../payments/schema';
 
 export const bookingRoutes = Router();
 bookingRoutes.use(requireAuth);
@@ -39,9 +41,25 @@ bookingRoutes.get(
   }),
 );
 
+// GET /api/bookings/:id/cancel-preview -> how much the customer gets back if they cancel now
+bookingRoutes.get(
+  '/:id/cancel-preview',
+  asyncHandler(async (req, res) => {
+    res.json(await payments.cancelPreview(req.user!.id, parseId(req.params.id)));
+  }),
+);
+
+// POST /api/bookings/:id/cancel  -> a hold is simply released; a paid booking needs { expectedRefundPaise } from the preview
 bookingRoutes.post(
   '/:id/cancel',
   asyncHandler(async (req, res) => {
-    res.json(await cancelHold(parseId(req.params.id), req.user!.id));
+    const id = parseId(req.params.id);
+    if (req.body && typeof req.body.expectedRefundPaise !== 'undefined') {
+      const { expectedRefundPaise } = cancelPaidSchema.parse(req.body);
+      await payments.cancelPaidBooking(req.user!.id, id, expectedRefundPaise);
+      res.json(await getBookingForUser(id, req.user!));
+      return;
+    }
+    res.json(await cancelHold(id, req.user!.id));
   }),
 );

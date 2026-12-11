@@ -1,6 +1,7 @@
 // Test setup: runs the app against the elite_spaces_test database on a random port.
 // Env vars are set before the app is imported, so dotenv (which never overrides) keeps these values.
 import crypto from 'node:crypto';
+import { ADMIN_PERMISSIONS } from '@elite/shared';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 
@@ -31,7 +32,7 @@ export async function startTestApp(): Promise<TestContext> {
   const [[{ db }]] = (await pool.query('SELECT DATABASE() AS db')) as unknown as [[{ db: string }]];
   if (!db.endsWith('_test')) throw new Error(`Refusing to run tests against database "${db}"`);
   for (const table of [
-    'support_messages', 'support_conversations', 'talent_emergency_contacts', 'incident_files', 'incident_events', 'incidents', 'showcase_likes', 'showcase_saves', 'gig_applications', 'gigs', 'match_shortlist', 'match_requests', 'talent_enquiries', 'talent_videos', 'talent_media', 'talent_profiles', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
+    'support_messages', 'support_conversations', 'talent_emergency_contacts', 'incident_files', 'incident_events', 'incidents', 'showcase_likes', 'showcase_saves', 'gig_applications', 'gigs', 'match_shortlist', 'match_requests', 'talent_enquiries', 'talent_videos', 'talent_media', 'talent_profiles', 'payment_events', 'refunds', 'payments', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
     'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'audit_log', 'admin_permissions', 'notifications', 'blocked_talent_phones', 'users',
   ]) {
     await pool.query(`DELETE FROM ${table}`);
@@ -76,7 +77,8 @@ export async function get(ctx: TestContext, path: string, headers: Record<string
 
 export type TestRole = 'renter' | 'owner' | 'admin';
 
-export const ALL_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'safety.manage', 'admins.manage'];
+/** Every admin permission (always the full shared list, so new permissions are included automatically). */
+export const ALL_PERMISSIONS: string[] = [...ADMIN_PERMISSIONS];
 
 /**
  * Inserts a user directly and returns a valid access token for them.

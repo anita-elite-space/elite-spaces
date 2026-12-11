@@ -1009,3 +1009,14 @@ a.stat:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgb(109 40 2
 .photo-drop { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; margin: 0; padding: 20px; border-radius: var(--radius); border: 2px dashed var(--brand-line); background: var(--gradient-soft); text-align: center; cursor: pointer; color: var(--ink); }
 .photo-drop > span:first-child { font-size: 1.8rem; }
 .photo-upload input[type='file'] { width: 100%; }
+
+/* ---------------------------------------------------------------- payments */
+.dev-pay { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px; border-radius: var(--radius); border: 2px dashed #f5c26b; background: #fffbf2; text-align: center; }
+.pay-confirming { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 700; color: var(--brand); }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--brand-soft); border-top-color: var(--brand); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.refund-lines { display: flex; flex-direction: column; gap: 8px; }
+.refund-lines > div { display: flex; justify-content: space-between; gap: 12px; }
+.refund-lines span { color: var(--ink-soft); }
+.refund-total { padding-top: 10px; border-top: 1px solid var(--line); font-size: 1.1rem; }
+.refund-total span { color: var(--ink) !important; font-weight: 700; }

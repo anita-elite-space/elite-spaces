@@ -19,9 +19,11 @@ const schema = z.object({
   // Store-reviewer login: both must be set to enable it. Phone in +91XXXXXXXXXX form, code 6 digits.
   OTP_TEST_PHONE: z.preprocess(emptyToUndefined, z.string().regex(/^\+91[6-9]\d{9}$/).optional()),
   OTP_TEST_CODE: z.preprocess(emptyToUndefined, z.string().regex(/^\d{6}$/).optional()),
-  RAZORPAY_KEY_ID: z.string().optional(),
-  RAZORPAY_KEY_SECRET: z.string().optional(),
-  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  // Razorpay (Dashboard → Account & Settings → API Keys, and Webhooks). All three are required in production.
+  // Without keys (development/tests) a fake Razorpay is used: no real money moves.
+  RAZORPAY_KEY_ID: z.preprocess(emptyToUndefined, z.string().optional()),
+  RAZORPAY_KEY_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),
+  RAZORPAY_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().min(8).optional()),
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
   /** Key for phone-number fingerprints (blocked talent). Optional: derived from JWT_REFRESH_SECRET if empty. Never change it once set. */
   PHONE_HASH_SECRET: z.preprocess(emptyToUndefined, z.string().min(16).optional()),
@@ -40,6 +42,9 @@ export const env = schema
   .superRefine((e, ctx) => {
     if (e.STORAGE_DRIVER === 's3' && (!e.S3_BUCKET || !e.S3_ACCESS_KEY_ID || !e.S3_SECRET_ACCESS_KEY)) {
       ctx.addIssue({ code: 'custom', message: 'STORAGE_DRIVER=s3 needs S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY', path: ['S3_BUCKET'] });
+    }
+    if (e.NODE_ENV === 'production' && (!e.RAZORPAY_KEY_ID || !e.RAZORPAY_KEY_SECRET || !e.RAZORPAY_WEBHOOK_SECRET)) {
+      ctx.addIssue({ code: 'custom', message: 'Production needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET', path: ['RAZORPAY_KEY_ID'] });
     }
     if (e.NODE_ENV === 'production' && e.STORAGE_DRIVER !== 's3') {
       ctx.addIssue({ code: 'custom', message: 'Production must use STORAGE_DRIVER=s3 (Lightsail Object Storage)', path: ['STORAGE_DRIVER'] });

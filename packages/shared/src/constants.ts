@@ -14,7 +14,7 @@ export const CITIES = ['Pune'] as const;
 export const SPACE_STATUSES = ['draft', 'pending_review', 'verified', 'suspended'] as const;
 
 /** Admin permissions. `admins.manage` makes someone a super admin (can manage other admins). */
-export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'safety.manage', 'support.manage', 'admins.manage'] as const;
+export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'safety.manage', 'support.manage', 'payments.manage', 'admins.manage'] as const;
 
 /** Talent search. */
 export const TALENT_CATEGORIES = ['choreographer', 'dancer', 'singer', 'musician', 'dj', 'anchor', 'other'] as const;

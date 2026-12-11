@@ -33,3 +33,25 @@ Have a lawyer review these before going live:
   copies). Today we store only the ID type and last 4 digits as data; the photo is in private storage, visible only to admins with
   `talent.kyc`, every view is logged, and it is deleted with the account. Confirm this is enough, or switch back to masked copies.
 - Privacy policy, Talent Agreement and Code of Conduct texts (all still drafts).
+
+## Razorpay (payments and refunds)
+Until keys are set, development uses a **fake Razorpay** (no real money) and the booking page shows a
+"Simulate payment" button. Production refuses to start without all three keys.
+
+1. Create a Razorpay account. **Test mode** needs no business documents: Dashboard → switch to *Test Mode*.
+2. *Account & Settings → API Keys → Generate Key*. Put them in the server's `apps/api/.env` (never in Git):
+   `RAZORPAY_KEY_ID=rzp_test_...` and `RAZORPAY_KEY_SECRET=...`
+3. *Account & Settings → Webhooks → Add New Webhook*:
+   - URL: `https://<your-api-domain>/api/payments/webhook`
+   - Secret: a long random value; put the same value in `RAZORPAY_WEBHOOK_SECRET`
+   - Events: `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed`
+4. *Payment Capture*: leave **automatic capture** on (bookings are confirmed on `payment.captured`).
+5. Restart the API (`pm2 restart elite-api`). Test with Razorpay's test UPI id `success@razorpay` or a test card.
+6. Going live: complete Razorpay KYC, switch to *Live Mode*, generate live keys and a live webhook, update `.env`.
+
+How it works: a booking is paid only when the signed webhook arrives (repeats are ignored by event id).
+Refunds are created in the database and sent by a job every 5 minutes; it checks Razorpay first, so a refund
+is never sent twice. Razorpay's fee is never paid by Elite Spaces: it is taken off a customer's own
+cancellation refund, or charged to the studio's payout when the refund is not the customer's fault
+(studio declined, no answer in 24 hours, time taken after a late payment, admin cancels for the studio).
+A refund that fails 10 times shows as *failed* in Admin → Bookings for manual follow-up.
