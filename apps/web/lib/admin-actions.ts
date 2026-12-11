@@ -497,3 +497,29 @@ export async function adminCancelBookingAction(f: FormData) {
     });
   });
 }
+
+// ---------------------------------------------------------------- payouts and reviews
+
+export async function calculatePayoutsAction(f: FormData) {
+  const week = str(f, 'week');
+  await finish(`/admin/payouts?week=${encodeURIComponent(week)}`, 'Payouts calculated for the week', () =>
+    api('/api/admin/payouts/calculate', { method: 'POST', body: { week } }),
+  );
+}
+
+export async function markPayoutPaidAction(f: FormData) {
+  const payoutId = id(f);
+  const week = str(f, 'week');
+  await finish(`/admin/payouts?week=${encodeURIComponent(week)}`, 'Marked as paid', () =>
+    api(`/api/admin/payouts/${payoutId}/paid`, { method: 'POST', body: { reference: str(f, 'reference') } }),
+  );
+}
+
+export async function reviewVisibilityAction(f: FormData) {
+  const reviewId = id(f);
+  const hide = str(f, 'action') === 'hide';
+  const back = str(f, 'back').startsWith('/admin/reviews') ? str(f, 'back') : '/admin/reviews';
+  await finish(back, hide ? 'Review hidden' : 'Review shown again', () =>
+    api(`/api/admin/reviews/${reviewId}/${hide ? 'hide' : 'unhide'}`, { method: 'POST', body: hide ? { reason: str(f, 'reason') } : undefined }),
+  );
+}

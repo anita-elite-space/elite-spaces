@@ -14,6 +14,7 @@ const MENU = [
   { href: '/owner/bookings', label: 'Bookings', icon: '📅' },
   { href: '/owner/calendar', label: 'Calendar', icon: '🗓️' },
   { href: '/owner/studios', label: 'My studios', icon: '🏢' },
+  { href: '/owner/reviews', label: 'Reviews', icon: '⭐' },
   { href: '/owner/earnings', label: 'Earnings', icon: '💰' },
 ];
 

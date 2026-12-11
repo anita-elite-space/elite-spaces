@@ -472,3 +472,18 @@ export async function cancelPaidBookingAction(f: FormData) {
   }
   redirect(target);
 }
+
+// ---------------------------------------------------------------- reviews
+
+export async function createReviewAction(f: FormData) {
+  const bookingId = field(f, 'bookingId');
+  if (!/^[0-9a-f-]{36}$/i.test(bookingId)) redirect('/bookings');
+  let target = `/bookings/${bookingId}?ok=${encodeURIComponent('Thank you for your review!')}`;
+  try {
+    await api('/api/reviews', { method: 'POST', body: { bookingId, rating: Number(field(f, 'rating')), comment: field(f, 'comment') || undefined } });
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = `/bookings/${bookingId}/review?error=${encodeURIComponent(err.message)}`;
+  }
+  redirect(target);
+}

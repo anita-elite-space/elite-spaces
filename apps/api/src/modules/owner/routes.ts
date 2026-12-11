@@ -19,6 +19,8 @@ import {
 } from './schema';
 import * as owner from './service';
 import * as photos from './photos';
+import * as reviews from '../reviews/service';
+import * as payouts from '../payouts/service';
 import { MAX_IMAGE_BYTES, MAX_SPACE_PHOTOS } from '@elite/shared';
 import { uploadLimiter } from '../../middleware/rateLimit';
 import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/uploads';
@@ -134,4 +136,13 @@ ownerRoutes.post('/bookings/:id/approve', asyncHandler(async (req, res) => {
 
 ownerRoutes.post('/bookings/:id/decline', validateBody(declineSchema), asyncHandler(async (req, res) => {
   res.json(await owner.declineBooking(req.user!.id, bookingId(req.params.id), req.body.reason));
+}));
+
+ownerRoutes.get('/reviews', asyncHandler(async (req, res) => {
+  res.json({ items: await reviews.ownerReviews(req.user!.id) });
+}));
+
+// Earnings: weekly net payouts and booking counts only (never the customer price).
+ownerRoutes.get('/payouts', asyncHandler(async (req, res) => {
+  res.json({ items: await payouts.ownerPayouts(req.user!.id) });
 }));

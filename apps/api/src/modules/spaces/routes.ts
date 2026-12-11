@@ -6,6 +6,7 @@ import { getAvailability, getSpace, searchSpaces } from './service';
 import { optionalAuth } from '../../middleware/auth';
 import { sendStoredFile } from '../../utils/sendStoredFile';
 import { photoFile } from '../owner/photos';
+import { spaceReviews } from '../reviews/service';
 
 export const spaceRoutes = Router();
 
@@ -32,6 +33,14 @@ spaceRoutes.get(
     if (!/^\d{1,15}$/.test(req.params.photoId) || !Number.isSafeInteger(photoId)) throw new HttpError(404, 'Photo not found', 'photo_not_found');
     const file = await photoFile(photoId, req.user);
     await sendStoredFile(req, res, file, file.isPublic ? 'public, max-age=86400' : 'private, no-store');
+  }),
+);
+
+// GET /api/spaces/:idOrSlug/reviews -> visible reviews of a live studio (first names only)
+spaceRoutes.get(
+  '/:idOrSlug/reviews',
+  asyncHandler(async (req, res) => {
+    res.json({ items: await spaceReviews(parseRef(req.params.idOrSlug)) });
   }),
 );
 

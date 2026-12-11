@@ -57,6 +57,9 @@ export const MAX_EMERGENCY_CONTACTS = 3;
 export const OWNER_RESPONSE_HOURS = 24;
 export const OWNER_RESPONSE_BEFORE_START_HOURS = 2;
 export const OWNER_BOOKING_TABS = ['requests', 'upcoming', 'past', 'cancelled'] as const;
+/** Reviews: one per completed booking, within this many days of the end. */
+export const REVIEW_WINDOW_DAYS = 30;
+export const REVIEW_COMMENT_MAX = 1000;
 /** Customer care chat (Help & support). Replies come during CONCIERGE_HOURS. */
 export const SUPPORT_TOPICS = ['booking', 'refund', 'talent', 'studio', 'account', 'other'] as const;
 export const SUPPORT_STATUSES = ['open', 'closed'] as const;

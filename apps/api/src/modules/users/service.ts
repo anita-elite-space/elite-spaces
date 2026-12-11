@@ -216,6 +216,8 @@ async function purgeOne(conn: PoolConnection, userId: number): Promise<string[]>
     'UPDATE match_requests SET venue = NULL, style = NULL, mood = NULL, notes = NULL, customer_comment = NULL WHERE user_id = ?',
     [userId],
   );
+  // Review comments are personal text: removed (the star rating stays, shown as "Former customer").
+  await conn.execute('UPDATE reviews SET comment = NULL WHERE renter_id = ?', [userId]);
   // Customer care chats (messages are removed with them, ON DELETE CASCADE).
   await conn.execute('DELETE FROM support_conversations WHERE user_id = ?', [userId]);
   await conn.execute('DELETE FROM showcase_likes WHERE user_id = ?', [userId]);

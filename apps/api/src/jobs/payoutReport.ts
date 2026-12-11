@@ -1,2 +1,2 @@
-// Weekly report per owner: gross, commission, net. Studios are paid by bank transfer during the pilot.
-export async function buildPayoutReport() {}
+// Monday 02:30 UTC (8 am India time): calculate last week's owner payouts. See modules/payouts/service.ts.
+export { buildPayoutReport } from '../modules/payouts/service';

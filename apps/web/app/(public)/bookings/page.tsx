@@ -5,6 +5,7 @@ import type { BookingView } from '@elite/shared';
 import { api, getMe } from '@/lib/api';
 import { istDate, istTime, minutesLabel, rupees } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
+import { Stars } from '@/components/Stars';
 import { CancelHoldButton } from '@/components/HoldActions';
 
 export const metadata: Metadata = { title: 'My bookings' };
@@ -33,6 +34,8 @@ export default async function BookingsPage() {
             <span className="price">{rupees(b.amountPaise)}</span>
             <StatusBadge status={b.status} />
             {b.status === 'held' && <CancelHoldButton bookingId={b.id} small />}
+            {b.canReview && <Link href={`/bookings/${b.id}/review`} className="btn btn-small">⭐ Rate your session</Link>}
+            {b.reviewRating !== null && <Stars rating={b.reviewRating} />}
           </div>
         </div>
       ))}

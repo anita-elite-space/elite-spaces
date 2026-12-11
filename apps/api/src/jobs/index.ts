@@ -1,5 +1,6 @@
 import cron from 'node-cron';
 import { expireHolds } from './expireHolds';
+import { completeBookings } from './completeBookings';
 import { sendReminders } from './sendReminders';
 import { buildPayoutReport } from './payoutReport';
 import { purgeDueAccounts } from '../modules/users/service';
@@ -9,7 +10,9 @@ import { processRefunds } from '../modules/payments/service';
 export function startJobs() {
   cron.schedule('* * * * *', () => void expireHolds());          // every minute
   cron.schedule('*/15 * * * *', () => void sendReminders());     // every 15 minutes
-  cron.schedule('30 2 * * 1', () => void buildPayoutReport());   // Monday 02:30 UTC
+  // Paid bookings whose end time has passed become 'completed' (reviews and payouts use them).
+  cron.schedule('*/15 * * * *', () => void completeBookings().catch((err) => console.error('[complete] failed', err)));
+  cron.schedule('30 2 * * 1', () => void buildPayoutReport().catch((err) => console.error('[payouts] failed', err))); // Monday 8 am IST
   // Booking requests the studio did not answer in time are declined (and marked for refund).
   cron.schedule('*/5 * * * *', () => void autoDeclineOverdue().catch((err) => console.error('[auto-decline] failed', err)));
   // Refunds: create them for declined requests, send pending ones to Razorpay (safe to retry).

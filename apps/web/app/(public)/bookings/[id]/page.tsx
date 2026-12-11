@@ -7,6 +7,7 @@ import { istDate, istTime, minutesLabel, rupees } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
 import { CancelHoldButton, Countdown } from '@/components/HoldActions';
 import { PayButton } from '@/components/PayButton';
+import { Stars } from '@/components/Stars';
 
 export const metadata: Metadata = { title: 'Booking' };
 
@@ -77,6 +78,14 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           </p>
         ) : null}
         {refundText && <p className={`alert ${b.refund?.status === 'processed' ? 'alert-ok' : 'alert-info'}`} style={{ margin: 0 }}>{refundText}{b.refund && b.refund.feeChargedTo === 'customer' && b.refund.feePaise > 0 ? ` (Razorpay's payment fee of ${rupees(b.refund.feePaise)} is not refundable.)` : ''}</p>}
+        {b.canReview && (
+          <div className="alert alert-info row" style={{ margin: 0 }}>
+            <span>How was your session? Your review helps other creators.</span>
+            <span className="spacer" />
+            <Link href={`/bookings/${b.id}/review`} className="btn btn-small">⭐ Rate your session</Link>
+          </div>
+        )}
+        {b.reviewRating !== null && <p className="faint" style={{ margin: 0 }}>Your review: <Stars rating={b.reviewRating} /> Thank you!</p>}
         {canCancel && (
           <div className="row">
             <span className="spacer" />

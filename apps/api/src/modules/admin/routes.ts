@@ -48,6 +48,10 @@ import * as safety from '../safety/service';
 import * as safetyBasics from '../talent/safetyBasics';
 import * as spacePhotos from '../owner/photos';
 import * as payments from '../payments/service';
+import * as reviews from '../reviews/service';
+import * as payouts from '../payouts/service';
+import { calculateSchema, markPaidSchema, weekQuerySchema } from '../payouts/schema';
+import { adminReviewsQuerySchema, hideReviewSchema } from '../reviews/schema';
 import { adminBookingsQuerySchema, adminCancelSchema } from '../payments/schema';
 import * as support from '../support/service';
 import { adminSupportQuerySchema, afterQuerySchema, messageSchema } from '../support/schema';
@@ -411,6 +415,45 @@ adminRoutes.post('/bookings/:id/cancel', can('payments.manage'), validateBody(ad
   const id = bookingRef(req.params.id);
   await payments.adminCancel(me(req), id, req.body);
   res.json(await payments.adminGetBooking(id));
+}));
+
+// ---------------------------------------------------------------- weekly owner payouts (payments.manage)
+
+adminRoutes.get('/payouts', can('payments.manage'), asyncHandler(async (req, res) => {
+  const week = weekQuerySchema.parse(req.query).week ?? payouts.lastWeekMonday();
+  res.json({ week, weeks: await payouts.payoutWeeks(), items: await payouts.adminPayouts(payouts.mondayOf(week)) });
+}));
+
+adminRoutes.post('/payouts/calculate', can('payments.manage'), validateBody(calculateSchema), asyncHandler(async (req, res) => {
+  res.json({ items: await payouts.calculateWeek(req.body.week, me(req)) });
+}));
+
+adminRoutes.post('/payouts/:id/paid', can('payments.manage'), validateBody(markPaidSchema), asyncHandler(async (req, res) => {
+  res.json(await payouts.markPaid(me(req), parseId(req.params.id, 'Payout'), req.body.reference));
+}));
+
+adminRoutes.get('/payouts/export.csv', can('payments.manage'), asyncHandler(async (req, res) => {
+  const week = payouts.mondayOf(weekQuerySchema.parse(req.query).week ?? payouts.lastWeekMonday());
+  res.setHeader('content-type', 'text/csv; charset=utf-8');
+  res.setHeader('content-disposition', `attachment; filename="elite-spaces-payouts-${week}.csv"`);
+  res.setHeader('cache-control', 'no-store, private');
+  res.send(await payouts.payoutsCsv(week));
+}));
+
+// ---------------------------------------------------------------- reviews (studios.review)
+
+adminRoutes.get('/reviews', can('studios.review', 'studios.manage'), asyncHandler(async (req, res) => {
+  res.json({ items: await reviews.adminReviews(adminReviewsQuerySchema.parse(req.query).hidden) });
+}));
+
+adminRoutes.post('/reviews/:id/hide', can('studios.review', 'studios.manage'), validateBody(hideReviewSchema), asyncHandler(async (req, res) => {
+  await reviews.setHidden(me(req), parseId(req.params.id, 'Review'), true, req.body.reason);
+  res.json({ ok: true });
+}));
+
+adminRoutes.post('/reviews/:id/unhide', can('studios.review', 'studios.manage'), asyncHandler(async (req, res) => {
+  await reviews.setHidden(me(req), parseId(req.params.id, 'Review'), false);
+  res.json({ ok: true });
 }));
 
 // ---------------------------------------------------------------- admins (super admin)

@@ -103,6 +103,10 @@ export interface BookingView {
   paidAt: string | null;
   /** Refund for a paid booking that was cancelled (customer and admin views only). */
   refund: BookingRefund | null;
+  /** The customer's stars for this booking, if they reviewed it. */
+  reviewRating: number | null;
+  /** Completed, not reviewed yet, and still within the review window. */
+  canReview: boolean;
 }
 
 export interface BookingRefund {
@@ -609,4 +613,50 @@ export interface AdminBooking extends BookingView {
   cancelledBy: 'renter' | 'owner' | 'admin' | 'system' | null;
   cancelReason: string | null;
   payment: { orderId: string; paymentId: string | null; status: 'created' | 'paid' | 'failed' | 'refunded'; feePaise: number | null; method: string | null } | null;
+}
+
+// ---------------------------------------------------------------- reviews
+
+/** A public review: first name only (never the surname or contact). */
+export interface Review {
+  id: number;
+  firstName: string | null;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface OwnerReview extends Review {
+  spaceId: number;
+  spaceName: string;
+}
+
+export interface AdminReview extends OwnerReview {
+  customer: { id: number; name: string | null };
+  hidden: boolean;
+  hiddenReason: string | null;
+}
+
+// ---------------------------------------------------------------- payouts
+
+/** What an owner sees: only the weekly net payout and how many bookings it covers (never the customer price). */
+export interface OwnerPayout {
+  id: number;
+  periodStart: string;
+  periodEnd: string;
+  bookingCount: number;
+  netPaise: number;
+  status: 'pending' | 'paid';
+  paidAt: string | null;
+  bankReference: string | null;
+}
+
+/** Admin → Payouts: the full calculation for one owner and week. */
+export interface AdminPayout extends OwnerPayout {
+  owner: { id: number; name: string | null; phone: string };
+  grossPaise: number;
+  commissionPaise: number;
+  /** Razorpay fees charged to the studio this week. */
+  feesPaise: number;
+  calculatedAt: string;
 }

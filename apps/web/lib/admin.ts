@@ -32,6 +32,8 @@ export const ADMIN_MENU: MenuItem[] = [
   { href: '/admin/areas', label: 'Areas', icon: '📍', anyOf: ['areas.manage'] },
   { href: '/admin/owners', label: 'Owners', icon: '👤', anyOf: ['owners.manage', 'studios.manage'] },
   { href: '/admin/bookings', label: 'Bookings', icon: '💳', anyOf: ['payments.manage'] },
+  { href: '/admin/payouts', label: 'Payouts', icon: '🏦', anyOf: ['payments.manage'] },
+  { href: '/admin/reviews', label: 'Reviews', icon: '⭐', anyOf: ['studios.review', 'studios.manage'] },
   { href: '/admin/talent', label: 'Talent', icon: '🌟', anyOf: ['talent.manage'] },
   { href: '/admin/matches', label: 'Match requests', icon: '🎯', anyOf: ['talent.manage'] },
   { href: '/admin/gigs', label: 'Gigs', icon: '📋', anyOf: ['talent.manage'] },

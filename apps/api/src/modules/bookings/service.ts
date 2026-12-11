@@ -5,6 +5,7 @@ import {
   BOOKING_WINDOW_DAYS,
   COMMISSION_PERCENT,
   HOLD_MINUTES,
+  REVIEW_WINDOW_DAYS,
   MAX_ACTIVE_HOLDS_PER_USER,
   type BookingView,
 } from '@elite/shared';
@@ -144,7 +145,10 @@ export const BOOKING_COLUMNS = `
   CASE WHEN b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP() THEN 'cancelled' ELSE b.status END AS status,
   (SELECT p.captured_at FROM payments p WHERE p.booking_id = b.id AND p.status IN ('paid', 'refunded') ORDER BY p.id DESC LIMIT 1) AS paid_at,
   (SELECT JSON_OBJECT('amount', r.amount_paise, 'fee', r.fee_paise, 'feeTo', r.fee_charged_to, 'status', r.status)
-     FROM refunds r WHERE r.booking_id = b.id ORDER BY r.id DESC LIMIT 1) AS refund_json`;
+     FROM refunds r WHERE r.booking_id = b.id ORDER BY r.id DESC LIMIT 1) AS refund_json,
+  (SELECT rv.rating FROM reviews rv WHERE rv.booking_id = b.id) AS review_rating,
+  (b.status = 'completed' AND b.ends_at > UTC_TIMESTAMP() - INTERVAL ${REVIEW_WINDOW_DAYS} DAY
+     AND NOT EXISTS (SELECT 1 FROM reviews rv2 WHERE rv2.booking_id = b.id)) AS can_review`;
 
 /** Short, readable code from the booking's public id, shown to the customer and the studio. */
 export const bookingCode = (publicId: string) => `ES-${publicId.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
@@ -164,6 +168,8 @@ export function toView(r: RowDataPacket): BookingView {
     code: bookingCode(r.public_id),
     paidAt: r.paid_at ? (r.paid_at as Date).toISOString() : null,
     refund: parseRefund(r.refund_json),
+    reviewRating: r.review_rating === null || r.review_rating === undefined ? null : Number(r.review_rating),
+    canReview: Boolean(Number(r.can_review)),
   };
 }
 

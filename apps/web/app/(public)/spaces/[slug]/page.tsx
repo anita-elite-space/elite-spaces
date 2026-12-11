@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import type { SpaceDetail } from '@elite/shared';
+import type { Review, SpaceDetail } from '@elite/shared';
+import { Stars } from '@/components/Stars';
 import { api, ApiError, getMe } from '@/lib/api';
 import { istToday, minutesLabel, rupees, SPACE_TYPE_EMOJI, SPACE_TYPE_LABELS } from '@/lib/format';
 import { BookingPicker } from '@/components/BookingPicker';
@@ -28,7 +29,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function SpacePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [space, me] = await Promise.all([loadSpace(slug), getMe()]);
+  const [space, me, reviews] = await Promise.all([
+    loadSpace(slug),
+    getMe(),
+    api<{ items: Review[] }>(`/api/spaces/${encodeURIComponent(slug)}/reviews`, { auth: false }).then((r) => r.items).catch(() => [] as Review[]),
+  ]);
   const [cover, ...rest] = space.photos;
 
   return (
@@ -115,6 +120,26 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
               <li>{space.instantBook ? 'Instant book: confirmed as soon as you pay' : 'Request to book: the studio confirms your request'}</li>
               <li>Cancellation: {POLICY_TEXT[space.cancellationPolicy]}</li>
             </ul>
+          </section>
+
+          <section id="reviews">
+            <h2>Reviews{space.ratingCount > 0 && <span className="faint" style={{ fontWeight: 600, fontSize: '1rem' }}> · ★ {space.ratingAvg?.toFixed(1)} from {space.ratingCount}</span>}</h2>
+            {reviews.length === 0 ? (
+              <p className="muted" style={{ margin: 0 }}>No reviews yet. Reviews come from customers after their booking.</p>
+            ) : (
+              <div className="review-list">
+                {reviews.map((r) => (
+                  <article key={r.id} className="review-item">
+                    <header>
+                      <strong>{r.firstName ?? 'Former customer'}</strong>
+                      <Stars rating={r.rating} />
+                      <span className="faint">{new Date(r.createdAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}</span>
+                    </header>
+                    {r.comment && <p>{r.comment}</p>}
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
         </div>
 
