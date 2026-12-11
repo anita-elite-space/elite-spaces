@@ -597,8 +597,9 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.025em; }
 .city-text { opacity: 0.9; font-size: 0.95rem; }
 .city-card .activity-go { color: #fff; }
 .city-pune { background: linear-gradient(135deg, #6d28d9 0%, #c026d3 100%); }
-.city-mumbai { background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%); }
-.city-blr { background: linear-gradient(135deg, #059669 0%, #84cc16 120%); }
+.city-soon { background: var(--brand-soft); color: var(--brand); box-shadow: none; border: 2px dashed rgb(109 40 217 / 0.25); }
+.city-soon:hover { transform: none; box-shadow: none; }
+.city-soon::after { display: none; }
 .city-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-weight: 700; font-size: 0.85rem; white-space: nowrap; }
 
 /* ================================================================ Talent search */

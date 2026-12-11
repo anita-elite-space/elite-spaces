@@ -1,3 +1,4 @@
+import { CityField } from '@/components/CityField';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { ENQUIRY_EVENT_TYPES, MATCH_RESPONSE_HOURS, TALENT_CATEGORIES, TALENT_CITIES } from '@elite/shared';
@@ -82,12 +83,7 @@ export default async function GetMatchedPage({ searchParams }: { searchParams: P
                   {DURATIONS.map((m) => <option key={m} value={m}>{minutesLabel(m)}</option>)}
                 </select>
               </div>
-              <div className="field">
-                <label htmlFor="city">City</label>
-                <select id="city" name="city" defaultValue="Pune">
-                  {TALENT_CITIES.map((c) => <option key={c}>{c}</option>)}
-                </select>
-              </div>
+              <CityField id="city" cities={TALENT_CITIES} />
               <div className="field">
                 <label htmlFor="guests">Guests (optional)</label>
                 <input id="guests" name="guests" type="number" min={1} max={100000} placeholder="150" />

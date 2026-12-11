@@ -1,3 +1,4 @@
+import { CityField } from '@/components/CityField';
 import { CITIES, type AdminLocality } from '@elite/shared';
 import { Flash } from '@/components/admin/Flash';
 import { createAreaAction, toggleAreaAction, updateAreaAction } from '@/lib/admin-actions';
@@ -24,12 +25,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
           <label htmlFor="new-name">New area</label>
           <input id="new-name" name="name" required minLength={2} maxLength={120} placeholder="Andheri West" />
         </div>
-        <div className="field" style={{ maxWidth: 200 }}>
-          <label htmlFor="new-city">City</label>
-          <select id="new-city" name="city" defaultValue="Pune">
-            {CITIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </div>
+        <CityField id="new-city" cities={CITIES} />
         <div className="field" style={{ maxWidth: 140 }}>
           <label htmlFor="new-sort">Order</label>
           <input id="new-sort" name="sortOrder" type="number" min={0} max={1000} defaultValue={0} />

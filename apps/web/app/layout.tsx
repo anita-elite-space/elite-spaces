@@ -7,7 +7,7 @@ const font = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['400', '500', '600
 
 export const metadata: Metadata = {
   title: { default: 'Elite Spaces: book creative studios by the hour', template: '%s · Elite Spaces' },
-  description: 'Find your space. Unleash your talent. Book dance, music, podcast, photo and fitness studios by the hour in Pune, Mumbai and Bengaluru.',
+  description: 'Find your space. Unleash your talent. Book dance, music, podcast, photo and fitness studios by the hour in Pune.',
 };
 
 // The public site and the admin console each have their own layout (header/menu).

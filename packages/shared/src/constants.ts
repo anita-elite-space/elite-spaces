@@ -4,8 +4,12 @@ export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const
 export const LANGUAGES = ['en', 'hi', 'mr'] as const;
 /** Days between asking to delete an account and the data being removed. Signing in during this time cancels it. */
 export const ACCOUNT_DELETION_GRACE_DAYS = 14;
-/** Cities we list studios in. Adding a city here also needs its areas added in Admin → Areas. */
-export const CITIES = ['Pune', 'Mumbai', 'Bengaluru'] as const;
+/**
+ * Cities we list studios in. Pune only for now; Mumbai and Bengaluru come later.
+ * Adding a city here also needs its areas added in Admin → Areas. Forms show a city
+ * dropdown and "cities you can travel to" again on their own once there is more than one.
+ */
+export const CITIES = ['Pune'] as const;
 
 export const SPACE_STATUSES = ['draft', 'pending_review', 'verified', 'suspended'] as const;
 

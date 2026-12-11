@@ -1,6 +1,6 @@
 # Elite Spaces
 
-Booking marketplace for creative spaces (dance, music, podcast, photo, fitness, workshops) in Pune, Mumbai and Bengaluru. Tagline: "Find your space. Unleash your talent." First space: Elite Motion Studio (EMS). The builder is one full-stack developer working solo.
+Booking marketplace for creative spaces (dance, music, podcast, photo, fitness, workshops), starting in Pune only (Mumbai and Bengaluru later). Tagline: "Find your space. Unleash your talent." First space: Elite Motion Studio (EMS). The builder is one full-stack developer working solo.
 
 ## Stack
 - Mobile: React Native with Expo, TypeScript, Expo Router (`apps/mobile`)
@@ -79,7 +79,7 @@ held, awaiting_owner, confirmed, completed, cancelled, refunded, no_show. Hold l
 - Keep the UI clean and white with dark ink text, as in the app mockup: Home, Explore, Bookings, Profile tabs.
 
 ## Business assumptions (confirm before launch)
-- Studio cities: Pune, Mumbai and Bengaluru. Elite Talent launches in Pune only; other cities later (fixed list `CITIES` in `@elite/shared`). Areas are added per city in Admin → Areas; a studio must use an active area of its own city. Pilot size: 5 to 10 studios.
+- Cities: Pune only for now, for studios and Elite Talent; Mumbai and Bengaluru come later (fixed lists `CITIES` and `TALENT_CITIES` in `@elite/shared`; forms hide the city dropdown and "Also travel to" while there is one city). Areas are added per city in Admin → Areas; a studio must use an active area of its own city. Pilot size: 5 to 10 studios.
 - Commission: about 15 percent of each studio booking (assumption used for the plan). Talent bookings: 20 percent, see the talent rules.
 - Studios are paid weekly by bank transfer during the pilot; automatic splits (Razorpay Route) come after the pilot.
 - Sample prices in the mockup: Elite Motion Studio 600 rupees an hour, Podcast and Creator Studio 800 rupees an hour.

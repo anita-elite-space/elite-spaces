@@ -1,3 +1,4 @@
+import { CityField } from '@/components/CityField';
 import { CITIES, EVENT_TYPES, MAX_TEAM_SIZE, TALENT_CATEGORIES, TALENT_CITIES, type MyTalentProfile } from '@elite/shared';
 import { saveMyTalentAction } from '@/lib/actions';
 import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, paiseToRupeesInput, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
@@ -109,18 +110,14 @@ export function TalentSelfForm({ profile }: { profile: MyTalentProfile | null })
             </div>
           </fieldset>
           <div className="form-grid">
-            <div className="field">
-              <label htmlFor="city">Base city</label>
-              <select id="city" name="city" defaultValue={p?.city ?? 'Pune'}>
-                {TALENT_CITIES.map((c) => <option key={c}>{c}</option>)}
-              </select>
-            </div>
+            <CityField id="city" label="Base city" cities={TALENT_CITIES} defaultValue={p?.city} />
             <div className="field">
               <label htmlFor="teamSize">Team size (1 = solo)</label>
               <input id="teamSize" name="teamSize" type="number" min={1} max={MAX_TEAM_SIZE} defaultValue={p?.teamSize ?? 1} />
             </div>
           </div>
-          <fieldset className="plain-fieldset">
+          {/* Hidden while Pune is the only city; comes back when CITIES has more. */}
+          {CITIES.length > 1 && <fieldset className="plain-fieldset">
             <label>Also travel to</label>
             <div className="row">
               {CITIES.filter((c) => c !== (p?.city ?? 'Pune')).map((c) => (
@@ -130,7 +127,7 @@ export function TalentSelfForm({ profile }: { profile: MyTalentProfile | null })
                 </label>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
         </section>
 
         <section className="card stack">

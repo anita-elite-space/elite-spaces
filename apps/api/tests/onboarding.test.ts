@@ -26,7 +26,7 @@ const mine = {
   bio: 'Trained for 8 years. Performed at 120+ events. Number of dancers in my crew: 4.',
   styles: 'Contemporary, hip-hop, Bollywood',
   languages: 'Marathi, Hindi, English',
-  travelCities: ['Mumbai'],
+  travelCities: [],
   eventTypes: ['stage_show', 'film_shoot'],
   startingPricePaise: 1_000_000,
   priceMaxPaise: 3_000_000,
@@ -74,7 +74,9 @@ describe('talent self-onboarding', () => {
     assert.equal(profile.status, 'draft');
     assert.equal(profile.canEdit, true);
     assert.equal(profile.teamSize, 4);
-    assert.deepEqual(profile.travelCities, ['Mumbai']);
+    assert.deepEqual(profile.travelCities, []);
+    // Pune only for now: other cities are refused.
+    assert.equal((await send(ctx, 'PATCH', '/api/talent/me', { travelCities: ['Mumbai'] }, user.auth)).status, 400);
     assert.ok(!profile.slug.includes('patwardhan'));
 
     const again = await post(ctx, '/api/talent/me', mine, user.auth);

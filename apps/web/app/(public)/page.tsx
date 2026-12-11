@@ -17,11 +17,7 @@ const ACTIVITY_TEXT: Record<string, string> = {
   workshop: 'Rooms for classes and meetups',
 };
 
-const CITY_CARDS = [
-  { city: 'Pune', icon: '🏰', text: 'Where Elite Spaces began', tone: 'city-pune' },
-  { city: 'Mumbai', icon: '🌊', text: 'Studios across the city of dreams', tone: 'city-mumbai' },
-  { city: 'Bengaluru', icon: '🌳', text: 'Creative spaces in the garden city', tone: 'city-blr' },
-];
+const CITY_CARDS = [{ city: 'Pune', icon: '🏰', text: 'Where Elite Spaces began', tone: 'city-pune' }];
 
 const STEPS = [
   { icon: '🔎', title: 'Find', text: 'Search studios by area, activity, date and time. See live availability.' },
@@ -33,7 +29,7 @@ const PERKS = [
   { icon: '⚡', text: 'Live availability' },
   { icon: '⏱️', text: '10-minute slot hold' },
   { icon: '✅', text: 'Verified studios' },
-  { icon: '📍', text: 'Pune · Mumbai · Bengaluru' },
+  { icon: '📍', text: 'Now in Pune' },
 ];
 
 export default async function HomePage() {
@@ -52,7 +48,7 @@ export default async function HomePage() {
         <div className="hero-glow g3" aria-hidden />
         <div className="container hero-grid">
           <div className="stack hero-copy" style={{ gap: 22 }}>
-            <span className="eyebrow-x">✨ Creative studios by the hour in Pune, Mumbai and Bengaluru</span>
+            <span className="eyebrow-x">✨ Creative studios by the hour in Pune</span>
             <h1 className="hero-title">
               Find your space.
               <br />
@@ -86,8 +82,8 @@ export default async function HomePage() {
       <section className="section-x" style={{ paddingBottom: 0 }}>
         <div className="container">
           <div className="section-head">
-            <span className="kicker">Choose your city</span>
-            <h2>Now in three cities</h2>
+            <span className="kicker">Where we are</span>
+            <h2>Now in Pune</h2>
           </div>
           <div className="city-grid">
             {CITY_CARDS.map((c) => (
@@ -98,6 +94,11 @@ export default async function HomePage() {
                 <span className="activity-go" aria-hidden>→</span>
               </Link>
             ))}
+            <div className="city-card city-soon">
+              <span className="city-emoji" aria-hidden>🗺️</span>
+              <strong>More cities coming soon</strong>
+              <span className="city-text">We are starting in Pune and will grow from here.</span>
+            </div>
           </div>
         </div>
       </section>

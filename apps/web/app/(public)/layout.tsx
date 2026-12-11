@@ -53,7 +53,7 @@ export default async function PublicLayout({ children }: { children: React.React
           <div className="stack" style={{ gap: 8 }}>
             <Logo className="footer-brand" />
             <p className="footer-tag">Find your space. Unleash your talent.</p>
-            <p className="footer-small">Creative studios by the hour in Pune, Mumbai and Bengaluru.</p>
+            <p className="footer-small">Creative studios by the hour in Pune. More cities coming soon.</p>
           </div>
           <div className="stack" style={{ gap: 6 }}>
             <strong className="footer-head">Explore</strong>

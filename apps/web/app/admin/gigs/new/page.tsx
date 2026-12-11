@@ -1,3 +1,4 @@
+import { CityField } from '@/components/CityField';
 import Link from 'next/link';
 import { CITIES, ENQUIRY_EVENT_TYPES, TALENT_CATEGORIES, type AdminMatchRequest } from '@elite/shared';
 import { Flash } from '@/components/admin/Flash';
@@ -69,12 +70,7 @@ export default async function NewGigPage({ searchParams }: { searchParams: Promi
               {DURATIONS.map((m) => <option key={m} value={m}>{minutesLabel(m)}</option>)}
             </select>
           </div>
-          <div className="field">
-            <label htmlFor="city">City</label>
-            <select id="city" name="city" defaultValue={match?.city ?? 'Pune'}>
-              {CITIES.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </div>
+          <CityField id="city" cities={CITIES} defaultValue={match?.city} />
           <div className="field">
             <label htmlFor="area">Area (never the exact address)</label>
             <input id="area" name="area" maxLength={120} placeholder="e.g. Baner" />

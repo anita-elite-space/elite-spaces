@@ -42,7 +42,7 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
       <div className="container stack" style={{ gap: 18, position: 'relative' }}>
         <span className="eyebrow-x">🔎 Explore</span>
         <h1 className="page-hero-title">
-          Studios in <span className="grad-text">{values.city ?? 'Pune, Mumbai and Bengaluru'}</span>
+          Studios in <span className="grad-text">{values.city ?? 'Pune'}</span>
         </h1>
         <SearchForm values={values as SearchValues} />
       </div>

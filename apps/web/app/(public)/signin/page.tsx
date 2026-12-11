@@ -20,7 +20,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             <h2>
               Your stage is <span className="grad-text">waiting.</span>
             </h2>
-            <p>Book dance floors, jam rooms, podcast booths and photo studios in Pune, Mumbai and Bengaluru.</p>
+            <p>Book dance floors, jam rooms, podcast booths and photo studios in Pune.</p>
             <div className="auth-emojis" aria-hidden>💃 🎸 🎙️ 📸 🏋️</div>
           </div>
         </div>

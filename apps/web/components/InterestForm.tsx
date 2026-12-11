@@ -1,4 +1,5 @@
 'use client';
+import { CityField } from '@/components/CityField';
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { ENQUIRY_EVENT_TYPES, TALENT_CITIES } from '@elite/shared';
@@ -107,12 +108,7 @@ export function InterestForm({ slug, talentName, signedIn, defaultEventType, pol
             {DURATIONS.map((m) => <option key={m} value={m}>{minutesLabel(m)}</option>)}
           </select>
         </div>
-        <div className="field">
-          <label htmlFor="eventCity">City</label>
-          <select id="eventCity" name="city" defaultValue="Pune">
-            {TALENT_CITIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </div>
+        <CityField id="eventCity" cities={TALENT_CITIES} />
       </div>
       <div className="field">
         <label htmlFor="venue">Venue (optional)</label>

@@ -1,3 +1,4 @@
+import { CityField } from '@/components/CityField';
 import { CITIES, EVENT_TYPES, MAX_TEAM_SIZE, TALENT_CATEGORIES, TALENT_CITIES, type AdminTalent } from '@elite/shared';
 import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, paiseToRupeesInput, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
@@ -28,13 +29,7 @@ export function TalentFields({ talent }: { talent?: AdminTalent }) {
             ))}
           </select>
         </div>
-        <div className="field">
-          <label htmlFor="city">City</label>
-          <select id="city" name="city" defaultValue={talent?.city ?? 'Pune'}>
-            {TALENT_CITIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
-          <p className="faint" style={{ margin: '4px 0 0' }}>Elite Talent launches in Pune. More cities later.</p>
-        </div>
+        <CityField id="city" cities={TALENT_CITIES} defaultValue={talent?.city} />
         <div className="field span-2">
           <label htmlFor="headline">Headline</label>
           <input id="headline" name="headline" required minLength={5} maxLength={160} defaultValue={talent?.headline} placeholder="Bollywood and sangeet choreographer" />
@@ -74,17 +69,20 @@ export function TalentFields({ talent }: { talent?: AdminTalent }) {
         <textarea id="pastEvents" name="pastEvents" rows={3} maxLength={3000} defaultValue={talent?.pastEvents ?? ''} />
       </div>
 
-      <fieldset className="plain-fieldset">
-        <label>Also travel to</label>
-        <div className="row">
-          {CITIES.filter((c) => c !== (talent?.city ?? 'Pune')).map((c) => (
-            <label key={c} className="check">
-              <input type="checkbox" name="travelCities" value={c} defaultChecked={talent?.travelCities.includes(c)} />
-              <span>{c}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {/* Hidden while Pune is the only city; comes back when CITIES has more. */}
+      {CITIES.length > 1 && (
+        <fieldset className="plain-fieldset">
+          <label>Also travel to</label>
+          <div className="row">
+            {CITIES.filter((c) => c !== (talent?.city ?? 'Pune')).map((c) => (
+              <label key={c} className="check">
+                <input type="checkbox" name="travelCities" value={c} defaultChecked={talent?.travelCities.includes(c)} />
+                <span>{c}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <fieldset className="plain-fieldset">
         <label>Events they perform at</label>

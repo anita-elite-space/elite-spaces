@@ -28,15 +28,18 @@ export async function SearchForm({ values = {} }: { values?: SearchValues }) {
   const areas = await loadAreas();
   return (
     <form action="/spaces" method="get" className="search-bar">
-      <div className="field">
-        <label htmlFor="city">City</label>
-        <select id="city" name="city" defaultValue={values.city ?? ''}>
-          <option value="">All cities</option>
-          {CITIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </div>
+      {/* With one city (Pune for now) there is nothing to choose, so the field is hidden. */}
+      {CITIES.length > 1 && (
+        <div className="field">
+          <label htmlFor="city">City</label>
+          <select id="city" name="city" defaultValue={values.city ?? ''}>
+            <option value="">All cities</option>
+            {CITIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="field">
         <label htmlFor="locality">Area</label>
         <select id="locality" name="locality" defaultValue={values.locality ?? ''}>
