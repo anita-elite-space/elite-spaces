@@ -3,11 +3,14 @@ import { expireHolds } from './expireHolds';
 import { sendReminders } from './sendReminders';
 import { buildPayoutReport } from './payoutReport';
 import { purgeDueAccounts } from '../modules/users/service';
+import { autoDeclineOverdue } from '../modules/owner/service';
 
 export function startJobs() {
   cron.schedule('* * * * *', () => void expireHolds());          // every minute
   cron.schedule('*/15 * * * *', () => void sendReminders());     // every 15 minutes
   cron.schedule('30 2 * * 1', () => void buildPayoutReport());   // Monday 02:30 UTC
+  // Booking requests the studio did not answer in time are declined (and marked for refund).
+  cron.schedule('*/5 * * * *', () => void autoDeclineOverdue().catch((err) => console.error('[auto-decline] failed', err)));
   // Accounts whose 14-day deletion grace period has ended: remove personal data and files.
   cron.schedule('17 * * * *', () => void purgeDueAccounts().catch((err) => console.error('[purge] failed', err)));
 }

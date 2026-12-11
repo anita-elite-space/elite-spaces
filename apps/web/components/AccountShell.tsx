@@ -31,6 +31,7 @@ export async function AccountShell({ children }: { children: React.ReactNode }) 
       label: 'Account',
       items: [
         { href: '/account', label: 'Profile and settings', icon: '👤' },
+        ...(me.role === 'owner' ? [{ href: '/owner', label: 'Studio dashboard', icon: '🏢' }] : []),
         ...(me.role === 'admin' ? [{ href: '/admin', label: 'Admin console', icon: '🛠️' }] : []),
       ],
     },

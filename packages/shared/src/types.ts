@@ -96,6 +96,8 @@ export interface BookingView {
   status: BookingStatus;
   holdExpiresAt: string | null;
   createdAt: string;
+  /** Short code the customer shows at the studio, e.g. ES-4K7P2A. */
+  code: string;
 }
 
 export interface Paginated<T> {
@@ -105,7 +107,8 @@ export interface Paginated<T> {
 }
 
 /** A space as its owner (or an admin) sees it, in any status. */
-export interface OwnerSpace extends SpaceDetail {
+/** A studio as its owner sees it: no price (Elite Spaces sets the price customers pay). */
+export interface OwnerSpace extends Omit<SpaceDetail, 'pricePerHourPaise'> {
   status: SpaceStatus;
   /** Admin's reason when a listing was sent back to draft. */
   reviewNote: string | null;
@@ -114,6 +117,8 @@ export interface OwnerSpace extends SpaceDetail {
 }
 
 export interface AdminSpace extends OwnerSpace {
+  /** Set by Elite Spaces; 0 until an admin sets it (a studio cannot go live without a price). */
+  pricePerHourPaise: number;
   owner: { id: number; name: string | null; phone: string };
 }
 
@@ -125,9 +130,27 @@ export interface AvailabilityBlock {
   reason: string | null;
 }
 
-/** A booking in the owner's calendar. Renter phone is withheld until payments confirm bookings. */
-export interface OwnerBooking extends BookingView {
-  renter: { name: string | null };
+/**
+ * A booking on one of the owner's studios. No amounts (owners are paid by Elite Spaces, not by customers)
+ * and no customer contact details: the studio recognises the customer by first name and booking code.
+ */
+export interface OwnerBooking extends Omit<BookingView, 'amountPaise'> {
+  /** First name only. Owners never get the customer's phone, email or surname; contact goes through Elite Spaces. */
+  renter: { firstName: string | null };
+  /** Requests only: the owner must answer before this time, or the request is declined automatically. */
+  respondBy: string | null;
+  cancelledBy: 'renter' | 'owner' | 'admin' | 'system' | null;
+  cancelReason: string | null;
+  /** The customer paid and is owed a refund (paid back in the payments step). */
+  refundDue: boolean;
+}
+
+/** Owner dashboard overview. */
+export interface OwnerDashboardSummary {
+  requests: OwnerBooking[];
+  today: OwnerBooking[];
+  next7Days: number;
+  studios: { id: number; name: string; status: SpaceStatus; instantBook: boolean; reviewNote: string | null }[];
 }
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];

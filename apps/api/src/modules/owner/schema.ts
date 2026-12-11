@@ -10,6 +10,7 @@ import {
   MIN_PRICE_PER_HOUR_PAISE,
   SLOT_MINUTES,
   SPACE_TYPES,
+  OWNER_BOOKING_TABS,
 } from '@elite/shared';
 import { hhmmToMinutes } from '../../utils/time';
 
@@ -50,6 +51,15 @@ export const spaceCreateSchema = z
 
 export const spaceUpdateSchema = z
   .object(spaceFields)
+  .partial()
+  .strict()
+  .refine((o) => Object.keys(o).length > 0, 'Nothing to update');
+
+/** Owners never send a price: Elite Spaces sets what customers pay. */
+export const ownerSpaceCreateSchema = spaceCreateSchema.omit({ pricePerHourPaise: true });
+export const ownerSpaceUpdateSchema = z
+  .object(spaceFields)
+  .omit({ pricePerHourPaise: true })
   .partial()
   .strict()
   .refine((o) => Object.keys(o).length > 0, 'Nothing to update');
@@ -125,11 +135,17 @@ export const ownerBookingsQuerySchema = z
     path: ['to'],
   });
 
+export const ownerBookingTabSchema = z.object({ tab: z.enum(OWNER_BOOKING_TABS).default('requests') });
+export const declineSchema = z.object({ reason: z.string().trim().min(3, 'Please give a short reason').max(200) }).strict();
+export type OwnerBookingTab = (typeof OWNER_BOOKING_TABS)[number];
+
 export const idParam = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 
 export type OnboardBody = z.infer<typeof onboardSchema>;
 export type SpaceCreateBody = z.infer<typeof spaceCreateSchema>;
 export type SpaceUpdateBody = z.infer<typeof spaceUpdateSchema>;
+export type OwnerSpaceCreateBody = z.infer<typeof ownerSpaceCreateSchema>;
+export type OwnerSpaceUpdateBody = z.infer<typeof ownerSpaceUpdateSchema>;
 export type HoursBody = z.infer<typeof hoursSchema>;
 export type PhotosBody = z.infer<typeof photosSchema>;
 export type EquipmentBody = z.infer<typeof equipmentSchema>;

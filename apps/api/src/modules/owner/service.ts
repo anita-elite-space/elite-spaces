@@ -2,7 +2,14 @@
 // Every query is scoped to the signed-in owner (owner_id = ?); another owner's space is a 404.
 import crypto from 'node:crypto';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { AvailabilityBlock, OwnerBooking, OwnerSpace } from '@elite/shared';
+import {
+  OWNER_RESPONSE_BEFORE_START_HOURS,
+  OWNER_RESPONSE_HOURS,
+  type AvailabilityBlock,
+  type OwnerBooking,
+  type OwnerSpace,
+  type OwnerDashboardSummary,
+} from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
@@ -15,8 +22,11 @@ import type {
   EquipmentBody,
   HoursBody,
   OwnerBookingsQuery,
+  OwnerBookingTab,
   PhotosBody,
   RulesBody,
+  OwnerSpaceCreateBody,
+  OwnerSpaceUpdateBody,
   SpaceCreateBody,
   SpaceUpdateBody,
 } from './schema';
@@ -51,9 +61,11 @@ export async function onboard(userId: number, name: string) {
 
 // ---------------------------------------------------------------- spaces
 
+/** Owners never see the price: Elite Spaces sets what customers pay. */
 async function toOwnerSpace(row: RowDataPacket): Promise<OwnerSpace> {
+  const { pricePerHourPaise: _price, ...detail } = await buildSpaceDetail(row);
   return {
-    ...(await buildSpaceDetail(row)),
+    ...detail,
     status: row.status,
     reviewNote: row.review_note,
     createdAt: (row.created_at as Date).toISOString(),
@@ -114,7 +126,9 @@ const COLUMNS: Record<keyof SpaceUpdateBody, string> = {
 };
 
 /** Creates a draft for ownerId. actorId is who did it (the owner, or an admin acting for them). */
-export async function createSpace(ownerId: number, input: SpaceCreateBody, actorId = ownerId): Promise<number> {
+export async function createSpace(ownerId: number, input: SpaceCreateBody | OwnerSpaceCreateBody, actorId = ownerId): Promise<number> {
+  // Owners do not set a price; it stays 0 until an admin sets it (the studio cannot go live before that).
+  const values: SpaceCreateBody = { ...input, pricePerHourPaise: 'pricePerHourPaise' in input ? input.pricePerHourPaise : 0 };
   return withTransaction(async (conn) => {
     await assertActiveLocality(conn, input.locality, input.city);
     const base = slugify(input.name);
@@ -124,7 +138,7 @@ export async function createSpace(ownerId: number, input: SpaceCreateBody, actor
     const [res] = await conn.execute<ResultSetHeader>(
       `INSERT INTO spaces (owner_id, slug, status, ${keys.map((k) => COLUMNS[k]).join(', ')})
        VALUES (?, ?, 'draft', ${keys.map(() => '?').join(', ')})`,
-      [ownerId, slug, ...keys.map((k) => input[k])],
+      [ownerId, slug, ...keys.map((k) => values[k])],
     );
     await audit(conn, actorId, 'space_create', 'space', res.insertId, { slug, owner_id: ownerId });
     return res.insertId;
@@ -132,7 +146,7 @@ export async function createSpace(ownerId: number, input: SpaceCreateBody, actor
 }
 
 /** Edits apply immediately, also to live (verified) listings; every change is recorded in audit_log. */
-export async function updateSpace(scope: SpaceScope, spaceId: number, patch: SpaceUpdateBody): Promise<void> {
+export async function updateSpace(scope: SpaceScope, spaceId: number, patch: SpaceUpdateBody | OwnerSpaceUpdateBody): Promise<void> {
   await withTransaction(async (conn) => {
     await scopedSpace(conn, scope, spaceId, true);
     if (patch.locality !== undefined || patch.city !== undefined) {
@@ -141,8 +155,9 @@ export async function updateSpace(scope: SpaceScope, spaceId: number, patch: Spa
       await assertActiveLocality(conn, patch.locality ?? current.locality, patch.city ?? current.city);
     }
     const keys = Object.keys(patch) as (keyof SpaceUpdateBody)[];
+    const values = patch as SpaceUpdateBody;
     await conn.execute(`UPDATE spaces SET ${keys.map((k) => `${COLUMNS[k]} = ?`).join(', ')} WHERE id = ?`, [
-      ...keys.map((k) => patch[k] ?? null),
+      ...keys.map((k) => values[k] ?? null),
       spaceId,
     ]);
     await audit(conn, scope.actorId, 'space_update', 'space', spaceId, { fields: keys });
@@ -181,8 +196,11 @@ export const replaceEquipment = (scope: SpaceScope, spaceId: number, { equipment
 export const replaceRules = (scope: SpaceScope, spaceId: number, { rules }: RulesBody) =>
   replaceList(scope, spaceId, 'space_rules', 'space_rules', ['rule_text'], rules.map((r) => [r]));
 
-/** Throws 400 listing_incomplete naming what is missing. Used for submit (owners) and publish (admins). */
-export async function assertComplete(conn: PoolConnection, s: RowDataPacket): Promise<void> {
+/**
+ * Throws 400 listing_incomplete naming what is missing. Used for submit (owners: no price needed, Elite Spaces
+ * sets it during review) and publish (admins: the price must be set).
+ */
+export async function assertComplete(conn: PoolConnection, s: RowDataPacket, requirePrice = true): Promise<void> {
   const spaceId = Number(s.id);
   const [[counts]] = await conn.query<RowDataPacket[]>(
     `SELECT (SELECT COUNT(*) FROM space_photos WHERE space_id = ?) AS photos,
@@ -194,6 +212,7 @@ export async function assertComplete(conn: PoolConnection, s: RowDataPacket): Pr
   if (!s.address) missing.push('address');
   if (Number(counts.photos) < 1) missing.push('at least one photo');
   if (Number(counts.hours) < 1) missing.push('opening hours');
+  if (requirePrice && Number(s.price_per_hour_paise) <= 0) missing.push('the price per hour');
   if (missing.length) throw new HttpError(400, `Add ${missing.join(', ')} first`, 'listing_incomplete');
 }
 
@@ -202,7 +221,7 @@ export async function submitForReview(scope: SpaceScope, spaceId: number): Promi
   await withTransaction(async (conn) => {
     const s = await scopedSpace(conn, scope, spaceId, true);
     if (s.status !== 'draft') throw new HttpError(409, 'Only a draft can be submitted for review', 'not_draft');
-    await assertComplete(conn, s);
+    await assertComplete(conn, s, false);
     await conn.execute("UPDATE spaces SET status = 'pending_review', review_note = NULL WHERE id = ?", [spaceId]);
     await audit(conn, scope.actorId, 'space_submit', 'space', spaceId);
   });
@@ -264,9 +283,30 @@ export async function deleteBlock(scope: SpaceScope, spaceId: number, blockId: n
   });
 }
 
-// ---------------------------------------------------------------- bookings (calendar)
+// ---------------------------------------------------------------- bookings
 
-/** Bookings on my spaces in a time range. Renter phone is withheld until payments confirm bookings. */
+const OWNER_BOOKING_SELECT = `
+  SELECT ${BOOKING_COLUMNS}, b.owner_respond_by, b.cancelled_by, b.cancel_reason, b.refund_due,
+         u.name AS renter_name, u.deleted_at AS renter_deleted
+    FROM bookings b
+    JOIN spaces s ON s.id = b.space_id
+    JOIN users u ON u.id = b.renter_id`;
+
+/** Owners get no amounts and no contact details: only the customer's first name and the booking code. */
+function toOwnerBooking(r: RowDataPacket): OwnerBooking {
+  const { amountPaise: _amount, ...view } = toView(r);
+  const firstName = r.renter_deleted ? null : (String(r.renter_name ?? '').trim().split(/\s+/)[0] || null);
+  return {
+    ...view,
+    renter: { firstName },
+    respondBy: view.status === 'awaiting_owner' && r.owner_respond_by ? (r.owner_respond_by as Date).toISOString() : null,
+    cancelledBy: r.cancelled_by ?? null,
+    cancelReason: r.cancel_reason ?? null,
+    refundDue: Boolean(r.refund_due),
+  };
+}
+
+/** Bookings on my spaces in a time range (calendar). */
 export async function listBookings(ownerId: number, q: OwnerBookingsQuery): Promise<OwnerBooking[]> {
   const params: unknown[] = [ownerId, q.to, q.from];
   let spaceFilter = '';
@@ -275,14 +315,134 @@ export async function listBookings(ownerId: number, q: OwnerBookingsQuery): Prom
     params.push(q.spaceId);
   }
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT ${BOOKING_COLUMNS}, u.name AS renter_name
-       FROM bookings b
-       JOIN spaces s ON s.id = b.space_id
-       JOIN users u ON u.id = b.renter_id
+    `${OWNER_BOOKING_SELECT}
       WHERE s.owner_id = ? AND b.starts_at < ? AND b.ends_at > ? ${spaceFilter}
+        AND NOT (b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP())
       ORDER BY b.starts_at
       LIMIT 500`,
     params,
   );
-  return rows.map((r) => ({ ...toView(r), renter: { name: r.renter_name } }));
+  return rows.map(toOwnerBooking);
+}
+
+const TAB_SQL: Record<OwnerBookingTab, { where: string; order: string }> = {
+  requests: { where: "b.status = 'awaiting_owner'", order: 'b.owner_respond_by ASC' },
+  upcoming: { where: "b.status = 'confirmed' AND b.ends_at > UTC_TIMESTAMP()", order: 'b.starts_at ASC' },
+  past: { where: "(b.status IN ('completed', 'no_show') OR (b.status = 'confirmed' AND b.ends_at <= UTC_TIMESTAMP()))", order: 'b.starts_at DESC' },
+  cancelled: { where: "(b.status IN ('cancelled', 'refunded') AND b.cancel_reason <> 'hold_expired')", order: 'b.starts_at DESC' },
+};
+
+/** Bookings page tabs: requests, upcoming, past, cancelled. */
+export async function listBookingsTab(ownerId: number, tab: OwnerBookingTab): Promise<OwnerBooking[]> {
+  const t = TAB_SQL[tab];
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `${OWNER_BOOKING_SELECT} WHERE s.owner_id = ? AND ${t.where} ORDER BY ${t.order} LIMIT 200`,
+    [ownerId],
+  );
+  return rows.map(toOwnerBooking);
+}
+
+/** Overview: requests waiting, today's bookings (India time), the next 7 days and each studio's status. */
+export async function summary(ownerId: number): Promise<OwnerDashboardSummary> {
+  const requests = await listBookingsTab(ownerId, 'requests');
+  const [today] = await pool.query<RowDataPacket[]>(
+    `${OWNER_BOOKING_SELECT}
+      WHERE s.owner_id = ? AND b.status IN ('confirmed', 'completed')
+        AND DATE(CONVERT_TZ(b.starts_at, '+00:00', '+05:30')) = DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+05:30'))
+      ORDER BY b.starts_at`,
+    [ownerId],
+  );
+  const [[week]] = await pool.query<RowDataPacket[]>(
+    `SELECT COUNT(*) AS n FROM bookings b JOIN spaces s ON s.id = b.space_id
+      WHERE s.owner_id = ? AND b.status = 'confirmed' AND b.starts_at > UTC_TIMESTAMP() AND b.starts_at <= UTC_TIMESTAMP() + INTERVAL 7 DAY`,
+    [ownerId],
+  );
+  const [studios] = await pool.query<RowDataPacket[]>(
+    'SELECT id, name, status, instant_book, review_note FROM spaces WHERE owner_id = ? ORDER BY name',
+    [ownerId],
+  );
+  return {
+    requests,
+    today: today.map(toOwnerBooking),
+    next7Days: Number(week.n),
+    studios: studios.map((r) => ({ id: Number(r.id), name: r.name, status: r.status, instantBook: Boolean(r.instant_book), reviewNote: r.review_note ?? null })),
+  };
+}
+
+/**
+ * When a request must be answered: 24 hours after it arrives, but never later than 2 hours before the start.
+ * Used by the payments step when a paid booking enters 'awaiting_owner'.
+ */
+export function ownerRespondBy(startsAt: Date, now = new Date()): Date {
+  const byWindow = now.getTime() + OWNER_RESPONSE_HOURS * 3_600_000;
+  const beforeStart = startsAt.getTime() - OWNER_RESPONSE_BEFORE_START_HOURS * 3_600_000;
+  return new Date(Math.max(now.getTime(), Math.min(byWindow, beforeStart)));
+}
+
+/** Locks one of my bookings that is waiting for my answer. Another owner's booking looks missing. */
+async function lockRequest(conn: PoolConnection, ownerId: number, publicId: string): Promise<RowDataPacket> {
+  const [rows] = await conn.query<RowDataPacket[]>(
+    `SELECT b.id, b.status, b.space_id, b.owner_respond_by FROM bookings b JOIN spaces s ON s.id = b.space_id
+      WHERE b.public_id = ? AND s.owner_id = ? FOR UPDATE`,
+    [publicId, ownerId],
+  );
+  const b = rows[0];
+  if (!b) throw new HttpError(404, 'Booking not found', 'booking_not_found');
+  if (b.status !== 'awaiting_owner') throw new HttpError(409, 'This booking is not waiting for your answer any more.', 'not_awaiting_owner');
+  if (b.owner_respond_by && (b.owner_respond_by as Date).getTime() <= Date.now()) {
+    throw new HttpError(409, 'The time to answer this request has passed; it is being declined automatically.', 'response_deadline_passed');
+  }
+  return b;
+}
+
+async function getOwnerBooking(ownerId: number, publicId: string): Promise<OwnerBooking> {
+  const [rows] = await pool.query<RowDataPacket[]>(`${OWNER_BOOKING_SELECT} WHERE b.public_id = ? AND s.owner_id = ?`, [publicId, ownerId]);
+  if (!rows[0]) throw new HttpError(404, 'Booking not found', 'booking_not_found');
+  return toOwnerBooking(rows[0]);
+}
+
+export async function approveBooking(ownerId: number, publicId: string): Promise<OwnerBooking> {
+  await withTransaction(async (conn) => {
+    const b = await lockRequest(conn, ownerId, publicId);
+    await conn.execute("UPDATE bookings SET status = 'confirmed', owner_respond_by = NULL WHERE id = ?", [b.id]);
+    await audit(conn, ownerId, 'owner_booking_approve', 'booking', Number(b.id));
+  });
+  return getOwnerBooking(ownerId, publicId);
+}
+
+/** Cancels a paid request: frees its time slots and marks the payment for refund. Runs in the caller's transaction. */
+async function cancelRequest(conn: PoolConnection, bookingId: number, by: 'owner' | 'system', reason: string): Promise<void> {
+  await conn.execute(
+    "UPDATE bookings SET status = 'cancelled', cancelled_by = ?, cancel_reason = ?, refund_due = 1, owner_respond_by = NULL WHERE id = ?",
+    [by, reason.slice(0, 255), bookingId],
+  );
+  await conn.execute('DELETE FROM booking_slots WHERE booking_id = ?', [bookingId]);
+}
+
+export async function declineBooking(ownerId: number, publicId: string, reason: string): Promise<OwnerBooking> {
+  await withTransaction(async (conn) => {
+    const b = await lockRequest(conn, ownerId, publicId);
+    await cancelRequest(conn, Number(b.id), 'owner', `Declined by the studio: ${reason}`);
+    await audit(conn, ownerId, 'owner_booking_decline', 'booking', Number(b.id), { reason });
+  });
+  return getOwnerBooking(ownerId, publicId);
+}
+
+/** Job (every 5 minutes): requests the owner did not answer in time are declined and marked for refund. */
+export async function autoDeclineOverdue(): Promise<number> {
+  const [due] = await pool.query<RowDataPacket[]>(
+    "SELECT id FROM bookings WHERE status = 'awaiting_owner' AND owner_respond_by IS NOT NULL AND owner_respond_by <= UTC_TIMESTAMP() LIMIT 200",
+  );
+  let count = 0;
+  for (const row of due) {
+    const done = await withTransaction(async (conn) => {
+      const [[b]] = await conn.query<RowDataPacket[]>('SELECT id, status, owner_respond_by FROM bookings WHERE id = ? FOR UPDATE', [row.id]);
+      if (!b || b.status !== 'awaiting_owner' || !b.owner_respond_by || (b.owner_respond_by as Date).getTime() > Date.now()) return false;
+      await cancelRequest(conn, Number(b.id), 'system', 'The studio did not answer in time');
+      await audit(conn, null, 'booking_auto_decline', 'booking', Number(b.id));
+      return true;
+    });
+    if (done) count += 1;
+  }
+  return count;
 }

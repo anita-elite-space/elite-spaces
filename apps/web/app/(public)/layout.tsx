@@ -67,6 +67,7 @@ export default async function PublicLayout({ children }: { children: React.React
                 <Link href="/me/reports">🚩 My reports</Link>
                 <span className="user-menu-label">Account</span>
                 <Link href="/account">👤 Profile and settings</Link>
+                {me.role === 'owner' && <Link href="/owner">🏢 Studio dashboard</Link>}
                 {me.role === 'admin' && <Link href="/admin" className="nav-admin">🛠️ Admin console</Link>}
                 <form action={signOutAction}>
                   <button className="user-menu-signout" type="submit">🚪 Sign out</button>
@@ -111,6 +112,7 @@ export default async function PublicLayout({ children }: { children: React.React
             <Link href="/spaces?type=photo">📸 Photo studios</Link>
             <Link href="/talent">🌟 Find talent</Link>
             <Link href="/talent/join">🎤 Join as talent</Link>
+            <Link href="/owner">🏢 List your studio</Link>
           </div>
           <div className="stack-sm">
             <strong className="footer-head">Help</strong>

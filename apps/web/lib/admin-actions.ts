@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { ADMIN_PERMISSIONS, CITIES, EVENT_TYPES, TALENT_CATEGORIES, type AdminPermission, type AdminSpace, type AdminTalent } from '@elite/shared';
 import { api, ApiError } from './api';
 import { rupeesToPaise } from './format';
+import { equipmentList, lines, openingHours, studioDetails } from './studio-form';
 
 const str = (f: FormData, key: string) => String(f.get(key) ?? '').trim();
 
@@ -38,39 +39,6 @@ async function finish<T>(back: string, okMessage: string, fn: () => Promise<T>, 
 
 // ---------------------------------------------------------------- studios
 
-/** The studio form sends one "City::Area" value. */
-function cityAndArea(f: FormData) {
-  const [city, locality] = str(f, 'area').split('::');
-  if (!city || !locality) throw new ApiError(400, 'bad_area', 'Choose a city and area');
-  return { city, locality };
-}
-
-function studioDetails(f: FormData) {
-  const price = rupeesToPaise(str(f, 'price'));
-  if (price === null) throw new ApiError(400, 'bad_price', 'Enter the price in rupees, like 600 or 650.50');
-  const coord = (key: string) => {
-    const v = str(f, key);
-    if (!v) return null;
-    const n = Number(v);
-    if (!Number.isFinite(n)) throw new ApiError(400, 'bad_coord', 'Latitude and longitude must be numbers, like 18.5590');
-    return n;
-  };
-  return {
-    name: str(f, 'name'),
-    description: str(f, 'description') || null,
-    spaceType: str(f, 'spaceType'),
-    ...cityAndArea(f),
-    address: str(f, 'address'),
-    lat: coord('lat'),
-    lng: coord('lng'),
-    pricePerHourPaise: price,
-    minBookingMinutes: Number(str(f, 'minBookingMinutes')),
-    bufferMinutes: Number(str(f, 'bufferMinutes')),
-    instantBook: f.get('instantBook') === 'on',
-    cancellationPolicy: str(f, 'cancellationPolicy'),
-  };
-}
-
 export async function createStudioAction(f: FormData) {
   await finish(
     '/admin/studios/new',
@@ -89,24 +57,10 @@ export async function updateStudioAction(f: FormData) {
 
 export async function saveHoursAction(f: FormData) {
   const spaceId = id(f);
-  await finish(`/admin/studios/${spaceId}`, 'Opening hours saved', async () => {
-    const hours = [];
-    for (let weekday = 0; weekday < 7; weekday++) {
-      const open = str(f, `open_${weekday}`);
-      const close = str(f, `close_${weekday}`);
-      if (!open && !close) continue; // closed that day
-      if (!open || !close) throw new ApiError(400, 'bad_hours', 'Choose both an opening and a closing time, or leave both on Closed');
-      hours.push({ weekday, open, close });
-    }
-    return api(`/api/admin/spaces/${spaceId}/hours`, { method: 'PUT', body: { hours } });
-  });
+  await finish(`/admin/studios/${spaceId}`, 'Opening hours saved', () =>
+    api(`/api/admin/spaces/${spaceId}/hours`, { method: 'PUT', body: { hours: openingHours(f) } }),
+  );
 }
-
-const lines = (f: FormData, key: string) =>
-  str(f, key)
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
 
 export async function savePhotosAction(f: FormData) {
   const spaceId = id(f);
@@ -117,13 +71,8 @@ export async function savePhotosAction(f: FormData) {
 
 export async function saveEquipmentAction(f: FormData) {
   const spaceId = id(f);
-  // One item per line: "Speaker x 2" or just "Mirror wall".
-  const equipment = lines(f, 'equipment').map((line) => {
-    const m = /^(.*?)\s*[x×]\s*(\d{1,3})$/i.exec(line);
-    return m ? { name: m[1], quantity: Number(m[2]) } : { name: line, quantity: 1 };
-  });
   await finish(`/admin/studios/${spaceId}`, 'Equipment saved', () =>
-    api(`/api/admin/spaces/${spaceId}/equipment`, { method: 'PUT', body: { equipment } }),
+    api(`/api/admin/spaces/${spaceId}/equipment`, { method: 'PUT', body: { equipment: equipmentList(f) } }),
   );
 }
 

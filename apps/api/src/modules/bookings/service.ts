@@ -143,6 +143,9 @@ export const BOOKING_COLUMNS = `
   b.duration_minutes, b.amount_paise, b.hold_expires_at, b.created_at,
   CASE WHEN b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP() THEN 'cancelled' ELSE b.status END AS status`;
 
+/** Short, readable code from the booking's public id, shown to the customer and the studio. */
+export const bookingCode = (publicId: string) => `ES-${publicId.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
+
 export function toView(r: RowDataPacket): BookingView {
   return {
     id: r.public_id,
@@ -155,6 +158,7 @@ export function toView(r: RowDataPacket): BookingView {
     status: r.status,
     holdExpiresAt: r.status === 'held' && r.hold_expires_at ? (r.hold_expires_at as Date).toISOString() : null,
     createdAt: (r.created_at as Date).toISOString(),
+    code: bookingCode(r.public_id),
   };
 }
 
@@ -170,14 +174,17 @@ export async function listMyBookings(userId: number): Promise<BookingView[]> {
   return rows.map(toView);
 }
 
-/** Visible to the renter, the space's owner and admins. Anyone else gets 404 (not 403) so ids reveal nothing. */
+/**
+ * Visible to the renter and admins. Owners use the owner endpoints, which leave out amounts and contact details.
+ * Anyone else gets 404 (not 403) so ids reveal nothing.
+ */
 export async function getBookingForUser(publicId: string, user: AuthUser): Promise<BookingView> {
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT ${BOOKING_COLUMNS} FROM bookings b JOIN spaces s ON s.id = b.space_id WHERE b.public_id = ?`,
     [publicId],
   );
   const r = rows[0];
-  const allowed = r && (Number(r.renter_id) === user.id || Number(r.owner_id) === user.id || user.role === 'admin');
+  const allowed = r && (Number(r.renter_id) === user.id || user.role === 'admin');
   if (!allowed) throw new HttpError(404, 'Booking not found', 'booking_not_found');
   return toView(r);
 }

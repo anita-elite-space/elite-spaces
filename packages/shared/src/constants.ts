@@ -53,6 +53,10 @@ export const MAX_REPORTS_PER_DAY = 10;
 export const CONDUCT_VERSION = '2026-12-draft-1';
 /** Every talent needs 1 to 3 emergency contacts before getting work. */
 export const MAX_EMERGENCY_CONTACTS = 3;
+/** Owner approval of booking requests: answer within 24 hours, and at least 2 hours before the start. */
+export const OWNER_RESPONSE_HOURS = 24;
+export const OWNER_RESPONSE_BEFORE_START_HOURS = 2;
+export const OWNER_BOOKING_TABS = ['requests', 'upcoming', 'past', 'cancelled'] as const;
 /** Customer care chat (Help & support). Replies come during CONCIERGE_HOURS. */
 export const SUPPORT_TOPICS = ['booking', 'refund', 'talent', 'studio', 'account', 'other'] as const;
 export const SUPPORT_STATUSES = ['open', 'closed'] as const;

@@ -1,0 +1,64 @@
+import type { OwnerBooking } from '@elite/shared';
+import { approveBookingAction, declineBookingAction } from '@/lib/owner-actions';
+import { istDate, istTime, minutesLabel, STATUS_LABELS } from '@/lib/format';
+
+const TONE: Record<string, string> = {
+  awaiting_owner: 'badge-warn', confirmed: 'badge-ok', completed: 'badge-info', cancelled: 'badge-muted', refunded: 'badge-muted', no_show: 'badge-bad', held: 'badge-muted',
+};
+
+/** "in 5 h 20 min" until the answer deadline. */
+function timeLeft(iso: string): string {
+  const min = Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 60_000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return `${h} h${min % 60 ? ` ${min % 60} min` : ''}`;
+}
+
+/** One booking in the owner dashboard. Requests get Approve / Decline. */
+export function BookingCard({ b, back }: { b: OwnerBooking; back: string }) {
+  const request = b.status === 'awaiting_owner';
+  return (
+    <article className={`booking-card ${request ? 'is-request' : ''}`}>
+      <div className="booking-when">
+        <strong>{istDate(b.startsAt)}</strong>
+        <span>{istTime(b.startsAt)}–{istTime(b.endsAt)}</span>
+        <span className="faint">{minutesLabel(b.durationMinutes)}</span>
+      </div>
+      <div className="booking-info">
+        <div className="row" style={{ gap: 8 }}>
+          <strong>{b.spaceName}</strong>
+          <span className={`badge ${TONE[b.status] ?? ''}`}>{request ? 'Request' : STATUS_LABELS[b.status] ?? b.status}</span>
+          {b.refundDue && <span className="badge badge-info">Refund due</span>}
+        </div>
+        <div className="booking-customer">
+          👤 {b.renter.firstName ?? 'Customer'} · <span className="booking-code">{b.code}</span>
+          <span className="faint"> · the customer shows this code at the studio</span>
+        </div>
+        {b.cancelReason && b.status !== 'confirmed' && <div className="faint">{b.cancelReason}</div>}
+        {request && b.respondBy && <div className="booking-deadline">⏳ Answer within {timeLeft(b.respondBy)}, or it is declined automatically.</div>}
+      </div>
+      <div className="booking-side">
+        <a href="/me/support" className="faint">💬 Need to reach the customer? Ask our team</a>
+        {request && (
+          <div className="booking-actions">
+            <form action={approveBookingAction}>
+              <input type="hidden" name="bookingId" value={b.id} />
+              <input type="hidden" name="back" value={back} />
+              <button className="btn btn-small" type="submit">✓ Approve</button>
+            </form>
+            <details className="decline-box">
+              <summary>Decline</summary>
+              <form action={declineBookingAction} className="stack-sm decline-form">
+                <input type="hidden" name="bookingId" value={b.id} />
+                <input type="hidden" name="back" value={back} />
+                <label htmlFor={`reason-${b.id}`}>Reason (the customer sees it)</label>
+                <input id={`reason-${b.id}`} name="reason" required minLength={3} maxLength={200} placeholder="Studio not available at that time" />
+                <button className="btn btn-danger btn-small" type="submit">Decline (customer is refunded)</button>
+              </form>
+            </details>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}

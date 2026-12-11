@@ -5,15 +5,17 @@ import { HttpError } from '../../middleware/error';
 import { validateBody } from '../../middleware/validate';
 import {
   blockSchema,
+  declineSchema,
   equipmentSchema,
   hoursSchema,
   idParam,
   onboardSchema,
+  ownerBookingTabSchema,
   ownerBookingsQuerySchema,
   photosSchema,
   rulesSchema,
-  spaceCreateSchema,
-  spaceUpdateSchema,
+  ownerSpaceCreateSchema,
+  ownerSpaceUpdateSchema,
 } from './schema';
 import * as owner from './service';
 
@@ -52,7 +54,7 @@ ownerRoutes.get('/spaces', asyncHandler(async (req, res) => {
   res.json({ items: await owner.listSpaces(req.user!.id) });
 }));
 
-ownerRoutes.post('/spaces', validateBody(spaceCreateSchema), asyncHandler(async (req, res) => {
+ownerRoutes.post('/spaces', validateBody(ownerSpaceCreateSchema), asyncHandler(async (req, res) => {
   const id = await owner.createSpace(req.user!.id, req.body);
   res.status(201).json(await owner.getSpace(scope(req), id));
 }));
@@ -61,7 +63,7 @@ ownerRoutes.get('/spaces/:spaceId', asyncHandler(async (req, res) => {
   res.json(await owner.getSpace(scope(req), parseId(req.params.spaceId)));
 }));
 
-ownerRoutes.patch('/spaces/:spaceId', validateBody(spaceUpdateSchema), mutate(owner.updateSpace));
+ownerRoutes.patch('/spaces/:spaceId', validateBody(ownerSpaceUpdateSchema), mutate(owner.updateSpace));
 ownerRoutes.put('/spaces/:spaceId/hours', validateBody(hoursSchema), mutate(owner.replaceHours));
 ownerRoutes.put('/spaces/:spaceId/photos', validateBody(photosSchema), mutate(owner.replacePhotos));
 ownerRoutes.put('/spaces/:spaceId/equipment', validateBody(equipmentSchema), mutate(owner.replaceEquipment));
@@ -84,4 +86,27 @@ ownerRoutes.delete('/spaces/:spaceId/blocks/:blockId', asyncHandler(async (req, 
 // GET /api/owner/bookings?from=ISO&to=ISO&spaceId=
 ownerRoutes.get('/bookings', asyncHandler(async (req, res) => {
   res.json({ items: await owner.listBookings(req.user!.id, ownerBookingsQuerySchema.parse(req.query)) });
+}));
+
+ownerRoutes.get('/summary', asyncHandler(async (req, res) => {
+  res.json(await owner.summary(req.user!.id));
+}));
+
+// GET /api/owner/booking-list?tab=requests|upcoming|past|cancelled
+ownerRoutes.get('/booking-list', asyncHandler(async (req, res) => {
+  res.json({ items: await owner.listBookingsTab(req.user!.id, ownerBookingTabSchema.parse(req.query).tab) });
+}));
+
+/** Booking ids in URLs are the public UUID. */
+const bookingId = (value: string) => {
+  if (!/^[0-9a-f-]{36}$/i.test(value)) throw new HttpError(404, 'Booking not found', 'booking_not_found');
+  return value;
+};
+
+ownerRoutes.post('/bookings/:id/approve', asyncHandler(async (req, res) => {
+  res.json(await owner.approveBooking(req.user!.id, bookingId(req.params.id)));
+}));
+
+ownerRoutes.post('/bookings/:id/decline', validateBody(declineSchema), asyncHandler(async (req, res) => {
+  res.json(await owner.declineBooking(req.user!.id, bookingId(req.params.id), req.body.reason));
 }));

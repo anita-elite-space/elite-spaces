@@ -23,7 +23,6 @@ const validSpace = {
   address: '12 Demo Road, Aundh, Pune',
   lat: 18.558,
   lng: 73.807,
-  pricePerHourPaise: 55_000,
 };
 const fullWeek = Array.from({ length: 7 }, (_, weekday) => ({ weekday, open: '08:00', close: '21:00' }));
 
@@ -82,8 +81,7 @@ describe('owner listings', () => {
   test('rejects invalid listing data', async () => {
     const owner = await newOwner();
     const bad = [
-      { ...validSpace, pricePerHourPaise: 500 }, // below Rs 100
-      { ...validSpace, pricePerHourPaise: 600.5 },
+      { ...validSpace, pricePerHourPaise: 55_000 }, // owners never set the price (Elite Spaces does)
       { ...validSpace, minBookingMinutes: 45 },
       { ...validSpace, spaceType: 'spaceship' },
       { ...validSpace, status: 'verified' }, // owners cannot set status
@@ -100,10 +98,13 @@ describe('owner listings', () => {
     const renter = await createUser(ctx, 'renter');
     const { body: space } = await post(ctx, '/api/owner/spaces', validSpace, owner.auth);
 
-    const res = await send(ctx, 'PATCH', `/api/owner/spaces/${space.id}`, { pricePerHourPaise: 65_000, instantBook: false }, owner.auth);
+    const res = await send(ctx, 'PATCH', `/api/owner/spaces/${space.id}`, { instantBook: false }, owner.auth);
     assert.equal(res.status, 200);
-    assert.equal(res.body.pricePerHourPaise, 65_000);
     assert.equal(res.body.instantBook, false);
+    assert.equal(res.body.pricePerHourPaise, undefined, 'owners never see the price');
+    assert.equal((await send(ctx, 'PATCH', `/api/owner/spaces/${space.id}`, { pricePerHourPaise: 65_000 }, owner.auth)).status, 400, 'owners cannot set the price');
+    const list = await get(ctx, '/api/owner/spaces', owner.auth);
+    assert.ok(!JSON.stringify(list.body).includes('pricePerHourPaise'), 'no price in the studio list');
 
     assert.equal((await send(ctx, 'PATCH', `/api/owner/spaces/${space.id}`, { name: 'Hijacked' }, other.auth)).status, 404);
     assert.equal((await get(ctx, `/api/owner/spaces/${space.id}`, other.auth)).status, 404);
@@ -187,6 +188,12 @@ describe('admin review', () => {
     const resubmitted = await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth);
     assert.equal(resubmitted.body.reviewNote, null);
 
+    // Elite Spaces sets the price before the studio can go live.
+    const noPrice = await post(ctx, `/api/admin/spaces/${id}/verify`, {}, admin.auth);
+    assert.equal(noPrice.body.error, 'listing_incomplete');
+    assert.match(noPrice.body.message, /price/);
+    assert.equal((await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { pricePerHourPaise: 55_000 }, admin.auth)).status, 200);
+
     const verified = await post(ctx, `/api/admin/spaces/${id}/verify`, {}, admin.auth);
     assert.equal(verified.body.status, 'verified');
     assert.equal((await get(ctx, `/api/spaces/${id}`)).status, 200);
@@ -204,7 +211,8 @@ describe('admin review', () => {
   test('suspend hides a live listing and blocks new holds; unsuspend restores it', async () => {
     const owner = await newOwner();
     const id = await submittedSpace(owner.auth);
-    await post(ctx, `/api/admin/spaces/${id}/verify`, {}, admin.auth);
+    await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { pricePerHourPaise: 55_000 }, admin.auth);
+    assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, admin.auth)).status, 200);
     const renter = await createUser(ctx, 'renter');
 
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/suspend`, { reason: 'Complaint under review' }, admin.auth)).status, 200);
@@ -248,7 +256,7 @@ describe('owner blocks and calendar', () => {
     assert.equal(after.status, 201);
   });
 
-  test("the calendar shows bookings on my spaces only, with the renter's name but not phone", async () => {
+  test("the calendar shows bookings on my spaces only, with first name and code but no contact or amount", async () => {
     const owner = await newOwner();
     const other = await newOwner('Other');
     const mySpace = await createSpace(ctx, owner.id);
@@ -262,7 +270,9 @@ describe('owner blocks and calendar', () => {
     const res = await get(ctx, '/api/owner/bookings', owner.auth);
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.items.map((b: any) => b.id), [mine.body.id]);
-    assert.deepEqual(res.body.items[0].renter, { name: 'Ravi Demo' });
+    assert.deepEqual(res.body.items[0].renter, { firstName: 'Ravi' }, 'first name only');
+    assert.equal(res.body.items[0].amountPaise, undefined, 'no amounts for owners');
+    assert.match(res.body.items[0].code, /^ES-[0-9A-F]{6}$/);
     assert.ok(!JSON.stringify(res.body).includes('+91'), 'no phone numbers in the calendar');
 
     const filtered = await get(ctx, `/api/owner/bookings?spaceId=${theirSpace.id}`, owner.auth);

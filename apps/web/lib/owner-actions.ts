@@ -1,0 +1,160 @@
+'use server';
+// Owner dashboard form actions. The API checks on every request that the studio or booking belongs to
+// the signed-in owner; these actions only send the form and come back with ?ok=... or ?error=...
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import type { OwnerSpace } from '@elite/shared';
+import { api, ApiError } from './api';
+import { writeSession, type TokenPair } from './session';
+import { equipmentList, lines, openingHours, studioDetails } from './studio-form';
+
+const str = (f: FormData, key: string) => String(f.get(key) ?? '').trim();
+
+function numericId(f: FormData, key = 'id'): number {
+  const n = Number(str(f, key));
+  if (!Number.isSafeInteger(n) || n <= 0) throw new ApiError(400, 'bad_id', 'Something went wrong. Please reload the page.');
+  return n;
+}
+
+function bookingId(f: FormData): string {
+  const v = str(f, 'bookingId');
+  if (!/^[0-9a-f-]{36}$/i.test(v)) throw new ApiError(400, 'bad_id', 'Something went wrong. Please reload the page.');
+  return v;
+}
+
+/** Only our own pages, never another site. */
+const back = (f: FormData, fallback: string) => {
+  const v = str(f, 'back');
+  return v.startsWith('/owner') && !v.startsWith('//') ? v : fallback;
+};
+
+const withMessage = (target: string, key: 'ok' | 'error', message: string) => {
+  const [path, hash] = target.split('#');
+  const clean = path.replace(/([?&])(ok|error)=[^&]*/g, '$1').replace(/[?&]+$/, '').replace('?&', '?');
+  return `${clean}${clean.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(message)}${hash ? `#${hash}` : ''}`;
+};
+
+/** Runs an API call, then returns to the page with a success or error message. */
+async function finish<T>(target: string, okMessage: string, fn: () => Promise<T>, onOk?: (result: T) => string): Promise<never> {
+  let to: string;
+  try {
+    const result = await fn();
+    to = withMessage(onOk ? onOk(result) : target, 'ok', okMessage);
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    to = withMessage(target, 'error', err.message);
+  }
+  redirect(to);
+}
+
+// ---------------------------------------------------------------- becoming an owner
+
+/** "List your studio": the account becomes an owner account (studios still need admin approval to go live). */
+export async function becomeOwnerAction(f: FormData) {
+  let to = '/owner?ok=' + encodeURIComponent('Welcome! Add your first studio to get started.');
+  try {
+    const tokens = await api<TokenPair>('/api/owner/onboard', { method: 'POST', body: { name: str(f, 'name') } });
+    // The new access token carries the owner role.
+    writeSession(await cookies(), tokens);
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    to = '/owner?error=' + encodeURIComponent(err.message);
+  }
+  redirect(to);
+}
+
+// ---------------------------------------------------------------- studios
+
+export async function createOwnerStudioAction(f: FormData) {
+  await finish(
+    '/owner/studios/new',
+    'Studio saved as a draft. Next: opening hours and photos.',
+    () => api<OwnerSpace>('/api/owner/spaces', { method: 'POST', body: studioDetails(f, { withPrice: false }) }),
+    (space) => `/owner/studios/${space.id}`,
+  );
+}
+
+export async function updateOwnerStudioAction(f: FormData) {
+  const spaceId = numericId(f);
+  await finish(`/owner/studios/${spaceId}#details`, 'Details saved', () =>
+    api(`/api/owner/spaces/${spaceId}`, { method: 'PATCH', body: studioDetails(f, { withPrice: false }) }),
+  );
+}
+
+export async function saveOwnerHoursAction(f: FormData) {
+  const spaceId = numericId(f);
+  await finish(`/owner/studios/${spaceId}#hours`, 'Opening hours saved', () =>
+    api(`/api/owner/spaces/${spaceId}/hours`, { method: 'PUT', body: { hours: openingHours(f) } }),
+  );
+}
+
+export async function saveOwnerPhotosAction(f: FormData) {
+  const spaceId = numericId(f);
+  await finish(`/owner/studios/${spaceId}#photos`, 'Photos saved', () =>
+    api(`/api/owner/spaces/${spaceId}/photos`, { method: 'PUT', body: { photos: lines(f, 'photos').map((url) => ({ url })) } }),
+  );
+}
+
+export async function saveOwnerEquipmentAction(f: FormData) {
+  const spaceId = numericId(f);
+  await finish(`/owner/studios/${spaceId}#equipment`, 'Equipment saved', () =>
+    api(`/api/owner/spaces/${spaceId}/equipment`, { method: 'PUT', body: { equipment: equipmentList(f) } }),
+  );
+}
+
+export async function saveOwnerRulesAction(f: FormData) {
+  const spaceId = numericId(f);
+  await finish(`/owner/studios/${spaceId}#rules`, 'House rules saved', () =>
+    api(`/api/owner/spaces/${spaceId}/rules`, { method: 'PUT', body: { rules: lines(f, 'rules') } }),
+  );
+}
+
+export async function submitOwnerStudioAction(f: FormData) {
+  const spaceId = numericId(f);
+  await finish(`/owner/studios/${spaceId}`, 'Sent for review. Our team checks new studios within 2 working days.', () =>
+    api(`/api/owner/spaces/${spaceId}/submit`, { method: 'POST' }),
+  );
+}
+
+// ---------------------------------------------------------------- calendar blocks
+
+/** "2026-12-20" + "14:30" in India time → UTC ISO. */
+function istToIso(date: string, time: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) throw new ApiError(400, 'bad_time', 'Choose a date and times');
+  return new Date(`${date}T${time}:00+05:30`).toISOString();
+}
+
+export async function addBlockAction(f: FormData) {
+  const spaceId = numericId(f, 'spaceId');
+  const date = str(f, 'date');
+  await finish(back(f, '/owner/calendar'), 'Time blocked', () =>
+    api(`/api/owner/spaces/${spaceId}/blocks`, {
+      method: 'POST',
+      body: { startsAt: istToIso(date, str(f, 'from')), endsAt: istToIso(date, str(f, 'to')), reason: str(f, 'reason') || null },
+    }),
+  );
+}
+
+export async function removeBlockAction(f: FormData) {
+  const spaceId = numericId(f, 'spaceId');
+  const blockId = numericId(f, 'blockId');
+  await finish(back(f, '/owner/calendar'), 'Block removed', () =>
+    api(`/api/owner/spaces/${spaceId}/blocks/${blockId}`, { method: 'DELETE' }),
+  );
+}
+
+// ---------------------------------------------------------------- booking requests
+
+export async function approveBookingAction(f: FormData) {
+  const idValue = bookingId(f);
+  await finish(back(f, '/owner/bookings'), 'Booking approved. The customer will see it as confirmed.', () =>
+    api(`/api/owner/bookings/${idValue}/approve`, { method: 'POST' }),
+  );
+}
+
+export async function declineBookingAction(f: FormData) {
+  const idValue = bookingId(f);
+  await finish(back(f, '/owner/bookings'), 'Request declined. The customer gets a full refund.', () =>
+    api(`/api/owner/bookings/${idValue}/decline`, { method: 'POST', body: { reason: str(f, 'reason') } }),
+  );
+}

@@ -33,6 +33,12 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
           {istDate(b.startsAt)} · {istTime(b.startsAt)} to {istTime(b.endsAt)} ({minutesLabel(b.durationMinutes)})
         </div>
         <div className="row">
+          <span>Booking code</span>
+          <span className="spacer" />
+          <span className="booking-code">{b.code}</span>
+        </div>
+        <p className="faint" style={{ margin: 0 }}>Show this code at the studio. The studio only gets your first name and this code.</p>
+        <div className="row">
           <span>Total</span>
           <span className="spacer" />
           <span className="price" style={{ fontSize: '1.3rem' }}>

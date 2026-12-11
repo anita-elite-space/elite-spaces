@@ -189,13 +189,14 @@ describe('reading and cancelling bookings', () => {
     assert.deepEqual(res.body.items.map((b: any) => b.id), [mine.body.id]);
   });
 
-  test("another renter cannot see my booking (404); the space's owner can", async () => {
+  test("another renter cannot see my booking (404); owners use the owner endpoints instead", async () => {
     const mine = await hold(renter.auth, { spaceId: space.id, startsAt: istIso(nextDate(), '10:00'), durationMinutes: 60 });
     const stranger = await createUser(ctx);
     const otherOwner = await createUser(ctx, 'owner');
     assert.equal((await get(ctx, `/api/bookings/${mine.body.id}`, stranger.auth)).status, 404);
     assert.equal((await get(ctx, `/api/bookings/${mine.body.id}`, otherOwner.auth)).status, 404);
-    assert.equal((await get(ctx, `/api/bookings/${mine.body.id}`, owner.auth)).status, 200);
+    assert.equal((await get(ctx, `/api/bookings/${mine.body.id}`, owner.auth)).status, 404, 'no amounts or customer details for owners here');
+    assert.match(mine.body.code, /^ES-[0-9A-F]{6}$/, 'the customer gets a booking code');
     assert.equal((await get(ctx, '/api/bookings/not-a-uuid', renter.auth)).status, 404);
   });
 

@@ -1,4 +1,4 @@
-import { CANCELLATION_POLICIES, CITIES, SPACE_TYPES, type AdminSpace, type Locality } from '@elite/shared';
+import { CANCELLATION_POLICIES, CITIES, SPACE_TYPES, type AdminSpace, type Locality, type OwnerSpace } from '@elite/shared';
 import { minutesLabel, paiseToRupeesInput, SPACE_TYPE_LABELS } from '@/lib/format';
 
 const POLICY_LABELS: Record<string, string> = {
@@ -10,8 +10,12 @@ const POLICY_LABELS: Record<string, string> = {
 const MIN_BOOKING = [30, 60, 90, 120, 180, 240];
 const BUFFERS = [0, 15, 30, 45, 60];
 
-/** The studio's main details. Used by "Add a studio" and the edit page. */
-export function StudioDetailsFields({ space, areas }: { space?: AdminSpace; areas: Pick<Locality, 'name' | 'city'>[] }) {
+/**
+ * The studio's main details. Used by "Add a studio" and the edit page, in the admin console and the owner dashboard.
+ * The price field is for admins only: Elite Spaces sets what customers pay, owners never see it.
+ */
+export function StudioDetailsFields({ space, areas, showPrice = true }: { space?: OwnerSpace | AdminSpace; areas: Pick<Locality, 'name' | 'city'>[]; showPrice?: boolean }) {
+  const price = space && 'pricePerHourPaise' in space ? space.pricePerHourPaise : 0;
   // Keep the studio's current area selectable even if it has since been switched off.
   const current = space && !areas.some((a) => a.name === space.locality && a.city === space.city) ? [{ name: space.locality, city: space.city }] : [];
   const options = [...current, ...areas];
@@ -53,10 +57,13 @@ export function StudioDetailsFields({ space, areas }: { space?: AdminSpace; area
         <label htmlFor="description">Description</label>
         <textarea id="description" name="description" rows={4} maxLength={5000} defaultValue={space?.description ?? ''} placeholder="Floor type, size, mirrors, sound system, parking…" />
       </div>
-      <div className="field">
-        <label htmlFor="price">Price per hour (₹)</label>
-        <input id="price" name="price" required inputMode="decimal" pattern="\d{1,7}(\.\d{1,2})?" defaultValue={space ? paiseToRupeesInput(space.pricePerHourPaise) : ''} placeholder="600" />
-      </div>
+      {showPrice && (
+        <div className="field">
+          <label htmlFor="price">Price per hour (₹, what customers pay)</label>
+          <input id="price" name="price" required inputMode="decimal" pattern="\d{1,7}(\.\d{1,2})?" defaultValue={price > 0 ? paiseToRupeesInput(price) : ''} placeholder="600" />
+          {space && price === 0 && <p className="faint" style={{ margin: '4px 0 0' }}>⚠️ Not set yet: the studio cannot go live without a price.</p>}
+        </div>
+      )}
       <div className="field">
         <label htmlFor="minBookingMinutes">Shortest booking</label>
         <select id="minBookingMinutes" name="minBookingMinutes" defaultValue={String(space?.minBookingMinutes ?? 60)}>

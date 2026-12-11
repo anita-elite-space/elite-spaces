@@ -29,6 +29,7 @@ export default async function BookingsPage() {
             </div>
           </div>
           <div className="row">
+            <span className="booking-code">{b.code}</span>
             <span className="price">{rupees(b.amountPaise)}</span>
             <StatusBadge status={b.status} />
             {b.status === 'held' && <CancelHoldButton bookingId={b.id} small />}
