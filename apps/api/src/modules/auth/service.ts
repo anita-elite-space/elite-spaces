@@ -37,9 +37,13 @@ const isTestPhone = (phone: string) =>
 
 // ---------------------------------------------------------------- OTP request
 
-export async function requestOtp(phone: string): Promise<void> {
+/**
+ * Sends a sign-in code. In development only (no SMS provider yet), the code is also returned as devCode so the
+ * sign-in screen can show it, e.g. when testing many accounts from a phone. Never returned in production or tests.
+ */
+export async function requestOtp(phone: string): Promise<{ devCode?: string }> {
   // Store reviewers sign in with the fixed OTP_TEST_CODE; no SMS is sent.
-  if (isTestPhone(phone)) return;
+  if (isTestPhone(phone)) return {};
 
   const [[recent]] = await pool.query<RowDataPacket[]>(
     `SELECT COUNT(*) AS n,
@@ -62,6 +66,7 @@ export async function requestOtp(phone: string): Promise<void> {
   );
   // TODO(DLT): message text must match the registered DLT template once a provider is connected.
   await sendSms(phone, `${code} is your Elite Spaces code. It expires in ${OTP_TTL_MINUTES} minutes. Do not share it.`);
+  return env.NODE_ENV === 'development' ? { devCode: code } : {};
 }
 
 // ---------------------------------------------------------------- OTP verify

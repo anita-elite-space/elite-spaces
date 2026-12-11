@@ -25,7 +25,7 @@ const safeNext = (next: string | undefined) => (next && next.startsWith('/') && 
 // ---------------------------------------------------------------- sign in / out
 
 export async function requestOtpAction(phone: string) {
-  return run(() => api<{ sent: boolean; expiresInSeconds: number }>('/api/auth/otp/request', { method: 'POST', body: { phone }, auth: false }));
+  return run(() => api<{ sent: boolean; expiresInSeconds: number; devCode?: string }>('/api/auth/otp/request', { method: 'POST', body: { phone }, auth: false }));
 }
 
 export async function verifyOtpAction(phone: string, code: string, next?: string): Promise<ActionResult<{ redirectTo: string }>> {

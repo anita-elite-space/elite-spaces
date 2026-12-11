@@ -13,8 +13,8 @@ authRoutes.post(
   otpRequestLimiter,
   validateBody(otpRequestSchema),
   asyncHandler(async (req, res) => {
-    await auth.requestOtp((req.body as OtpRequestBody).phone);
-    res.status(202).json({ sent: true, expiresInSeconds: auth.OTP_TTL_MINUTES * 60 });
+    const { devCode } = await auth.requestOtp((req.body as OtpRequestBody).phone);
+    res.status(202).json({ sent: true, expiresInSeconds: auth.OTP_TTL_MINUTES * 60, ...(devCode ? { devCode } : {}) });
   }),
 );
 

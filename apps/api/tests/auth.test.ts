@@ -182,4 +182,9 @@ describe('GET /api/users/me', () => {
     assert.equal(res.body.phone, `+91${phone}`);
     assert.equal(res.body.role, 'renter');
   });
+  test('the sign-in code is never returned outside development (here: tests)', async () => {
+    const res = await post(ctx, '/api/auth/otp/request', { phone: randomPhone() });
+    assert.equal(res.status, 202);
+    assert.equal(res.body.devCode, undefined);
+  });
 });
