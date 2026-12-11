@@ -155,3 +155,19 @@ export async function send(ctx: TestContext, method: string, path: string, body?
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
+
+/** A small JPEG made in memory (optionally with GPS data in its EXIF, to check it gets removed). */
+export async function testJpeg(opts: { gps?: boolean; color?: string } = {}): Promise<Buffer> {
+  const sharp = (await import('sharp')).default;
+  let img = sharp({ create: { width: 640, height: 480, channels: 3, background: opts.color ?? '#5533aa' } }).jpeg();
+  if (opts.gps) img = img.withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '18/1 33/1 0/1' } });
+  return img.toBuffer();
+}
+
+/** Uploads studio photos (multipart field "photos") to an owner or admin photo endpoint. */
+export async function uploadSpacePhotos(ctx: TestContext, path: string, headers: Record<string, string>, files: Buffer[]) {
+  const form = new FormData();
+  files.forEach((data, i) => form.append('photos', new Blob([data], { type: 'image/jpeg' }), `photo-${i}.jpg`));
+  const res = await fetch(`${ctx.baseUrl}${path}`, { method: 'POST', body: form, headers });
+  return { status: res.status, body: (await res.json().catch(() => null)) as any };
+}

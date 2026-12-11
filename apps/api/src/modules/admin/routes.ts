@@ -10,7 +10,7 @@ import * as localities from '../localities/service';
 import {
   equipmentSchema,
   hoursSchema,
-  photosSchema,
+  photoOrderSchema,
   rulesSchema,
   spaceUpdateSchema,
 } from '../owner/schema';
@@ -45,6 +45,7 @@ import * as gigs from '../gigs/service';
 import * as showcase from '../showcase/service';
 import * as safety from '../safety/service';
 import * as safetyBasics from '../talent/safetyBasics';
+import * as spacePhotos from '../owner/photos';
 import * as support from '../support/service';
 import { adminSupportQuerySchema, afterQuerySchema, messageSchema } from '../support/schema';
 import { emergencyContactsSchema, policeRemoveSchema, policeSchema } from '../talent/schema';
@@ -52,9 +53,10 @@ import { incidentQuerySchema, noteSchema, resolveSchema } from '../safety/schema
 import { z } from 'zod';
 import { adminGigQuerySchema, gigCreateSchema, gigUpdateSchema, selectSchema } from '../gigs/schema';
 import { adminMatchQuerySchema, closeSchema, shortlistSchema } from '../matches/schema';
-import { MAX_IMAGE_BYTES, MAX_PORTFOLIO_PHOTOS, MAX_VIDEO_BYTES } from '@elite/shared';
+import { MAX_IMAGE_BYTES, MAX_PORTFOLIO_PHOTOS, MAX_SPACE_PHOTOS, MAX_VIDEO_BYTES } from '@elite/shared';
 import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/uploads';
 import { sendStoredFile } from '../../utils/sendStoredFile';
+import { uploadLimiter } from '../../middleware/rateLimit';
 import { decisionSchema, kycDecisionSchema } from '../talent/verificationSchema';
 
 export const adminRoutes = Router();
@@ -98,7 +100,28 @@ const edit = (fn: (s: owner.SpaceScope, spaceId: number, body: any) => Promise<u
 
 adminRoutes.patch('/spaces/:spaceId', can('studios.manage'), validateBody(spaceUpdateSchema), edit(owner.updateSpace));
 adminRoutes.put('/spaces/:spaceId/hours', can('studios.manage'), validateBody(hoursSchema), edit(owner.replaceHours));
-adminRoutes.put('/spaces/:spaceId/photos', can('studios.manage'), validateBody(photosSchema), edit(owner.replacePhotos));
+adminRoutes.post(
+  '/spaces/:spaceId/photos',
+  can('studios.manage'),
+  uploadLimiter,
+  receiveFiles([{ name: 'photos', maxCount: MAX_SPACE_PHOTOS }], MAX_IMAGE_BYTES),
+  asyncHandler(async (req, res) => {
+    const files = req.files as UploadedFiles;
+    try {
+      const spaceId = parseId(req.params.spaceId);
+      await spacePhotos.addSpacePhotos(admin.adminScope(me(req)), spaceId, (files?.photos ?? []).map((f) => f.path));
+      res.status(201).json(await admin.getSpace(spaceId));
+    } finally {
+      cleanupUploads(files);
+    }
+  }),
+);
+adminRoutes.delete('/spaces/:spaceId/photos/:photoId', can('studios.manage'), asyncHandler(async (req, res) => {
+  const spaceId = parseId(req.params.spaceId);
+  await spacePhotos.deleteSpacePhoto(admin.adminScope(me(req)), spaceId, parseId(req.params.photoId, 'Photo'));
+  res.json(await admin.getSpace(spaceId));
+}));
+adminRoutes.put('/spaces/:spaceId/photos/order', can('studios.manage'), validateBody(photoOrderSchema), edit((s, id, body) => spacePhotos.reorderSpacePhotos(s, id, body.ids)));
 adminRoutes.put('/spaces/:spaceId/equipment', can('studios.manage'), validateBody(equipmentSchema), edit(owner.replaceEquipment));
 adminRoutes.put('/spaces/:spaceId/rules', can('studios.manage'), validateBody(rulesSchema), edit(owner.replaceRules));
 

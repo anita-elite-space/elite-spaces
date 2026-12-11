@@ -5,10 +5,12 @@ import { Flash } from '@/components/admin/Flash';
 import { HoursFields } from '@/components/admin/HoursFields';
 import { SpaceStatusBadge } from '@/components/admin/SpaceStatusBadge';
 import { StudioDetailsFields } from '@/components/admin/StudioDetailsFields';
+import { StudioPhotoManager } from '@/components/StudioPhotoManager';
 import {
   saveEquipmentAction,
   saveHoursAction,
-  savePhotosAction,
+  deleteStudioPhotoAction,
+  orderStudioPhotosAction,
   saveRulesAction,
   studioStatusAction,
   updateStudioAction,
@@ -131,21 +133,16 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
         </form>
 
         {/* ---------------------------------------------------------- photos */}
-        <form action={savePhotosAction} className="card stack">
+        <section id="photos" className="card stack">
           <h2 style={{ margin: 0 }}>Photos</h2>
-          <p className="faint" style={{ margin: 0 }}>One photo link per line (must start with https://). The first photo is the cover. Up to 10.</p>
-          {space.photos.length > 0 && (
-            <div className="photo-strip">
-              {space.photos.map((p, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={i} src={p.url} alt={`Photo ${i + 1}`} loading="lazy" />
-              ))}
-            </div>
-          )}
-          {hidden}
-          <textarea name="photos" rows={4} defaultValue={space.photos.map((p) => p.url).join('\n')} placeholder="https://example.com/studio-front.jpg" />
-          <div><button className="btn" type="submit">Save photos</button></div>
-        </form>
+          <StudioPhotoManager
+            spaceId={space.id}
+            photos={space.photos}
+            uploadUrl={`/admin/studios/${space.id}/photos`}
+            orderAction={orderStudioPhotosAction}
+            deleteAction={deleteStudioPhotoAction}
+          />
+        </section>
 
         <div className="two-col">
           {/* ---------------------------------------------------------- equipment */}

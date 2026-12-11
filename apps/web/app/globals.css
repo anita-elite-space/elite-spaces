@@ -989,3 +989,23 @@ a.stat:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgb(109 40 2
   .block-form { grid-template-columns: 1fr 1fr; }
 }
 .booking-code { display: inline-block; padding: 2px 8px; border-radius: 8px; background: var(--surface-2); font-family: var(--mono); font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em; color: var(--ink); }
+
+/* ---------------------------------------------------------------- studio photo manager */
+.photo-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.photo-tile { position: relative; margin: 0; overflow: hidden; border-radius: var(--radius); background: var(--surface); border: 2px solid transparent; box-shadow: var(--shadow-sm); }
+.photo-tile.is-cover { border-color: var(--brand); }
+.photo-tile img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.photo-cover-tag { position: absolute; top: 8px; left: 8px; padding: 3px 10px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 0.75rem; font-weight: 800; }
+.photo-tools { display: flex; gap: 4px; padding: 6px; background: #fff; border-top: 1px solid var(--line); }
+.photo-tools form { margin: 0; }
+.photo-tool-delete { margin-left: auto !important; }
+.photo-tool { min-height: 32px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+.photo-tool:hover { border-color: var(--brand); color: var(--brand); }
+.photo-tool.is-danger:hover { border-color: var(--bad); color: var(--bad); background: var(--bad-bg); }
+.photo-empty-box { display: flex; gap: 12px; align-items: center; padding: 16px; border-radius: var(--radius); background: var(--surface); }
+.photo-empty-box > span { font-size: 2rem; }
+.photo-empty-box p { margin: 0; color: var(--ink-soft); }
+.photo-upload { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.photo-drop { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; margin: 0; padding: 20px; border-radius: var(--radius); border: 2px dashed var(--brand-line); background: var(--gradient-soft); text-align: center; cursor: pointer; color: var(--ink); }
+.photo-drop > span:first-child { font-size: 1.8rem; }
+.photo-upload input[type='file'] { width: 100%; }

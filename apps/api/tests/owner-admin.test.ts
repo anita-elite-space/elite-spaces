@@ -1,6 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSpace, createUser, futureDate, get, istIso, post, send, startTestApp, type TestContext } from './helpers';
+import { createSpace, createUser, futureDate, get, istIso, post, send, startTestApp, testJpeg, uploadSpacePhotos, type TestContext } from './helpers';
 
 let ctx: TestContext;
 let admin: Awaited<ReturnType<typeof createUser>>;
@@ -40,7 +40,7 @@ async function submittedSpace(auth: Record<string, string>, overrides: Record<st
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const id = created.body.id;
   assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }, auth)).status, 200);
-  assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/photos`, { photos: [{ url: 'https://placehold.co/800x600?text=Demo' }] }, auth)).status, 200);
+  assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, auth, [await testJpeg()])).status, 201);
   assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, {}, auth)).status, 200);
   return id as number;
 }
@@ -129,12 +129,8 @@ describe('owner listings', () => {
     assert.equal(hours.status, 200);
     assert.deepEqual(hours.body.openingHours, [{ weekday: 1, open: '07:00', close: '12:00' }, { weekday: 1, open: '16:00', close: '22:00' }]);
 
-    assert.equal((await send(ctx, 'PUT', `${url}/photos`, { photos: [{ url: 'http://insecure.example/a.jpg' }] }, owner.auth)).status, 400);
-    const eleven = Array.from({ length: 11 }, (_, i) => ({ url: `https://placehold.co/600?text=${i}` }));
-    assert.equal((await send(ctx, 'PUT', `${url}/photos`, { photos: eleven }, owner.auth)).status, 400);
-    const photos = await send(ctx, 'PUT', `${url}/photos`, { photos: [{ url: 'https://placehold.co/600?text=B' }, { url: 'https://placehold.co/600?text=A' }] }, owner.auth);
-    assert.deepEqual(photos.body.photos.map((p: any) => p.url), ['https://placehold.co/600?text=B', 'https://placehold.co/600?text=A']);
-    assert.equal(photos.body.photoUrl, 'https://placehold.co/600?text=B', 'first photo is the cover');
+    // Photos are uploaded (tests/studio-photos.test.ts covers them); pasted links are no longer accepted.
+    assert.equal((await send(ctx, 'PUT', `${url}/photos`, { photos: [{ url: 'https://placehold.co/600' }] }, owner.auth)).status, 404);
 
     const eq = await send(ctx, 'PUT', `${url}/equipment`, { equipment: [{ name: 'Mirror wall' }, { name: 'Speaker', quantity: 2 }] }, owner.auth);
     assert.deepEqual(eq.body.equipment, [{ name: 'Mirror wall', quantity: 1 }, { name: 'Speaker', quantity: 2 }]);
@@ -202,7 +198,7 @@ describe('admin review', () => {
 
     const [log] = (await ctx.db.query("SELECT action, actor_id FROM audit_log WHERE entity = 'space' AND entity_id = ? ORDER BY id", [id])) as any;
     const actions = log.map((l: any) => l.action);
-    for (const a of ['space_create', 'space_hours', 'space_photos', 'space_submit', 'space_reject', 'space_verify']) {
+    for (const a of ['space_create', 'space_hours', 'space_photos_upload', 'space_submit', 'space_reject', 'space_verify']) {
       assert.ok(actions.includes(a), `audit_log has ${a}`);
     }
     assert.equal(log.find((l: any) => l.action === 'space_verify').actor_id, admin.id);

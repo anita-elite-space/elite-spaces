@@ -3,6 +3,9 @@ import { asyncHandler } from '../../middleware/asyncHandler';
 import { HttpError } from '../../middleware/error';
 import { availabilityQuerySchema, searchQuerySchema, spaceRefSchema } from './schema';
 import { getAvailability, getSpace, searchSpaces } from './service';
+import { optionalAuth } from '../../middleware/auth';
+import { sendStoredFile } from '../../utils/sendStoredFile';
+import { photoFile } from '../owner/photos';
 
 export const spaceRoutes = Router();
 
@@ -17,6 +20,18 @@ spaceRoutes.get(
   '/',
   asyncHandler(async (req, res) => {
     res.json(await searchSpaces(searchQuerySchema.parse(req.query)));
+  }),
+);
+
+// GET /api/spaces/photos/:photoId  -> an uploaded studio photo (live studios: anyone; others: owner and admins)
+spaceRoutes.get(
+  '/photos/:photoId',
+  optionalAuth,
+  asyncHandler(async (req, res) => {
+    const photoId = Number(req.params.photoId);
+    if (!/^\d{1,15}$/.test(req.params.photoId) || !Number.isSafeInteger(photoId)) throw new HttpError(404, 'Photo not found', 'photo_not_found');
+    const file = await photoFile(photoId, req.user);
+    await sendStoredFile(req, res, file, file.isPublic ? 'public, max-age=86400' : 'private, no-store');
   }),
 );
 

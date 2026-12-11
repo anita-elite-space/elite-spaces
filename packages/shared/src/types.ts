@@ -64,7 +64,8 @@ export interface SpaceDetail extends SpaceSummary {
   minBookingMinutes: number;
   bufferMinutes: number;
   cancellationPolicy: CancellationPolicy;
-  photos: { url: string }[];
+  /** url is a full https link (older photos) or our path "/spaces/photos/<id>" for uploaded ones. */
+  photos: { id: number; url: string }[];
   equipment: { name: string; quantity: number }[];
   rules: string[];
   openingHours: OpeningHours[];

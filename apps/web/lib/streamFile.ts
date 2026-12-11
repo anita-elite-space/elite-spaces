@@ -6,12 +6,13 @@ import { ACCESS_COOKIE } from './session';
 
 const PASS_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges'];
 
-export async function streamFromApi(request: NextRequest, apiPath: string, opts: { auth: boolean; cacheControl: string }) {
+/** auth: true = sign-in required; 'optional' = send the login if there is one (e.g. studio photos). */
+export async function streamFromApi(request: NextRequest, apiPath: string, opts: { auth: boolean | 'optional'; cacheControl: string }) {
   const headers: Record<string, string> = {};
   if (opts.auth) {
     const token = request.cookies.get(ACCESS_COOKIE)?.value;
-    if (!token) return new NextResponse('Please sign in', { status: 401 });
-    headers.authorization = `Bearer ${token}`;
+    if (!token && opts.auth === true) return new NextResponse('Please sign in', { status: 401 });
+    if (token) headers.authorization = `Bearer ${token}`;
   }
   const range = request.headers.get('range');
   if (range) headers.range = range;

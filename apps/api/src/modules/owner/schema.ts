@@ -91,12 +91,9 @@ export const hoursSchema = z
     }
   });
 
-export const photosSchema = z
-  .object({
-    photos: z
-      .array(z.object({ url: z.string().max(500).url().startsWith('https://', 'Photo links must start with https://') }).strict())
-      .max(MAX_SPACE_PHOTOS),
-  })
+/** New photo order: every photo id of the studio, first = cover. */
+export const photoOrderSchema = z
+  .object({ ids: z.array(z.number().int().positive()).min(1).max(MAX_SPACE_PHOTOS) })
   .strict();
 
 export const equipmentSchema = z
@@ -147,7 +144,6 @@ export type SpaceUpdateBody = z.infer<typeof spaceUpdateSchema>;
 export type OwnerSpaceCreateBody = z.infer<typeof ownerSpaceCreateSchema>;
 export type OwnerSpaceUpdateBody = z.infer<typeof ownerSpaceUpdateSchema>;
 export type HoursBody = z.infer<typeof hoursSchema>;
-export type PhotosBody = z.infer<typeof photosSchema>;
 export type EquipmentBody = z.infer<typeof equipmentSchema>;
 export type RulesBody = z.infer<typeof rulesSchema>;
 export type BlockBody = z.infer<typeof blockSchema>;

@@ -115,7 +115,7 @@ export async function getSpace(ref: SpaceRef): Promise<SpaceDetail> {
 export async function buildSpaceDetail(s: RowDataPacket): Promise<SpaceDetail> {
   const id = Number(s.id);
   const [[photos], [equipment], [rules], [hours]] = await Promise.all([
-    pool.query<RowDataPacket[]>('SELECT url FROM space_photos WHERE space_id = ? ORDER BY sort_order, id', [id]),
+    pool.query<RowDataPacket[]>('SELECT id, url FROM space_photos WHERE space_id = ? ORDER BY sort_order, id', [id]),
     pool.query<RowDataPacket[]>('SELECT name, quantity FROM equipment WHERE space_id = ? ORDER BY id', [id]),
     pool.query<RowDataPacket[]>('SELECT rule_text FROM space_rules WHERE space_id = ? ORDER BY id', [id]),
     pool.query<RowDataPacket[]>(
@@ -132,7 +132,7 @@ export async function buildSpaceDetail(s: RowDataPacket): Promise<SpaceDetail> {
     minBookingMinutes: Number(s.min_booking_minutes),
     bufferMinutes: Number(s.buffer_minutes),
     cancellationPolicy: s.cancellation_policy,
-    photos: photos.map((p) => ({ url: p.url })),
+    photos: photos.map((p) => ({ id: Number(p.id), url: p.url })),
     equipment: equipment.map((e) => ({ name: e.name, quantity: Number(e.quantity) })),
     rules: rules.map((r) => r.rule_text),
     openingHours: hours.map((h) => ({ weekday: Number(h.weekday), open: h.open, close: h.close })),

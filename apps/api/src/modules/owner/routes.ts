@@ -12,12 +12,16 @@ import {
   onboardSchema,
   ownerBookingTabSchema,
   ownerBookingsQuerySchema,
-  photosSchema,
+  photoOrderSchema,
   rulesSchema,
   ownerSpaceCreateSchema,
   ownerSpaceUpdateSchema,
 } from './schema';
 import * as owner from './service';
+import * as photos from './photos';
+import { MAX_IMAGE_BYTES, MAX_SPACE_PHOTOS } from '@elite/shared';
+import { uploadLimiter } from '../../middleware/rateLimit';
+import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/uploads';
 
 export const ownerRoutes = Router();
 ownerRoutes.use(requireAuth);
@@ -65,7 +69,28 @@ ownerRoutes.get('/spaces/:spaceId', asyncHandler(async (req, res) => {
 
 ownerRoutes.patch('/spaces/:spaceId', validateBody(ownerSpaceUpdateSchema), mutate(owner.updateSpace));
 ownerRoutes.put('/spaces/:spaceId/hours', validateBody(hoursSchema), mutate(owner.replaceHours));
-ownerRoutes.put('/spaces/:spaceId/photos', validateBody(photosSchema), mutate(owner.replacePhotos));
+// Photos: upload (multipart field "photos"), delete one, set the order (first = cover).
+ownerRoutes.post(
+  '/spaces/:spaceId/photos',
+  uploadLimiter,
+  receiveFiles([{ name: 'photos', maxCount: MAX_SPACE_PHOTOS }], MAX_IMAGE_BYTES),
+  asyncHandler(async (req, res) => {
+    const files = req.files as UploadedFiles;
+    try {
+      const spaceId = parseId(req.params.spaceId);
+      await photos.addSpacePhotos(scope(req), spaceId, (files?.photos ?? []).map((f) => f.path));
+      res.status(201).json(await owner.getSpace(scope(req), spaceId));
+    } finally {
+      cleanupUploads(files);
+    }
+  }),
+);
+ownerRoutes.delete('/spaces/:spaceId/photos/:photoId', asyncHandler(async (req, res) => {
+  const spaceId = parseId(req.params.spaceId);
+  await photos.deleteSpacePhoto(scope(req), spaceId, parseId(req.params.photoId, 'Photo'));
+  res.json(await owner.getSpace(scope(req), spaceId));
+}));
+ownerRoutes.put('/spaces/:spaceId/photos/order', validateBody(photoOrderSchema), mutate((s, id, body) => photos.reorderSpacePhotos(s, id, body.ids)));
 ownerRoutes.put('/spaces/:spaceId/equipment', validateBody(equipmentSchema), mutate(owner.replaceEquipment));
 ownerRoutes.put('/spaces/:spaceId/rules', validateBody(rulesSchema), mutate(owner.replaceRules));
 ownerRoutes.post('/spaces/:spaceId/submit', mutate((s, id) => owner.submitForReview(s, id)));

@@ -23,7 +23,6 @@ import type {
   HoursBody,
   OwnerBookingsQuery,
   OwnerBookingTab,
-  PhotosBody,
   RulesBody,
   OwnerSpaceCreateBody,
   OwnerSpaceUpdateBody,
@@ -169,7 +168,7 @@ async function replaceList(
   scope: SpaceScope,
   spaceId: number,
   action: string,
-  table: 'availability_rules' | 'space_photos' | 'equipment' | 'space_rules',
+  table: 'availability_rules' | 'equipment' | 'space_rules',
   columns: string[],
   rows: unknown[][],
 ): Promise<void> {
@@ -186,9 +185,6 @@ async function replaceList(
 export const replaceHours = (scope: SpaceScope, spaceId: number, { hours }: HoursBody) =>
   replaceList(scope, spaceId, 'space_hours', 'availability_rules', ['weekday', 'open_time', 'close_time'],
     hours.map((h) => [h.weekday, h.open, h.close]));
-
-export const replacePhotos = (scope: SpaceScope, spaceId: number, { photos }: PhotosBody) =>
-  replaceList(scope, spaceId, 'space_photos', 'space_photos', ['url', 'sort_order'], photos.map((p, i) => [p.url, i]));
 
 export const replaceEquipment = (scope: SpaceScope, spaceId: number, { equipment }: EquipmentBody) =>
   replaceList(scope, spaceId, 'space_equipment', 'equipment', ['name', 'quantity'], equipment.map((e) => [e.name, e.quantity]));

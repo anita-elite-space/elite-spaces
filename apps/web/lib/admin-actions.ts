@@ -62,13 +62,6 @@ export async function saveHoursAction(f: FormData) {
   );
 }
 
-export async function savePhotosAction(f: FormData) {
-  const spaceId = id(f);
-  await finish(`/admin/studios/${spaceId}`, 'Photos saved', () =>
-    api(`/api/admin/spaces/${spaceId}/photos`, { method: 'PUT', body: { photos: lines(f, 'photos').map((url) => ({ url })) } }),
-  );
-}
-
 export async function saveEquipmentAction(f: FormData) {
   const spaceId = id(f);
   await finish(`/admin/studios/${spaceId}`, 'Equipment saved', () =>
@@ -463,5 +456,24 @@ export async function adminSupportAction(f: FormData) {
   const action = str(f, 'action') === 'close' ? 'close' : 'assign';
   await finish(`/admin/support/${chatId}`, action === 'close' ? 'Chat closed' : 'Chat assigned to you', () =>
     api(`/api/admin/support/${chatId}/${action}`, { method: 'POST' }),
+  );
+}
+
+// ---------------------------------------------------------------- studio photos
+
+export async function orderStudioPhotosAction(f: FormData) {
+  const spaceId = id(f);
+  const ids = str(f, 'ids').split(',').map(Number);
+  await finish(`/admin/studios/${spaceId}#photos`, 'Photo order saved', async () => {
+    if (!ids.every((n) => Number.isSafeInteger(n) && n > 0)) throw new ApiError(400, 'bad_id', 'Please reload the page.');
+    return api(`/api/admin/spaces/${spaceId}/photos/order`, { method: 'PUT', body: { ids } });
+  });
+}
+
+export async function deleteStudioPhotoAction(f: FormData) {
+  const spaceId = id(f);
+  const photoId = id(f, 'photoId');
+  await finish(`/admin/studios/${spaceId}#photos`, 'Photo deleted', () =>
+    api(`/api/admin/spaces/${spaceId}/photos/${photoId}`, { method: 'DELETE' }),
   );
 }

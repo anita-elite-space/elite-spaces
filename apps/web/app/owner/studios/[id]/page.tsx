@@ -5,12 +5,14 @@ import { Flash } from '@/components/admin/Flash';
 import { HoursFields } from '@/components/admin/HoursFields';
 import { SpaceStatusBadge } from '@/components/admin/SpaceStatusBadge';
 import { StudioDetailsFields } from '@/components/admin/StudioDetailsFields';
+import { StudioPhotoManager } from '@/components/StudioPhotoManager';
 import { api, ApiError } from '@/lib/api';
 import { requireOwnerPage } from '@/lib/owner';
 import {
+  deleteOwnerPhotoAction,
+  orderOwnerPhotosAction,
   saveOwnerEquipmentAction,
   saveOwnerHoursAction,
-  saveOwnerPhotosAction,
   saveOwnerRulesAction,
   submitOwnerStudioAction,
   updateOwnerStudioAction,
@@ -99,21 +101,16 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
         <div><button className="btn" type="submit">Save hours</button></div>
       </form>
 
-      <form id="photos" action={saveOwnerPhotosAction} className="card stack">
+      <section id="photos" className="card stack">
         <h2>Photos</h2>
-        <p className="faint" style={{ margin: 0 }}>One photo link per line (must start with https://). The first photo is the cover. Up to 10.</p>
-        {space.photos.length > 0 && (
-          <div className="photo-strip">
-            {space.photos.map((p, i) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={i} src={p.url} alt={`Photo ${i + 1}`} loading="lazy" />
-            ))}
-          </div>
-        )}
-        {hidden}
-        <textarea name="photos" rows={4} defaultValue={space.photos.map((p) => p.url).join('\n')} placeholder="https://example.com/studio-front.jpg" />
-        <div><button className="btn" type="submit">Save photos</button></div>
-      </form>
+        <StudioPhotoManager
+          spaceId={space.id}
+          photos={space.photos}
+          uploadUrl={`/owner/studios/${space.id}/photos`}
+          orderAction={orderOwnerPhotosAction}
+          deleteAction={deleteOwnerPhotoAction}
+        />
+      </section>
 
       <div className="two-col">
         <form id="equipment" action={saveOwnerEquipmentAction} className="card stack">

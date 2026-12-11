@@ -1,7 +1,7 @@
 // Admin section: permissions, studios created by admins, areas, owners and admin management.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createUser, get, post, randomPhone, send, startTestApp, type TestContext } from './helpers';
+import { createUser, get, post, randomPhone, send, startTestApp, type TestContext, testJpeg, uploadSpacePhotos } from './helpers';
 
 let ctx: TestContext;
 let superAdmin: Awaited<ReturnType<typeof createUser>>;
@@ -73,7 +73,7 @@ describe('studios created by an admin', () => {
     assert.equal(early.body.error, 'listing_incomplete');
 
     assert.equal((await send(ctx, 'PUT', `/api/admin/spaces/${id}/hours`, { hours: fullWeek }, superAdmin.auth)).status, 200);
-    assert.equal((await send(ctx, 'PUT', `/api/admin/spaces/${id}/photos`, { photos: [{ url: 'https://placehold.co/800x600' }] }, superAdmin.auth)).status, 200);
+    assert.equal((await uploadSpacePhotos(ctx, `/api/admin/spaces/${id}/photos`, superAdmin.auth, [await testJpeg()])).status, 201);
     const patched = await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { pricePerHourPaise: 70_000 }, superAdmin.auth);
     assert.equal(patched.body.pricePerHourPaise, 70_000);
 
@@ -185,7 +185,7 @@ describe('cities', () => {
     assert.equal((await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { city: 'Bengaluru' }, superAdmin.auth)).status, 400);
 
     await send(ctx, 'PUT', `/api/admin/spaces/${id}/hours`, { hours: fullWeek }, superAdmin.auth);
-    await send(ctx, 'PUT', `/api/admin/spaces/${id}/photos`, { photos: [{ url: 'https://placehold.co/800x600' }] }, superAdmin.auth);
+    await uploadSpacePhotos(ctx, `/api/admin/spaces/${id}/photos`, superAdmin.auth, [await testJpeg()]);
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/publish`, {}, superAdmin.auth)).status, 200);
 
     const pune = await get(ctx, '/api/spaces?city=Pune');

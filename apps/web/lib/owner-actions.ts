@@ -88,13 +88,6 @@ export async function saveOwnerHoursAction(f: FormData) {
   );
 }
 
-export async function saveOwnerPhotosAction(f: FormData) {
-  const spaceId = numericId(f);
-  await finish(`/owner/studios/${spaceId}#photos`, 'Photos saved', () =>
-    api(`/api/owner/spaces/${spaceId}/photos`, { method: 'PUT', body: { photos: lines(f, 'photos').map((url) => ({ url })) } }),
-  );
-}
-
 export async function saveOwnerEquipmentAction(f: FormData) {
   const spaceId = numericId(f);
   await finish(`/owner/studios/${spaceId}#equipment`, 'Equipment saved', () =>
@@ -156,5 +149,29 @@ export async function declineBookingAction(f: FormData) {
   const idValue = bookingId(f);
   await finish(back(f, '/owner/bookings'), 'Request declined. The customer gets a full refund.', () =>
     api(`/api/owner/bookings/${idValue}/decline`, { method: 'POST', body: { reason: str(f, 'reason') } }),
+  );
+}
+
+// ---------------------------------------------------------------- photos
+
+/** "12,7,9" → [12, 7, 9] (the new order; first = cover). */
+function photoIds(f: FormData): number[] {
+  const ids = str(f, 'ids').split(',').map(Number);
+  if (ids.length === 0 || !ids.every((n) => Number.isSafeInteger(n) && n > 0)) throw new ApiError(400, 'bad_id', 'Please reload the page.');
+  return ids;
+}
+
+export async function orderOwnerPhotosAction(f: FormData) {
+  const spaceId = numericId(f);
+  await finish(`/owner/studios/${spaceId}#photos`, 'Photo order saved', () =>
+    api(`/api/owner/spaces/${spaceId}/photos/order`, { method: 'PUT', body: { ids: photoIds(f) } }),
+  );
+}
+
+export async function deleteOwnerPhotoAction(f: FormData) {
+  const spaceId = numericId(f);
+  const photoId = numericId(f, 'photoId');
+  await finish(`/owner/studios/${spaceId}#photos`, 'Photo deleted', () =>
+    api(`/api/owner/spaces/${spaceId}/photos/${photoId}`, { method: 'DELETE' }),
   );
 }
