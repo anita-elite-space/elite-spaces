@@ -29,10 +29,12 @@ export default async function MyMatchesPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="container section stack" style={{ gap: 20, maxWidth: 1000 }}>
-      <div className="row">
-        <h1 style={{ margin: 0 }}>🎯 My match requests</h1>
-        <div className="spacer" />
-        <Link href="/talent/match" className="btn btn-gradient">+ New request</Link>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">🎯 My match requests</h1>
+          <p className="page-sub">Tell us about your event and our team shortlists up to 3 verified talents for you.</p>
+        </div>
+        <div className="page-actions"><Link href="/talent/match" className="btn btn-gradient">+ New request</Link></div>
       </div>
       {sp.error && <div className="alert alert-bad" role="alert">{sp.error}</div>}
       {sp.ok && <div className="alert alert-ok" role="status">{sp.ok}</div>}

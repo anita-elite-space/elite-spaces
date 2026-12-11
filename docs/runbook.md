@@ -25,3 +25,11 @@
 - Set `PHONE_HASH_SECRET` (32+ random characters) in the server `.env` once and never change it: it keys the
   fingerprints that stop blocked talent from re-registering after deleting their account.
 - A person asking by email/phone to be deleted: ask them to use the in-app option (it proves they own the number).
+
+## Before launch: legal checks
+Have a lawyer review these before going live:
+- **Aadhaar card uploads.** Talent may upload a full (unmasked) Aadhaar card photo for ID verification. The Aadhaar Act and UIDAI
+  rules limit how private companies may collect and keep Aadhaar copies (usually masked copies only, or strict protection of full
+  copies). Today we store only the ID type and last 4 digits as data; the photo is in private storage, visible only to admins with
+  `talent.kyc`, every view is logged, and it is deleted with the account. Confirm this is enough, or switch back to masked copies.
+- Privacy policy, Talent Agreement and Code of Conduct texts (all still drafts).

@@ -94,7 +94,7 @@ describe('ID and selfie', () => {
     }, user.auth);
     assert.equal(fake.body.error, 'bad_file_type', 'a renamed text file is refused');
 
-    const full = await upload('/api/talent/me/kyc', { idType: 'aadhaar_masked', idLast4: '1234 5678 9012' }, kycFiles(), user.auth);
+    const full = await upload('/api/talent/me/kyc', { idType: 'aadhaar', idLast4: '1234 5678 9012' }, kycFiles(), user.auth);
     assert.equal(full.status, 400, 'a full ID number is refused');
 
     const noSelfie = await upload('/api/talent/me/kyc', { idType: 'pan', idLast4: '1234' }, { idFront: kycFiles().idFront }, user.auth);

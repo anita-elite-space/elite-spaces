@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { SPACE_TYPES, type Paginated, type SpaceSummary } from '@elite/shared';
+import { SHOWCASE_ENABLED, SPACE_TYPES, type Paginated, type SpaceSummary } from '@elite/shared';
 import { api } from '@/lib/api';
 import { SPACE_TYPE_EMOJI, SPACE_TYPE_LABELS } from '@/lib/format';
 import { SearchForm } from '@/components/SearchForm';
@@ -168,7 +168,7 @@ export default async function HomePage() {
             <div className="row">
               <Link href="/talent/match" className="btn btn-white">🎯 Get Matched</Link>
               <Link href="/talent" className="btn btn-glass">Browse talent →</Link>
-              <Link href="/showcase" className="btn btn-glass">▶ Watch performances</Link>
+              {SHOWCASE_ENABLED && <Link href="/showcase" className="btn btn-glass">▶ Watch performances</Link>}
             </div>
           </div>
           {talent && talent.items.length > 0 ? (

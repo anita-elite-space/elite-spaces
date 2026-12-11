@@ -23,10 +23,12 @@ export default async function MyReportsPage({ searchParams }: { searchParams: Pr
   const { items } = await api<{ items: MyReport[] }>('/api/reports/mine');
   return (
     <div className="container section stack" style={{ gap: 18, maxWidth: 820 }}>
-      <div className="row">
-        <h1 style={{ margin: 0 }}>🚩 My reports</h1>
-        <div className="spacer" />
-        <Link href="/report" className="btn btn-ghost">Report a problem</Link>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">🚩 My reports</h1>
+          <p className="page-sub">Problems you reported to our safety team. Your identity always stays confidential.</p>
+        </div>
+        <div className="page-actions"><Link href="/report" className="btn btn-ghost">Report a problem</Link></div>
       </div>
       {ok && (
         <div className="alert alert-ok" role="status">

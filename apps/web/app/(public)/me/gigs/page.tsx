@@ -30,12 +30,12 @@ export default async function GigsForYouPage({ searchParams }: { searchParams: P
 
   return (
     <div className="container section stack" style={{ gap: 20, maxWidth: 960 }}>
-      <Link href="/me/talent" className="faint">← My talent profile</Link>
-      <h1 style={{ margin: 0 }}>📋 Gigs for you</h1>
-      <p className="muted" style={{ margin: 0 }}>
-        Events our team is booking talent for. Apply with your price; if you are shortlisted, our team contacts you.
-        Customer details are shared only after a booking is confirmed.
-      </p>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">📋 Gigs for you</h1>
+          <p className="page-sub">Events our team is booking talent for. Apply with your price; if you are shortlisted, our team contacts you. Customer details are shared only after a booking is confirmed.</p>
+        </div>
+      </div>
       {sp.error && <div className="alert alert-bad" role="alert">{sp.error}</div>}
       {sp.ok && <div className="alert alert-ok" role="status">{sp.ok}</div>}
       {eligible && !me.conductAccepted && <ConductGate returnTo="/me/gigs" error={sp.conduct_error} />}

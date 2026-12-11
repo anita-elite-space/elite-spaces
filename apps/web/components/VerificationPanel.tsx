@@ -3,7 +3,7 @@ import { getSocialCodeAction, submitSocialAction } from '@/lib/actions';
 
 export const ID_TYPE_LABELS: Record<string, string> = {
   pan: 'PAN card',
-  aadhaar_masked: 'Masked Aadhaar',
+  aadhaar: 'Aadhaar card',
   passport: 'Passport',
   driving_licence: 'Driving licence',
   voter_id: 'Voter ID',
@@ -70,8 +70,8 @@ export function VerificationPanel({ profile }: { profile: MyTalentProfile }) {
               </div>
             </div>
             <div className="alert alert-warn">
-              For Aadhaar, upload only a <strong>masked Aadhaar</strong> (the first 8 digits hidden). You can download one from the
-              official myAadhaar site. Never type your full ID number anywhere.
+              Type only the <strong>last 4 digits</strong> of your ID number. Never type your full ID number anywhere: our team
+              checks it from the photo, and only authorised staff can see your ID.
             </div>
             <div><button className="btn" type="submit">Upload ID and selfie</button></div>
             <p className="faint" style={{ margin: 0 }}>JPG, PNG or PDF, up to 10 MB each. Hidden location data is removed from photos.</p>

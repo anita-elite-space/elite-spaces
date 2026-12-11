@@ -40,13 +40,18 @@ export default async function BookingsPage() {
 
   return (
     <div className="container section stack" style={{ gap: 24 }}>
-      <h1 style={{ margin: 0 }}>My bookings</h1>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">📅 My bookings</h1>
+          <p className="page-sub">Your studio bookings, upcoming and past.</p>
+        </div>
+        <div className="page-actions"><Link href="/spaces" className="btn btn-ghost">Find a studio</Link></div>
+      </div>
       {items.length === 0 ? (
-        <div className="card stack">
-          <p style={{ margin: 0 }}>No bookings yet.</p>
-          <Link href="/spaces" className="btn" style={{ alignSelf: 'flex-start' }}>
-            Find a studio
-          </Link>
+        <div className="empty-state">
+          <span aria-hidden>📅</span>
+          <p>No bookings yet. Find a studio and book your first session.</p>
+          <Link href="/spaces" className="btn btn-gradient">Explore studios</Link>
         </div>
       ) : (
         <>

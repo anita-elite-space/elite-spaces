@@ -24,26 +24,33 @@ export default async function SupportChatPage({ params, searchParams }: { params
   const c = data.conversation;
 
   return (
-    <div className="container section stack" style={{ gap: 14, maxWidth: 820 }}>
-      <Link href="/me/support" className="faint">← All chats</Link>
-      <div className="row">
-        <div>
-          <h1 style={{ margin: 0 }}>{SUPPORT_TOPIC_LABELS[c.topic]}</h1>
-          <p className="muted" style={{ margin: '4px 0 0' }}>
-            Chat #{c.id} with Elite Spaces support · {supportHoursText(CONCIERGE_HOURS.openHour, CONCIERGE_HOURS.closeHour)}
-          </p>
-        </div>
-        <div className="spacer" />
-        {c.status === 'open' && (
-          <form action={closeSupportChatAction}>
-            <input type="hidden" name="id" value={c.id} />
-            <button className="btn btn-ghost btn-small" type="submit">Close chat</button>
-          </form>
-        )}
-      </div>
+    <div className="container section stack narrow">
+      <Link href="/me/support" className="back">← All chats</Link>
       {sp.ok && <div className="alert alert-ok" role="status">{sp.ok}</div>}
       {sp.error && <div className="alert alert-bad" role="alert">{sp.error}</div>}
-      <SupportChat feedUrl={`/me/support/${c.id}/feed`} initial={data.messages} initialStatus={c.status} mode="user" send={sendSupportMessageAction.bind(null, c.id)} />
+      <SupportChat
+        feedUrl={`/me/support/${c.id}/feed`}
+        initial={data.messages}
+        initialStatus={c.status}
+        mode="user"
+        send={sendSupportMessageAction.bind(null, c.id)}
+        title="Elite Spaces support"
+        avatar="ES"
+        welcome={
+          <div className="chat-welcome">
+            <strong>{SUPPORT_TOPIC_LABELS[c.topic]}</strong>
+            <p>Chat #{c.id}. {supportHoursText(CONCIERGE_HOURS.openHour, CONCIERGE_HOURS.closeHour)}. You can leave this page; we will reply here.</p>
+          </div>
+        }
+        actions={
+          c.status === 'open' ? (
+            <form action={closeSupportChatAction}>
+              <input type="hidden" name="id" value={c.id} />
+              <button className="btn btn-ghost btn-small" type="submit">Close chat</button>
+            </form>
+          ) : undefined
+        }
+      />
       <p className="faint" style={{ margin: 0 }}>
         Safety problem? <Link href="/report">Report it here</Link> (reviewed within 1 hour). In an emergency, call 112.
       </p>

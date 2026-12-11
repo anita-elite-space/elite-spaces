@@ -1,4 +1,4 @@
-import { MAX_PORTFOLIO_PHOTOS, MAX_PORTFOLIO_VIDEO_SECONDS, MAX_PORTFOLIO_VIDEOS, type TalentMediaItem } from '@elite/shared';
+import { MAX_PORTFOLIO_PHOTOS, MAX_PORTFOLIO_VIDEO_SECONDS, MAX_PORTFOLIO_VIDEOS, SHOWCASE_ENABLED, type TalentMediaItem } from '@elite/shared';
 import { deleteMyMediaAction } from '@/lib/actions';
 
 const STATUS: Record<string, { text: string; tone: string }> = {
@@ -84,7 +84,7 @@ export function PortfolioManager({ items, blocked }: { items: TalentMediaItem[];
             <span className="faint">MP4 or MOV, up to {MAX_PORTFOLIO_VIDEO_SECONDS / 60} minutes and 150 MB.</span>
           </form>
         )}
-        <p className="faint" style={{ margin: 0 }}>▶ Approved videos up to 60 seconds also appear in the <a href="/showcase">Showcase</a> feed.</p>
+        {SHOWCASE_ENABLED && <p className="faint" style={{ margin: 0 }}>▶ Approved videos up to 60 seconds also appear in the <a href="/showcase">Showcase</a> feed.</p>}
         {videos.some((v) => v.status === 'processing') && <p className="faint" style={{ margin: 0 }}>Reload the page in a minute to see the watermarked video.</p>}
       </div>
     </section>

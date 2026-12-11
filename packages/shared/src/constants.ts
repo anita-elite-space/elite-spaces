@@ -70,8 +70,8 @@ export const GIG_APPLICATION_STATUSES = ['applied', 'withdrawn', 'shortlisted', 
 export const GIG_SELECT_MAX = 3;
 export const CONCIERGE_HOURS = { openHour: 9, closeHour: 21, days: [0, 1, 2, 3, 4, 5, 6] } as const;
 
-/** Phase 3b verification. Aadhaar only as a masked copy (last 4 digits visible). */
-export const ID_TYPES = ['pan', 'aadhaar_masked', 'passport', 'driving_licence', 'voter_id'] as const;
+/** Phase 3b verification. Only the ID type and last 4 digits are stored as data; ID photos stay in private storage. */
+export const ID_TYPES = ['pan', 'aadhaar', 'passport', 'driving_licence', 'voter_id'] as const;
 export const CHECK_STATUSES = ['not_submitted', 'pending', 'approved', 'rejected'] as const;
 export const SOCIAL_STATUSES = ['not_submitted', 'pending', 'verified', 'rejected'] as const;
 export const SOCIAL_PLATFORMS = ['instagram', 'youtube'] as const;
@@ -86,6 +86,8 @@ export const MAX_PORTFOLIO_PHOTOS = 10;
 export const MAX_PORTFOLIO_VIDEOS = 3;
 export const MAX_PORTFOLIO_VIDEO_SECONDS = 180;
 /** Showcase feed: approved portfolio videos up to this length (decision 2026-12-09). */
+/** Showcase is hidden from the website for now (links removed, pages show "not found"). Set to true to bring it back. */
+export const SHOWCASE_ENABLED = false;
 export const SHOWCASE_MAX_SECONDS = 60;
 export const SHOWCASE_PAGE_SIZE = 8;
 /** talent_declined: the talent declined for a safety reason (no penalty). */

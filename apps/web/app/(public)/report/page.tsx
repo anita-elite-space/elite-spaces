@@ -19,7 +19,12 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="container section stack" style={{ gap: 18, maxWidth: 720 }}>
-      <h1 style={{ margin: 0 }}>🚩 Report a problem</h1>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">🚩 Report a problem</h1>
+          <p className="page-sub">Tell our team about unsafe behaviour, a fake profile, off-platform contact or anything else that is wrong. Your identity stays confidential.</p>
+        </div>
+      </div>
       <div className="alert alert-bad emergency">
         <strong>In danger right now?</strong> Call <a href="tel:112">112</a> (police and emergency) first, then tell us.
       </div>

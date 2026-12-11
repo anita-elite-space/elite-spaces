@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
-import type { Paginated, SpaceSummary } from '@elite/shared';
+import Link from 'next/link';
+import { SPACE_TYPES, type Paginated, type SpaceSummary } from '@elite/shared';
+import { SPACE_TYPE_EMOJI, SPACE_TYPE_LABELS } from '@/lib/format';
 import { api, ApiError } from '@/lib/api';
 import { SearchForm, type SearchValues } from '@/components/SearchForm';
 import { SpaceCard } from '@/components/SpaceCard';
@@ -50,12 +52,25 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
     <div className="container section stack" style={{ gap: 20 }}>
       {note && <p className="alert alert-warn">{note}</p>}
       {error && <p className="alert alert-bad">{error}</p>}
+      <div className="row" style={{ gap: 10 }}>
+        <nav className="chips" aria-label="Activity">
+          <Link href="/spaces" className={`chip chip-event ${!values.type ? 'chip-on' : ''}`}>✨ All</Link>
+          {SPACE_TYPES.filter((t) => t !== 'other').map((t) => (
+            <Link key={t} href={`/spaces?${new URLSearchParams({ ...values, type: t })}`} className={`chip type-${t} ${values.type === t ? 'chip-on' : ''}`}>
+              {SPACE_TYPE_EMOJI[t]} {SPACE_TYPE_LABELS[t]}
+            </Link>
+          ))}
+        </nav>
+        <div className="spacer" />
+        {Object.keys(values).length > 0 && <Link href="/spaces" className="linklike">Clear filters</Link>}
+      </div>
       {result && (
         <>
           {result.items.length === 0 ? (
             <div className="empty-state">
               <span aria-hidden>🔍</span>
               <p>No studios match. Try another area, activity or time.</p>
+              <Link href="/spaces" className="btn btn-ghost">Clear filters</Link>
             </div>
           ) : (
             <p className="result-count">

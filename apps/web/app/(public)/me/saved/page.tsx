@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import type { ShowcaseItem } from '@elite/shared';
+import { notFound, redirect } from 'next/navigation';
+import { SHOWCASE_ENABLED, type ShowcaseItem } from '@elite/shared';
 import { api, getMe } from '@/lib/api';
 import { ShowcaseFeed } from '@/components/ShowcaseFeed';
 
-export const metadata: Metadata = { title: 'Saved videos', robots: { index: false } };
+export const metadata: Metadata = { title: SHOWCASE_ENABLED ? 'Saved videos' : 'Page not found', robots: { index: false } };
 
 export default async function SavedPage() {
+  if (!SHOWCASE_ENABLED) notFound();
   const me = await getMe();
   if (!me) redirect('/signin?next=/me/saved');
   const { items } = await api<{ items: ShowcaseItem[] }>('/api/showcase/saved');

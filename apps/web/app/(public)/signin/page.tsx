@@ -21,11 +21,17 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
               Your stage is <span className="grad-text">waiting.</span>
             </h2>
             <p>Book dance floors, jam rooms, podcast booths and photo studios in Pune.</p>
+            <ul className="auth-perks">
+              <li><span aria-hidden>⚡</span> Live availability for every studio</li>
+              <li><span aria-hidden>⏱️</span> Your slot held for 10 minutes while you pay</li>
+              <li><span aria-hidden>✅</span> Verified studios and talent only</li>
+              <li><span aria-hidden>💬</span> Chat with our team, every day 9 am to 9 pm</li>
+            </ul>
             <div className="auth-emojis" aria-hidden>💃 🎸 🎙️ 📸 🏋️</div>
           </div>
         </div>
         <div className="auth-box stack">
-          <h1 style={{ fontSize: '1.8rem', margin: 0 }}>Welcome 👋</h1>
+          <h1 className="page-title">Welcome 👋</h1>
           <p className="muted" style={{ margin: 0 }}>Sign in with your mobile number. We will send you a 6-digit code.</p>
           <SignInForm next={safe} />
           <p className="faint" style={{ margin: 0 }}>

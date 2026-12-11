@@ -1,16 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { TALENT_CATEGORIES, type ShowcaseItem } from '@elite/shared';
+import { notFound } from 'next/navigation';
+import { SHOWCASE_ENABLED, TALENT_CATEGORIES, type ShowcaseItem } from '@elite/shared';
 import { api, getMe } from '@/lib/api';
 import { TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE } from '@/lib/format';
 import { ShowcaseFeed } from '@/components/ShowcaseFeed';
 
 export const metadata: Metadata = {
-  title: 'Showcase',
+  title: SHOWCASE_ENABLED ? 'Showcase' : 'Page not found',
   description: 'Short performances by verified choreographers, dancers, singers, musicians, DJs and anchors in Pune.',
 };
 
 export default async function ShowcasePage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
+  if (!SHOWCASE_ENABLED) notFound();
   const { category: raw } = await searchParams;
   const category = raw && (TALENT_CATEGORIES as readonly string[]).includes(raw) ? raw : undefined;
   const [me, feed] = await Promise.all([

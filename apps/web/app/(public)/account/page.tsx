@@ -16,21 +16,17 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const initial = (me.name ?? '🙂').slice(0, 1).toUpperCase();
 
   return (
-    <>
-      <section className="page-hero">
-        <div className="hero-glow g1" aria-hidden />
-        <div className="hero-glow g2" aria-hidden />
-        <div className="container row" style={{ gap: 18, position: 'relative' }}>
+    <div className="stack-lg">
+      <div className="page-head">
+        <div className="row" style={{ gap: 16 }}>
           <span className="account-avatar" aria-hidden>{initial}</span>
-          <div className="stack" style={{ gap: 4 }}>
-            <span className="eyebrow-x">👤 My account</span>
-            <h1 className="page-hero-title">{me.name ?? 'Welcome!'}</h1>
-            <span className="hero-sub" style={{ fontSize: '0.95rem' }}>{me.phone}</span>
+          <div>
+            <h1 className="page-title">{me.name ?? 'Welcome!'}</h1>
+            <p className="page-sub">{me.phone} · Profile and settings</p>
           </div>
         </div>
-      </section>
-
-      <div className="container section stack" style={{ gap: 20, maxWidth: 760 }}>
+      </div>
+      <div className="stack" style={{ gap: 20, maxWidth: 760 }}>
         {sp.restored && (
           <div className="alert alert-ok" role="status">🎉 Welcome back! Your account deletion was cancelled and everything is restored.</div>
         )}
@@ -38,7 +34,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         {sp.ok && <div className="alert alert-ok" role="status">{sp.ok}</div>}
 
         <form action={updateProfileAction} className="card stack">
-          <h2 style={{ margin: 0 }}>Profile</h2>
+          <h2 className="card-title">Profile</h2>
           <div className="form-grid">
             <div className="field">
               <label htmlFor="name">Name</label>
@@ -69,29 +65,23 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </form>
 
         <section className="card stack">
-          <h2 style={{ margin: 0 }}>Shortcuts</h2>
+          <h2 className="card-title">Rules and privacy</h2>
           <div className="account-links">
-            <Link href="/bookings">📅 My bookings</Link>
-            <Link href="/me/matches">🎯 My match requests</Link>
-            <Link href="/me/saved">🔖 Saved videos</Link>
-            {me.role !== 'admin' && <Link href="/me/talent">🌟 My talent profile</Link>}
-            {me.role === 'admin' && <Link href="/admin">🛠️ Admin console</Link>}
-            <Link href="/me/reports">🚩 My reports</Link>
-            <Link href="/report">🛟 Report a problem</Link>
             <Link href="/code-of-conduct">🤝 Code of Conduct</Link>
             <Link href="/privacy">🔒 Privacy policy</Link>
             <Link href="/talent-agreement">📝 Talent Agreement</Link>
+            <Link href="/report">🛟 Report a problem</Link>
           </div>
         </section>
 
         <section className="card stack danger-card">
-          <h2 style={{ margin: 0 }}>Delete my account</h2>
+          <h2 className="card-title">Delete my account</h2>
           <p className="muted" style={{ margin: 0 }}>
             Permanently remove your account and personal data. You have 14 days to change your mind.
           </p>
           <div><Link href="/account/delete" className="btn btn-danger">Delete my account…</Link></div>
         </section>
       </div>
-    </>
+    </div>
   );
 }

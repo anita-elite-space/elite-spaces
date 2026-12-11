@@ -14,8 +14,13 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
 
   return (
     <div className="container section stack" style={{ gap: 20, maxWidth: 720 }}>
-      <Link href="/account" className="faint">← My account</Link>
-      <h1 style={{ margin: 0 }}>Delete my account</h1>
+      <Link href="/account" className="back">← Profile and settings</Link>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">Delete my account</h1>
+          <p className="page-sub">You have 14 days to change your mind: just sign in again.</p>
+        </div>
+      </div>
       {error && <div className="alert alert-bad" role="alert">{error}</div>}
 
       {me.role === 'admin' ? (
