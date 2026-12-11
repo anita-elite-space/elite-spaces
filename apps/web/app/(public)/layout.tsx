@@ -3,6 +3,7 @@ import { SHOWCASE_ENABLED } from '@elite/shared';
 import { api, getMe } from '@/lib/api';
 import { signOutAction } from '@/lib/actions';
 import { Logo } from '@/components/Logo';
+import { MenuCloser } from '@/components/MenuCloser';
 
 const NAV = [
   { href: '/spaces', label: 'Studios', icon: '🏢', isNew: false },
@@ -18,6 +19,7 @@ export default async function PublicLayout({ children }: { children: React.React
   const helpHref = me ? '/me/support' : '/signin?next=/me/support';
   return (
     <>
+      <MenuCloser />
       <header className="site-header">
         <div className="container">
           <Logo />
