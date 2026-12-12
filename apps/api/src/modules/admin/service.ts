@@ -7,6 +7,7 @@ import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { buildSpaceDetail, DETAIL_COLUMNS } from '../spaces/service';
 import { addReviewEntry, assertComplete, createSpace, ownerRates, reviewHistory, type SpaceScope } from '../owner/service';
+import { upcomingBookingCount } from '../owner/closing';
 import { counts as talentCounts } from '../talent/service';
 import { counts as matchCounts } from '../matches/service';
 import { counts as gigCounts } from '../gigs/service';
@@ -62,6 +63,10 @@ async function toAdminSpace(r: RowDataPacket): Promise<AdminSpace> {
     ...(await buildSpaceDetail(r)),
     ownerRates: await ownerRates(pool, Number(r.id)),
     reviewHistory: await reviewHistory(pool, Number(r.id)),
+    closeRequest: r.close_requested_at
+      ? { reason: r.close_reason, note: r.close_note ?? null, requestedAt: (r.close_requested_at as Date).toISOString(), approvedAt: r.close_approved_at ? (r.close_approved_at as Date).toISOString() : null }
+      : null,
+    upcomingBookings: await upcomingBookingCount(pool, Number(r.id)),
     status: r.status,
     reviewNote: r.review_note,
     createdAt: (r.created_at as Date).toISOString(),
@@ -155,6 +160,9 @@ export async function replaceCustomerPrices(scope: SpaceScope, spaceId: number, 
     if (prices.length) {
       await conn.query('INSERT INTO space_prices (space_id, slot, price_paise) VALUES ?', [prices.map((p) => [spaceId, p.slot, p.pricePaise])]);
     }
+    // The base price (search, "From Rs X", and any hourly slot left empty) is the lowest hourly price set.
+    const hourly = prices.filter((p) => ['morning', 'afternoon', 'evening', 'weekend'].includes(p.slot)).map((p) => p.pricePaise);
+    if (hourly.length) await conn.execute('UPDATE spaces SET price_per_hour_paise = ? WHERE id = ?', [Math.min(...hourly), spaceId]);
     await audit(conn, scope.actorId, 'space_prices', 'space', spaceId, { prices: Object.fromEntries(prices.map((p) => [p.slot, p.pricePaise])) });
   });
 }

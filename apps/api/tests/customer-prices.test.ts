@@ -78,9 +78,12 @@ describe('customer prices by time slot', () => {
     const [[row]] = (await ctx.db.query('SELECT commission_paise FROM bookings WHERE public_id = ?', [d.body.id])) as any;
     assert.equal(Number(row.commission_paise), 30_000, '15% of what the customer pays');
 
-    // Clearing the prices falls back to the base price.
-    assert.equal((await send(ctx, 'PUT', url, { prices: [] }, admin.auth)).status, 200);
+    // Saving prices sets the base price to the lowest hourly price (there is no separate base price field any more);
+    // an hourly slot left empty uses it.
+    const [[base]] = (await ctx.db.query('SELECT price_per_hour_paise AS p FROM spaces WHERE id = ?', [space.id])) as any;
+    assert.equal(Number(base.p), 50_000);
+    assert.equal((await send(ctx, 'PUT', url, { prices: [{ slot: 'morning', pricePaise: 55_000 }] }, admin.auth)).status, 200);
     const e = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(weekday, '19:00'), durationMinutes: 60 }, renter2.auth);
-    assert.equal(e.body.amountPaise, 70_000);
+    assert.equal(e.body.amountPaise, 55_000, 'evening left empty uses the lowest hourly price');
   });
 });

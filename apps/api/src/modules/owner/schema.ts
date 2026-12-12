@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   MAX_OWNER_DISCOUNT_PERCENT,
+  CLOSE_REASONS,
   REVIEW_NOTE_MAX,
   PRICE_SLOTS,
   CANCELLATION_POLICIES,
@@ -125,6 +126,9 @@ export const ownerRatesSchema = z
 
 /** "Send for review" with an optional note for our team. */
 export const submitSchema = z.object({ note: text(1, REVIEW_NOTE_MAX).optional() }).strict();
+/** Owner asks to close a space for good. */
+export const closeSchema = z.object({ reason: z.enum(CLOSE_REASONS), note: text(1, 500).optional() }).strict();
+
 /** A note to our team about a space, at any time. */
 export const reviewNoteSchema = z.object({ note: text(1, REVIEW_NOTE_MAX) }).strict();
 

@@ -1,6 +1,7 @@
 import type { CustomerPrices } from './pricing';
 import {
   PRICE_SLOTS,
+  CLOSE_REASONS,
   SEND_BACK_REASONS,
   ADMIN_PERMISSIONS,
   CHECK_STATUSES,
@@ -165,6 +166,10 @@ export interface OwnerSpace extends Omit<SpaceDetail, 'pricePerHourPaise' | 'fro
   ownerRates: OwnerRate[];
   /** Review conversation with our team, oldest first. */
   reviewHistory: SpaceReviewEntry[];
+  /** Set while the owner has asked to close the space (and after it closed). */
+  closeRequest: SpaceCloseRequest | null;
+  /** Upcoming confirmed or requested bookings (closing waits for them). */
+  upcomingBookings: number;
   /** Admin's reason when a listing was sent back to draft. */
   reviewNote: string | null;
   createdAt: string;
@@ -706,8 +711,18 @@ export interface SpaceReviewEntry {
   id: number;
   /** "team" for admins (owners never see which staff member). */
   by: 'owner' | 'team' | 'system';
-  kind: 'submitted' | 'sent_back' | 'approved' | 'note' | 'suspended' | 'unsuspended';
+  kind: 'submitted' | 'sent_back' | 'approved' | 'note' | 'suspended' | 'unsuspended'
+    | 'close_requested' | 'close_cancelled' | 'close_approved' | 'close_declined' | 'closed';
   reasons: SendBackReason[];
   text: string | null;
   createdAt: string;
+}
+
+export type CloseReason = (typeof CLOSE_REASONS)[number];
+export interface SpaceCloseRequest {
+  reason: CloseReason;
+  note: string | null;
+  requestedAt: string;
+  /** Set when our team approved; the space closes after its last upcoming booking. */
+  approvedAt: string | null;
 }

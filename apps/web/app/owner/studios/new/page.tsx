@@ -30,7 +30,7 @@ export default async function OwnerNewStudioPage({ searchParams }: { searchParam
       </ol>
       <Flash ok={sp.ok} error={sp.error} />
       <form action={createOwnerStudioAction} className="card stack">
-        <StudioDetailsFields areas={areas} showPrice={false} />
+        <StudioDetailsFields areas={areas} />
         <div className="row">
           <button className="btn btn-gradient" type="submit">Save and continue</button>
           <span className="faint">Saved as a draft; nothing is public yet. Your area is missing? Ask us in Help &amp; support.</span>

@@ -19,6 +19,7 @@ import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { findSensitiveInfo, SENSITIVE_MESSAGE } from '../../utils/sensitiveInfo';
+import { upcomingBookingCount } from './closing';
 import { signAccessToken } from '../auth/service';
 import { BOOKING_COLUMNS, toView } from '../bookings/service';
 import { ACTIVE_BOOKING_SQL, buildSpaceDetail, DETAIL_COLUMNS } from '../spaces/service';
@@ -75,6 +76,10 @@ async function toOwnerSpace(row: RowDataPacket): Promise<OwnerSpace> {
     ...detail,
     ownerRates: await ownerRates(pool, Number(row.id)),
     reviewHistory: await reviewHistory(pool, Number(row.id)),
+    closeRequest: row.close_requested_at
+      ? { reason: row.close_reason, note: row.close_note ?? null, requestedAt: (row.close_requested_at as Date).toISOString(), approvedAt: row.close_approved_at ? (row.close_approved_at as Date).toISOString() : null }
+      : null,
+    upcomingBookings: await upcomingBookingCount(pool, Number(row.id)),
     status: row.status,
     reviewNote: row.review_note,
     createdAt: (row.created_at as Date).toISOString(),
@@ -293,7 +298,7 @@ export async function assertComplete(conn: PoolConnection, s: RowDataPacket, req
   if (!s.address) missing.push('address');
   if (Number(counts.photos) < 1) missing.push('at least one photo');
   if (Number(counts.hours) < 1) missing.push('opening hours');
-  if (requirePrice && Number(s.price_per_hour_paise) <= 0) missing.push('the price per hour');
+  if (requirePrice && Number(s.price_per_hour_paise) <= 0) missing.push('customer prices by time');
   if (missing.length) throw new HttpError(400, `Add ${missing.join(', ')} first`, 'listing_incomplete');
 }
 

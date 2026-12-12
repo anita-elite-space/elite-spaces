@@ -11,7 +11,7 @@ export const ACCOUNT_DELETION_GRACE_DAYS = 14;
  */
 export const CITIES = ['Pune'] as const;
 
-export const SPACE_STATUSES = ['draft', 'pending_review', 'verified', 'suspended'] as const;
+export const SPACE_STATUSES = ['draft', 'pending_review', 'verified', 'suspended', 'closing', 'closed'] as const;
 
 /** Admin permissions. `admins.manage` makes someone a super admin (can manage other admins). */
 export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'safety.manage', 'support.manage', 'payments.manage', 'admins.manage'] as const;
@@ -174,3 +174,14 @@ export const SEND_BACK_REASON_SECTIONS: Record<(typeof SEND_BACK_REASONS)[number
 };
 export const REVIEW_NOTE_MAX = 1000;
 export const MAX_OWNER_NOTES_PER_DAY = 20;
+
+// ---------------------------------------------------------------- closing a space (sold / no longer renting)
+export const CLOSE_REASONS = ['sold', 'not_renting', 'other'] as const;
+export const CLOSE_REASON_LABELS: Record<(typeof CLOSE_REASONS)[number], string> = {
+  sold: 'Sold the space',
+  not_renting: 'No longer renting it out',
+  other: 'Other reason',
+};
+
+/** Razorpay's usual fee: 2% + 18% GST = 2.36% of each payment, in basis points (for estimates on admin screens). */
+export const RAZORPAY_FEE_BPS = 236;

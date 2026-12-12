@@ -70,7 +70,7 @@ export async function createOwnerStudioAction(f: FormData) {
   await finish(
     '/owner/studios/new',
     'Space saved as a draft. Next: opening hours and photos.',
-    () => api<OwnerSpace>('/api/owner/spaces', { method: 'POST', body: studioDetails(f, { withPrice: false }) }),
+    () => api<OwnerSpace>('/api/owner/spaces', { method: 'POST', body: studioDetails(f) }),
     (space) => `/owner/studios/${space.id}`,
   );
 }
@@ -78,7 +78,7 @@ export async function createOwnerStudioAction(f: FormData) {
 export async function updateOwnerStudioAction(f: FormData) {
   const spaceId = numericId(f);
   await finish(`/owner/studios/${spaceId}#details`, 'Details saved', () =>
-    api(`/api/owner/spaces/${spaceId}`, { method: 'PATCH', body: studioDetails(f, { withPrice: false }) }),
+    api(`/api/owner/spaces/${spaceId}`, { method: 'PATCH', body: studioDetails(f) }),
   );
 }
 
@@ -199,4 +199,30 @@ export async function deleteOwnerPhotoAction(f: FormData) {
   await finish(`/owner/studios/${spaceId}#photos`, 'Photo deleted', () =>
     api(`/api/owner/spaces/${spaceId}/photos/${photoId}`, { method: 'DELETE' }),
   );
+}
+
+// ---------------------------------------------------------------- close or delete a space
+
+/** Ask to close a space for good (sold / no longer renting). */
+export async function closeOwnerSpaceAction(f: FormData) {
+  const spaceId = numericId(f);
+  if (f.get('confirm') !== 'yes') redirect(`/owner/studios/${spaceId}?error=${encodeURIComponent('Please tick the box to confirm.')}#closing`);
+  const note = str(f, 'note');
+  await finish(`/owner/studios/${spaceId}#closing`, 'Closure requested. The space is hidden from search; our team will confirm.', () =>
+    api(`/api/owner/spaces/${spaceId}/close`, { method: 'POST', body: { reason: str(f, 'reason'), ...(note ? { note } : {}) } }),
+  );
+}
+
+export async function cancelCloseOwnerSpaceAction(f: FormData) {
+  const spaceId = numericId(f);
+  await finish(`/owner/studios/${spaceId}#closing`, 'Closure request cancelled', () =>
+    api(`/api/owner/spaces/${spaceId}/close/cancel`, { method: 'POST' }),
+  );
+}
+
+/** Delete a draft space (never live). */
+export async function deleteOwnerSpaceAction(f: FormData) {
+  const spaceId = numericId(f);
+  if (f.get('confirm') !== 'yes') redirect(`/owner/studios/${spaceId}?error=${encodeURIComponent('Please tick the box to confirm.')}#closing`);
+  await finish(`/owner/studios/${spaceId}#closing`, 'Space deleted', () => api(`/api/owner/spaces/${spaceId}`, { method: 'DELETE' }), () => '/owner/studios');
 }

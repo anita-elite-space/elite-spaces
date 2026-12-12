@@ -57,6 +57,8 @@ export const SPACE_STATUS_LABELS: Record<string, string> = {
   pending_review: 'Waiting for review',
   verified: 'Live',
   suspended: 'Suspended',
+  closing: 'Closing',
+  closed: 'Closed',
 };
 
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

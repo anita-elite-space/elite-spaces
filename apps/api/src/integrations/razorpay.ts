@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import Razorpay from 'razorpay';
 import { env } from '../config/env';
+import { RAZORPAY_FEE_BPS } from '@elite/shared';
 
 export interface GatewayPayment {
   id: string;
@@ -71,7 +72,7 @@ class RealGateway implements PaymentGateway {
 }
 
 /** Razorpay's usual charge for the fake: 2% plus 18% GST on it, rounded to whole paise. */
-export const fakeFee = (amountPaise: number) => Math.round((amountPaise * 236) / 10_000);
+export const fakeFee = (amountPaise: number) => Math.round((amountPaise * RAZORPAY_FEE_BPS) / 10_000);
 
 export class FakeGateway implements PaymentGateway {
   readonly isFake = true;

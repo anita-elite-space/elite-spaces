@@ -33,7 +33,7 @@ export const sendBackSchema = z
 export const reasonSchema = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 
 /** Admin creates a studio on behalf of an owner (always starts as a draft). */
-export const adminSpaceCreateSchema = spaceCreateSchema.extend({ ownerId: z.number().int().positive() });
+export const adminSpaceCreateSchema = spaceCreateSchema.extend({ ownerId: z.number().int().positive(), pricePerHourPaise: spaceCreateSchema.shape.pricePerHourPaise.optional() });
 
 export const ownerSearchSchema = z.object({ q: z.string().trim().max(100).optional() });
 

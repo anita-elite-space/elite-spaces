@@ -9,6 +9,7 @@ import {
   equipmentSchema,
   ownerRatesSchema,
   reviewNoteSchema,
+  closeSchema,
   submitSchema,
   hoursSchema,
   idParam,
@@ -29,6 +30,7 @@ import { uploadLimiter } from '../../middleware/rateLimit';
 import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/uploads';
 import * as audit from '../audit/service';
 import { ownerActivityQuerySchema } from '../audit/schema';
+import * as closing from './closing';
 
 export const ownerRoutes = Router();
 ownerRoutes.use(requireAuth);
@@ -102,6 +104,12 @@ ownerRoutes.put('/spaces/:spaceId/equipment', validateBody(equipmentSchema), mut
 ownerRoutes.put('/spaces/:spaceId/rules', validateBody(rulesSchema), mutate(owner.replaceRules));
 ownerRoutes.put('/spaces/:spaceId/rates', validateBody(ownerRatesSchema), mutate(owner.replaceOwnerRates));
 ownerRoutes.post('/spaces/:spaceId/submit', validateBody(submitSchema), mutate((s, id, body) => owner.submitForReview(s, id, body.note)));
+ownerRoutes.post('/spaces/:spaceId/close', validateBody(closeSchema), mutate((s, id, body) => closing.requestClose(s, id, body)));
+ownerRoutes.post('/spaces/:spaceId/close/cancel', mutate((s, id) => closing.cancelClose(s, id)));
+ownerRoutes.delete('/spaces/:spaceId', asyncHandler(async (req, res) => {
+  await closing.deleteDraft(scope(req), parseId(req.params.spaceId));
+  res.status(204).end();
+}));
 ownerRoutes.post('/spaces/:spaceId/notes', validateBody(reviewNoteSchema), mutate((s, id, body) => owner.addOwnerNote(s, id, body.note)));
 
 ownerRoutes.get('/spaces/:spaceId/blocks', asyncHandler(async (req, res) => {

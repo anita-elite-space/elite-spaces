@@ -1,7 +1,6 @@
 // Reads the studio forms (details, hours, photos, equipment, rules) into API request bodies.
 // Shared by the admin console and the owner dashboard, so both send exactly the same data.
 import { ApiError } from './api';
-import { rupeesToPaise } from './format';
 
 const str = (f: FormData, key: string) => String(f.get(key) ?? '').trim();
 
@@ -12,17 +11,14 @@ function cityAndArea(f: FormData) {
   return { city, locality };
 }
 
-/** withPrice: admins set the price; the owner form has no price field (Elite Spaces sets it). */
-export function studioDetails(f: FormData, { withPrice = true }: { withPrice?: boolean } = {}) {
-  const price = withPrice ? rupeesToPaise(str(f, 'price')) : undefined;
-  if (price === null) throw new ApiError(400, 'bad_price', 'Enter the price in rupees, like 600 or 650.50');
+/** Space details form (no prices: admins set those in "Customer prices by time"). */
+export function studioDetails(f: FormData) {
   return {
     name: str(f, 'name'),
     description: str(f, 'description') || null,
     spaceType: str(f, 'spaceType'),
     ...cityAndArea(f),
     address: str(f, 'address'),
-    ...(price === undefined ? {} : { pricePerHourPaise: price }),
     minBookingMinutes: Number(str(f, 'minBookingMinutes')),
     bufferMinutes: Number(str(f, 'bufferMinutes')),
     instantBook: f.get('instantBook') === 'on',

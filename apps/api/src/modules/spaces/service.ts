@@ -26,7 +26,8 @@ export const SUMMARY_COLUMNS = `
 /** Columns needed by buildSpaceDetail plus owner/admin fields. Use with `FROM spaces s`. */
 export const DETAIL_COLUMNS = `${SUMMARY_COLUMNS},
   s.description, s.address, s.min_booking_minutes, s.buffer_minutes, s.cancellation_policy,
-  s.status, s.review_note, s.owner_id, s.created_at, s.updated_at`;
+  s.status, s.review_note, s.owner_id, s.created_at, s.updated_at,
+  s.close_reason, s.close_note, s.close_requested_at, s.close_approved_at, s.status_before_close`;
 
 export function toSummary(r: RowDataPacket): SpaceSummary {
   return {

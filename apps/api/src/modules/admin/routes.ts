@@ -70,6 +70,7 @@ import { uploadLimiter } from '../../middleware/rateLimit';
 import { decisionSchema, kycDecisionSchema } from '../talent/verificationSchema';
 import * as auditLog from '../audit/service';
 import { adminAuditQuerySchema } from '../audit/schema';
+import * as closing from '../owner/closing';
 
 export const adminRoutes = Router();
 // Admin role first; then each route checks a specific permission, read fresh from the database.
@@ -143,6 +144,16 @@ const status = (action: admin.SpaceAction, withReason = false) =>
     res.json(await admin.changeStatus(me(req), parseId(req.params.spaceId), action, withReason ? req.body.reason : undefined));
   });
 
+adminRoutes.post('/spaces/:spaceId/close/approve', can('studios.manage'), asyncHandler(async (req, res) => {
+  const spaceId = parseId(req.params.spaceId);
+  await closing.approveClose(me(req), spaceId);
+  res.json(await admin.getSpace(spaceId));
+}));
+adminRoutes.post('/spaces/:spaceId/close/decline', can('studios.manage'), validateBody(reasonSchema), asyncHandler(async (req, res) => {
+  const spaceId = parseId(req.params.spaceId);
+  await closing.declineClose(me(req), spaceId, req.body.reason);
+  res.json(await admin.getSpace(spaceId));
+}));
 adminRoutes.post('/spaces/:spaceId/publish', can('studios.manage'), status('publish'));
 adminRoutes.post('/spaces/:spaceId/suspend', can('studios.manage'), validateBody(reasonSchema), status('suspend', true));
 adminRoutes.post('/spaces/:spaceId/unsuspend', can('studios.manage'), status('unsuspend'));

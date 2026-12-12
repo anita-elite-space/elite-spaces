@@ -206,7 +206,7 @@ export async function notifyBooking(conn: PoolConnection, bookingId: number, eve
 
 // ---------------------------------------------------------------- studio review events
 
-export type SpaceEvent = 'submitted' | 'resubmitted' | 'owner_note' | 'verify' | 'publish' | 'reject' | 'suspend' | 'unsuspend';
+export type SpaceEvent = 'submitted' | 'resubmitted' | 'owner_note' | 'close_requested' | 'close_approved' | 'close_declined' | 'closed' | 'verify' | 'publish' | 'reject' | 'suspend' | 'unsuspend';
 
 /** Studio review notifications: owners raise a review request (admins are told), admins answer it (the owner is told). */
 export async function notifySpace(conn: PoolConnection, spaceId: number, event: SpaceEvent, note?: string): Promise<void> {
@@ -225,6 +225,38 @@ export async function notifySpace(conn: PoolConnection, spaceId: number, event: 
         title: event === 'resubmitted' ? 'Space re-sent for review' : 'Space waiting for review',
         body: `${s.owner_name ?? 'An owner'} ${event === 'resubmitted' ? 're-sent' : 'sent'} "${s.name}" for review.${note ? ` Their note: "${note.slice(0, 200)}"` : ''} Please check it and approve or send it back.`,
         link: `/admin/studios/${s.id}`,
+      });
+      return;
+    case 'close_requested':
+      await notifyAdmins(conn, 'studios.manage', {
+        kind: 'space_close_requested',
+        title: 'Owner wants to close a space',
+        body: `${s.owner_name ?? 'An owner'} asked to close "${s.name}".${note ? ` Their note: "${note.slice(0, 200)}"` : ''} It is hidden from search; please approve or decline.`,
+        link: `/admin/studios/${s.id}#closing`,
+      });
+      return;
+    case 'close_approved':
+      await notify(conn, Number(s.owner_id), {
+        kind: 'space_close_approved',
+        title: 'Closure approved',
+        body: `"${s.name}" takes no new bookings. It closes for good after its last ${note === '1' ? 'upcoming booking' : `${note} upcoming bookings`}.`,
+        link: ownerLink,
+      });
+      return;
+    case 'close_declined':
+      await notify(conn, Number(s.owner_id), {
+        kind: 'space_close_declined',
+        title: 'Closure not approved yet',
+        body: `Our team could not close "${s.name}"${note ? `: ${note}` : '.'} Please chat with us in Help & support.`,
+        link: `${ownerLink}#review-history`,
+      });
+      return;
+    case 'closed':
+      await notify(conn, Number(s.owner_id), {
+        kind: 'space_closed',
+        title: 'Space closed',
+        body: `"${s.name}" is now closed for good. Your past bookings, payouts and reviews stay in your dashboard.`,
+        link: ownerLink,
       });
       return;
     case 'owner_note':

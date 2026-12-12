@@ -9,6 +9,11 @@ const KIND: Record<SpaceReviewEntry['kind'], { owner: string; admin: string; ton
   note: { owner: 'Note', admin: 'Note', tone: 'tl-muted' },
   suspended: { owner: 'Paused by our team', admin: 'Suspended', tone: 'tl-bad' },
   unsuspended: { owner: 'Live again', admin: 'Made live again', tone: 'tl-ok' },
+  close_requested: { owner: 'You asked to close the space', admin: 'Owner asked to close the space', tone: 'tl-warn' },
+  close_cancelled: { owner: 'You cancelled the closure request', admin: 'Owner cancelled the closure request', tone: 'tl-muted' },
+  close_approved: { owner: 'Closure approved: closes after the last booking', admin: 'Closure approved (waits for upcoming bookings)', tone: 'tl-warn' },
+  close_declined: { owner: 'Our team did not close the space', admin: 'Closure declined', tone: 'tl-muted' },
+  closed: { owner: 'Space closed for good', admin: 'Space closed', tone: 'tl-bad' },
 };
 
 /** The latest send-back the owner has not answered by re-sending yet (null if none). */

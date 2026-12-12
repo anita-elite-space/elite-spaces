@@ -7,6 +7,7 @@ import { SpaceStatusBadge } from '@/components/admin/SpaceStatusBadge';
 import { StudioDetailsFields } from '@/components/admin/StudioDetailsFields';
 import { StudioPhotoManager } from '@/components/StudioPhotoManager';
 import {
+  spaceClosureAction,
   saveCustomerPricesAction,
   saveEquipmentAction,
   saveHoursAction,
@@ -27,6 +28,8 @@ import { ReviewTimeline } from '@/components/ReviewTimeline';
 import { SendBackForm } from '@/components/admin/SendBackForm';
 import { SpaceActivity } from '@/components/admin/SpaceActivity';
 import type { AdminAuditEntry } from '@elite/shared';
+import { CLOSE_REASON_LABELS } from '@elite/shared';
+import { istDateTime } from '@/lib/format';
 
 export const metadata = { title: 'Space' };
 
@@ -114,6 +117,34 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
           )}
         </div>
         {canReview && space.status === 'pending_review' && <SendBackForm spaceId={space.id} />}
+        {space.status === 'closing' && space.closeRequest && (
+          <div id="closing" className="fix-box">
+            <strong>{space.closeRequest.approvedAt ? 'Closure approved: waiting for upcoming bookings' : 'The owner wants to close this space'}</strong>
+            <span>
+              Reason: <strong>{CLOSE_REASON_LABELS[space.closeRequest.reason]}</strong>
+              {space.closeRequest.note && <> · “{space.closeRequest.note}”</>} · asked {istDateTime(space.closeRequest.requestedAt)}
+            </span>
+            <span className="faint">
+              Hidden from search, no new bookings. {space.upcomingBookings} upcoming booking{space.upcomingBookings === 1 ? '' : 's'} still go ahead
+              {space.closeRequest.approvedAt ? '; it closes automatically after the last one.' : '. Approving closes it now, or after the last booking.'}
+            </span>
+            {canManage && !space.closeRequest.approvedAt && (
+              <div className="row">
+                <form action={spaceClosureAction}>
+                  {hidden}
+                  <input type="hidden" name="decision" value="approve" />
+                  <button className="btn" type="submit">Approve closure</button>
+                </form>
+                <form action={spaceClosureAction} className="row" style={{ flex: 1 }}>
+                  {hidden}
+                  <input type="hidden" name="decision" value="decline" />
+                  <input name="reason" required minLength={3} maxLength={500} placeholder="Why not (the owner sees this)" style={{ flex: 1, minWidth: 200 }} />
+                  <button className="btn btn-ghost" type="submit">Decline</button>
+                </form>
+              </div>
+            )}
+          </div>
+        )}
         {canManage && space.status === 'verified' && (
           <form action={studioStatusAction} className="row">
             {hidden}

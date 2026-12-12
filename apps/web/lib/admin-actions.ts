@@ -553,3 +553,12 @@ export async function saveCustomerPricesAction(f: FormData) {
     api(`/api/admin/spaces/${spaceId}/prices`, { method: 'PUT', body: { prices } }),
   );
 }
+
+/** Owner asked to close a space: approve (closes now or after the last booking) or decline with a reason. */
+export async function spaceClosureAction(f: FormData) {
+  const spaceId = id(f);
+  const decline = str(f, 'decision') === 'decline';
+  await finish(`/admin/studios/${spaceId}#closing`, decline ? 'Closure declined; the space is back as it was' : 'Closure approved', () =>
+    api(`/api/admin/spaces/${spaceId}/close/${decline ? 'decline' : 'approve'}`, { method: 'POST', body: decline ? { reason: str(f, 'reason') } : {} }),
+  );
+}
