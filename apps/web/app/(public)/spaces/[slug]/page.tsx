@@ -44,6 +44,9 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
           {SPACE_TYPE_LABELS[space.spaceType]} space
         </span>
         <h1 style={{ marginBottom: 4 }}>{space.name}</h1>
+        {space.verifiedSpace && (
+          <p className="verified-line"><span className="verified-badge">✔ Verified space</span> Our team checked the owner’s ID and property documents and visited this space.</p>
+        )}
         <p className="muted" style={{ margin: 0 }}>
           {space.locality}, {space.city}
           {space.ratingAvg !== null && <span className="rating">{` · ★ ${space.ratingAvg.toFixed(1)} (${space.ratingCount} reviews)`}</span>}
@@ -117,7 +120,7 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
             <h2>Booking details</h2>
             <ul className="list-plain">
               <li>Minimum booking: {minutesLabel(space.minBookingMinutes)}</li>
-              {space.bufferMinutes > 0 && <li>{space.bufferMinutes} min cleaning gap after each booking</li>}
+              {space.bufferMinutes > 0 && <li>{space.bufferMinutes} min cleaning time after each booking, so the space is ready for you</li>}
               <li>{space.instantBook ? 'Instant book: confirmed as soon as you pay' : 'Request to book: the space confirms your request'}</li>
               <li>Cancellation: {POLICY_TEXT[space.cancellationPolicy]}</li>
             </ul>

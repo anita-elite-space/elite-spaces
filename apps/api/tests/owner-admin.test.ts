@@ -1,6 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSpace, createUser, futureDate, get, istIso, post, send, setOwnerRates, startTestApp, testJpeg, uploadSpacePhotos, type TestContext } from './helpers';
+import { createSpace, createUser, futureDate, get, istIso, post, send, setOwnerRates, startTestApp, testJpeg, uploadSpacePhotos, type TestContext, markPropertyVerified } from './helpers';
 
 let ctx: TestContext;
 let admin: Awaited<ReturnType<typeof createUser>>;
@@ -42,7 +42,7 @@ async function submittedSpace(auth: Record<string, string>, overrides: Record<st
   assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }, auth)).status, 200);
   assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, auth, [await testJpeg()])).status, 201);
   assert.equal((await setOwnerRates(ctx, id, auth)).status, 200);
-  assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, {}, auth)).status, 200);
+  assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, auth)).status, 200);
   return id as number;
 }
 
@@ -144,13 +144,13 @@ describe('owner listings', () => {
   test('submit requires a complete listing and only works from draft', async () => {
     const owner = await newOwner();
     const { body: space } = await post(ctx, '/api/owner/spaces', { ...validSpace, description: null }, owner.auth);
-    const res = await post(ctx, `/api/owner/spaces/${space.id}/submit`, {}, owner.auth);
+    const res = await post(ctx, `/api/owner/spaces/${space.id}/submit`, { acceptTerms: true }, owner.auth);
     assert.equal(res.status, 400);
     assert.equal(res.body.error, 'listing_incomplete');
     assert.match(res.body.message, /description.*photo.*opening hours/);
 
     const id = await submittedSpace(owner.auth);
-    const again = await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth);
+    const again = await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth);
     assert.equal(again.status, 409);
   });
 });
@@ -181,16 +181,19 @@ describe('admin review', () => {
     const ownerView = await get(ctx, `/api/owner/spaces/${id}`, owner.auth);
     assert.equal(ownerView.body.reviewNote, 'Please add a clearer cover photo');
 
+    await markPropertyVerified(ctx, id);
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, admin.auth)).status, 409, 'cannot verify a draft');
-    const resubmitted = await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth);
+    const resubmitted = await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth);
     assert.equal(resubmitted.body.reviewNote, null);
 
     // Elite Spaces sets the price before the studio can go live.
+    await markPropertyVerified(ctx, id);
     const noPrice = await post(ctx, `/api/admin/spaces/${id}/verify`, {}, admin.auth);
     assert.equal(noPrice.body.error, 'listing_incomplete');
     assert.match(noPrice.body.message, /price/);
     assert.equal((await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { pricePerHourPaise: 55_000 }, admin.auth)).status, 200);
 
+    await markPropertyVerified(ctx, id);
     const verified = await post(ctx, `/api/admin/spaces/${id}/verify`, {}, admin.auth);
     assert.equal(verified.body.status, 'verified');
     assert.equal((await get(ctx, `/api/spaces/${id}`)).status, 200);
@@ -209,6 +212,7 @@ describe('admin review', () => {
     const owner = await newOwner();
     const id = await submittedSpace(owner.auth);
     await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { pricePerHourPaise: 55_000 }, admin.auth);
+    await markPropertyVerified(ctx, id);
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, admin.auth)).status, 200);
     const renter = await createUser(ctx, 'renter');
 
@@ -295,7 +299,7 @@ describe('owner expected rates', () => {
     assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }, owner.auth)).status, 200);
     assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, owner.auth, [await testJpeg()])).status, 201);
 
-    const blocked = await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth);
+    const blocked = await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth);
     assert.equal(blocked.status, 400);
     assert.equal(blocked.body.error, 'rates_missing');
     assert.match(blocked.body.message, /morning, afternoon, evening/);
@@ -307,7 +311,8 @@ describe('owner expected rates', () => {
       { rates: [{ slot: 'night', expectedPaise: 50_000, maxDiscountPercent: 0 }] },
       { rates: [{ slot: 'morning', expectedPaise: 50_000, maxDiscountPercent: 0 }, { slot: 'morning', expectedPaise: 60_000, maxDiscountPercent: 0 }] },
     ];
-    for (const b of bad) assert.equal((await send(ctx, 'PUT', url, b, owner.auth)).status, 400, JSON.stringify(b));
+    for (const b of bad) assert.equal((await send(ctx, 'PUT', url, { ...b, acceptPricingTerms: true }, owner.auth)).status, 400, JSON.stringify(b));
+    assert.equal((await send(ctx, 'PUT', url, { rates: [] }, owner.auth)).status, 400, 'the Pricing & offers terms must be accepted');
 
     const rates = [
       { slot: 'morning', expectedPaise: 50_000, maxDiscountPercent: 10 },
@@ -315,15 +320,16 @@ describe('owner expected rates', () => {
       { slot: 'evening', expectedPaise: 60_000, maxDiscountPercent: 5 },
       { slot: 'full_day', expectedPaise: 320_000, maxDiscountPercent: 20 },
     ];
-    const saved = await send(ctx, 'PUT', url, { rates }, owner.auth);
+    const saved = await send(ctx, 'PUT', url, { rates, acceptPricingTerms: true }, owner.auth);
     assert.equal(saved.status, 200, JSON.stringify(saved.body));
     assert.deepEqual(saved.body.ownerRates, rates);
     assert.equal(saved.body.pricePerHourPaise, undefined, 'owners still never see the customer price');
 
     const other = await newOwner('Other');
-    assert.equal((await send(ctx, 'PUT', url, { rates }, other.auth)).status, 404);
+    assert.equal((await send(ctx, 'PUT', url, { rates, acceptPricingTerms: true }, other.auth)).status, 404);
+    assert.equal(saved.body.pricingTermsAccepted, true);
 
-    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth)).status, 200);
+    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth)).status, 200);
     const adminView = await get(ctx, `/api/admin/spaces/${id}`, admin.auth);
     assert.deepEqual(adminView.body.ownerRates, rates);
 
@@ -354,6 +360,7 @@ describe('review conversation between owner and team', () => {
     assert.match(back.body.reviewNote, /Photo quality is low\. Images are blurry or unclear\. Please add a photo of the changing room/);
 
     // Approve is not possible until the owner re-sends it.
+    await markPropertyVerified(ctx, id);
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, reviewer.auth)).status, 409);
 
     // The owner replies without re-sending, then re-sends with a note.
@@ -362,7 +369,7 @@ describe('review conversation between owner and team', () => {
     assert.equal((await post(ctx, `/api/owner/spaces/${id}/notes`, { note: 'My OTP is 123456' }, owner.auth)).body.error, 'sensitive_info');
     const other = await newOwner('Other');
     assert.equal((await post(ctx, `/api/owner/spaces/${id}/notes`, { note: 'hello' }, other.auth)).status, 404);
-    const resent = await post(ctx, `/api/owner/spaces/${id}/submit`, { note: 'New, sharper photos uploaded.' }, owner.auth);
+    const resent = await post(ctx, `/api/owner/spaces/${id}/submit`, { note: 'New, sharper photos uploaded.', acceptTerms: true }, owner.auth);
     assert.equal(resent.status, 200, JSON.stringify(resent.body));
 
     // Admins are told it was re-sent, with the owner's note.
@@ -371,6 +378,7 @@ describe('review conversation between owner and team', () => {
     assert.ok(bell.body.items.some((n: { title: string }) => n.title === 'New note from a space owner'));
 
     await ctx.db.execute('UPDATE spaces SET price_per_hour_paise = 60000 WHERE id = ?', [id]);
+    await markPropertyVerified(ctx, id);
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, reviewer.auth)).status, 200);
 
     const mine = await get(ctx, `/api/owner/spaces/${id}`, owner.auth);
@@ -387,5 +395,42 @@ describe('review conversation between owner and team', () => {
     // Customers never get the review conversation.
     const pub = await get(ctx, `/api/spaces/${adminView.body.slug}`);
     assert.equal(pub.body.reviewHistory, undefined);
+  });
+});
+
+describe('cancellation policy is set by Elite Spaces', () => {
+  test('owners cannot set it (new spaces start on moderate); admins can change it', async () => {
+    const owner = await newOwner();
+    assert.equal((await post(ctx, '/api/owner/spaces', { ...validSpace, cancellationPolicy: 'flexible' }, owner.auth)).status, 400);
+    const created = await post(ctx, '/api/owner/spaces', validSpace, owner.auth);
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.equal(created.body.cancellationPolicy, 'moderate');
+    assert.equal((await send(ctx, 'PATCH', `/api/owner/spaces/${created.body.id}`, { cancellationPolicy: 'strict' }, owner.auth)).status, 400);
+    const changed = await send(ctx, 'PATCH', `/api/admin/spaces/${created.body.id}`, { cancellationPolicy: 'flexible' }, admin.auth);
+    assert.equal(changed.status, 200, JSON.stringify(changed.body));
+    assert.equal(changed.body.cancellationPolicy, 'flexible');
+  });
+});
+
+describe('space owner terms', () => {
+  test('accepted in Details (create or edit); Send for review needs them; owners see if they accepted', async () => {
+    const owner = await newOwner();
+    const created = await post(ctx, '/api/owner/spaces', validSpace, owner.auth);
+    const id = created.body.id;
+    assert.equal(created.body.ownerTermsAccepted, false);
+    assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }, owner.auth)).status, 200);
+    assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, owner.auth, [await testJpeg()])).status, 201);
+    assert.equal((await setOwnerRates(ctx, id, owner.auth)).status, 200);
+    const blocked = await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth);
+    assert.equal(blocked.body.error, 'terms_not_accepted');
+    const accepted = await send(ctx, 'PATCH', `/api/owner/spaces/${id}`, { acceptTerms: true }, owner.auth);
+    assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+    assert.equal(accepted.body.ownerTermsAccepted, true);
+    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth)).status, 200);
+    const [[row]] = (await ctx.db.query('SELECT owner_terms_version, owner_terms_accepted_at FROM spaces WHERE id = ?', [id])) as any;
+    assert.ok(row.owner_terms_version && row.owner_terms_accepted_at);
+    // Accepting while creating works too.
+    const withTerms = await post(ctx, '/api/owner/spaces', { ...validSpace, name: 'Terms On Create', acceptTerms: true }, owner.auth);
+    assert.equal(withTerms.body.ownerTermsAccepted, true);
   });
 });

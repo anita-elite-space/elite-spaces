@@ -55,3 +55,13 @@ is never sent twice. Razorpay's fee is never paid by Elite Spaces: it is taken o
 cancellation refund, or charged to the studio's payout when the refund is not the customer's fault
 (studio declined, no answer in 24 hours, time taken after a late payment, admin cancels for the studio).
 A refund that fails 10 times shows as *failed* in Admin → Bookings for manual follow-up.
+
+## Owner & property verification (site visit)
+Every space is checked before it goes live (Admin → Property verification, permission "Verify owners & properties").
+1. Open the space in the queue. Check the ID (name matches the account), Index II / sale deed or rent agreement + owner's NOC
+   (name and address match the listing), the electricity bill (last 3 months, same address) and the walkthrough video
+   (starts at the signboard and matches the photos). Every document you open is recorded in the audit log; never download or share them.
+2. Call the owner through the support chat to fix a time, visit the space, and confirm the signboard, the room and the equipment match.
+3. Record the visit date, who visited, notes and (optional) photos, tick every checklist item, then **Verify owner & property**.
+   If anything is wrong, use **Ask for different documents** with the reasons.
+4. Only then approve the listing itself (Review queue). Spaces that were live before this rule have 14 days; after that they are paused automatically.

@@ -4,11 +4,14 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import {
   BOOKING_WINDOW_DAYS,
   COMMISSION_PERCENT,
+  DISPUTE_WINDOW_AFTER_MINUTES,
+  DISPUTE_WINDOW_BEFORE_MINUTES,
   quoteBooking,
   HOLD_MINUTES,
   REVIEW_WINDOW_DAYS,
   MAX_ACTIVE_HOLDS_PER_USER,
   type BookingView,
+  type DisputeStatus,
 } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
@@ -154,7 +157,8 @@ export const BOOKING_COLUMNS = `
      FROM refunds r WHERE r.booking_id = b.id ORDER BY r.id DESC LIMIT 1) AS refund_json,
   (SELECT rv.rating FROM reviews rv WHERE rv.booking_id = b.id) AS review_rating,
   (b.status = 'completed' AND b.ends_at > UTC_TIMESTAMP() - INTERVAL ${REVIEW_WINDOW_DAYS} DAY
-     AND NOT EXISTS (SELECT 1 FROM reviews rv2 WHERE rv2.booking_id = b.id)) AS can_review`;
+     AND NOT EXISTS (SELECT 1 FROM reviews rv2 WHERE rv2.booking_id = b.id)) AS can_review,
+  (SELECT JSON_OBJECT('id', d.id, 'status', d.status) FROM booking_disputes d WHERE d.booking_id = b.id) AS dispute_json`;
 
 /** Short, readable code from the booking's public id, shown to the customer and the studio. */
 export const bookingCode = (publicId: string) => `ES-${publicId.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
@@ -176,6 +180,12 @@ export function toView(r: RowDataPacket): BookingView {
     refund: parseRefund(r.refund_json),
     reviewRating: r.review_rating === null || r.review_rating === undefined ? null : Number(r.review_rating),
     canReview: Boolean(Number(r.can_review)),
+    dispute: disputeOf(r.dispute_json),
+    // "Space not ready" can be reported from 15 min before to 30 min after the start (one report per booking).
+    canReportIssue:
+      (r.status === 'confirmed' || r.status === 'completed') && !r.dispute_json &&
+      Date.now() >= (r.starts_at as Date).getTime() - DISPUTE_WINDOW_BEFORE_MINUTES * 60_000 &&
+      Date.now() <= (r.starts_at as Date).getTime() + DISPUTE_WINDOW_AFTER_MINUTES * 60_000,
   };
 }
 
@@ -229,4 +239,10 @@ export async function cancelHold(publicId: string, userId: number): Promise<Book
     await conn.execute('DELETE FROM booking_slots WHERE booking_id = ?', [b.id]);
   });
   return getBookingForUser(publicId, { id: userId, role: 'renter' });
+}
+
+function disputeOf(json: unknown): { id: number; status: DisputeStatus } | null {
+  if (json == null) return null;
+  const j = (typeof json === 'string' ? JSON.parse(json) : json) as { id: number; status: DisputeStatus };
+  return { id: Number(j.id), status: j.status };
 }

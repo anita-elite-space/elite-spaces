@@ -29,6 +29,7 @@ export function BookingCard({ b, back }: { b: OwnerBooking; back: string }) {
           <strong>{b.spaceName}</strong>
           <span className={`badge ${TONE[b.status] ?? ''}`}>{request ? 'Request' : STATUS_LABELS[b.status] ?? b.status}</span>
           {b.refundDue && <span className="badge badge-info">Refund due</span>}
+          {b.dispute && <a href={`/owner/disputes/${b.dispute.id}`} className={`badge ${b.dispute.status === 'open' ? 'badge-bad' : 'badge-muted'}`}>{b.dispute.status === 'open' ? 'Customer report: reply' : 'Customer report'}</a>}
         </div>
         <div className="booking-customer">
           {b.renter.firstName ?? 'Customer'} · <span className="booking-code">{b.code}</span>

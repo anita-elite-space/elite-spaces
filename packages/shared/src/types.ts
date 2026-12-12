@@ -1,6 +1,14 @@
 import type { CustomerPrices } from './pricing';
 import {
   PRICE_SLOTS,
+  PROPERTY_ID_TYPES,
+  OWNERSHIP_TYPES,
+  PROPERTY_FILE_KINDS,
+  PROPERTY_VERIFICATION_STATUSES,
+  PROPERTY_REASONS,
+  PROPERTY_CHECKLIST,
+  DISPUTE_ISSUES,
+  DISPUTE_STATUSES,
   CLOSE_REASONS,
   SEND_BACK_REASONS,
   ADMIN_PERMISSIONS,
@@ -49,6 +57,8 @@ export interface SpaceSummary {
   pricePerHourPaise: number;
   /** Lowest hourly price of any slot ("From Rs X / hour"). */
   fromPricePerHourPaise: number;
+  /** Owner & property checked by our team (ID, ownership documents, site visit). */
+  verifiedSpace: boolean;
   ratingAvg: number | null;
   ratingCount: number;
   instantBook: boolean;
@@ -116,6 +126,10 @@ export interface BookingView {
   reviewRating: number | null;
   /** Completed, not reviewed yet, and still within the review window. */
   canReview: boolean;
+  /** "Space not ready" report on this booking, if any. */
+  dispute: { id: number; status: DisputeStatus } | null;
+  /** True from 15 minutes before to 30 minutes after the start, when nothing was reported yet. */
+  canReportIssue: boolean;
 }
 
 export interface BookingRefund {
@@ -164,6 +178,12 @@ export interface OwnerSpace extends Omit<SpaceDetail, 'pricePerHourPaise' | 'fro
   status: SpaceStatus;
   /** What the owner expects to earn per slot. Only the owner and admins see these; never customers. */
   ownerRates: OwnerRate[];
+  /** The owner accepted the current space owner terms (Cleaning & readiness). */
+  ownerTermsAccepted: boolean;
+  /** Owner & property verification (documents, walkthrough video, site visit). */
+  propertyVerification: OwnerPropertyVerification;
+  /** The owner accepted the current "Pricing & offers" terms (with their expected rates). */
+  pricingTermsAccepted: boolean;
   /** Review conversation with our team, oldest first. */
   reviewHistory: SpaceReviewEntry[];
   /** Set while the owner has asked to close the space (and after it closed). */
@@ -725,4 +745,78 @@ export interface SpaceCloseRequest {
   requestedAt: string;
   /** Set when our team approved; the space closes after its last upcoming booking. */
   approvedAt: string | null;
+}
+
+// ---------------------------------------------------------------- "space not ready" disputes
+export type DisputeIssue = (typeof DISPUTE_ISSUES)[number];
+export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
+/** A dispute as the customer, the owner or an admin sees it. Owners never get amounts or contact details. */
+export interface BookingDispute {
+  id: number;
+  bookingId: string;
+  bookingCode: string;
+  spaceId: number;
+  spaceName: string;
+  startsAt: string;
+  endsAt: string;
+  issue: DisputeIssue;
+  note: string | null;
+  ownerReply: string | null;
+  ownerRepliedAt: string | null;
+  status: DisputeStatus;
+  decisionNote: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  customerFirstName: string | null;
+  files: { id: number; by: 'customer' | 'owner' }[];
+  /** Customer and admin views only. */
+  refundPaise?: number | null;
+  amountPaise?: number;
+}
+/** Admin list/detail: adds who is involved. */
+export interface AdminBookingDispute extends BookingDispute {
+  customer: { name: string | null; phoneLast4: string };
+  owner: { id: number; name: string | null };
+  /** Upheld or partly upheld disputes for this space in the last 90 days (3 suspend it). */
+  strikes: number;
+}
+
+// ---------------------------------------------------------------- owner & property verification
+export type PropertyIdType = (typeof PROPERTY_ID_TYPES)[number];
+export type OwnershipType = (typeof OWNERSHIP_TYPES)[number];
+export type PropertyFileKind = (typeof PROPERTY_FILE_KINDS)[number];
+export type PropertyVerificationStatus = (typeof PROPERTY_VERIFICATION_STATUSES)[number];
+export type PropertyReason = (typeof PROPERTY_REASONS)[number];
+export type PropertyChecklistItem = (typeof PROPERTY_CHECKLIST)[number];
+
+/** What the owner sees: which documents are in, never the files' contents or anyone else's. */
+export interface OwnerPropertyVerification {
+  status: PropertyVerificationStatus;
+  idType: PropertyIdType | null;
+  idLast4: string | null;
+  ownership: OwnershipType | null;
+  /** Kinds already uploaded (latest of each). */
+  uploaded: { kind: PropertyFileKind; uploadedAt: string }[];
+  /** Kinds still needed before it can be sent. */
+  missing: PropertyFileKind[];
+  reasons: PropertyReason[];
+  reviewNote: string | null;
+  submittedAt: string | null;
+  verifiedAt: string | null;
+  /** Spaces already live: verify before this or the space is paused. */
+  deadlineAt: string | null;
+}
+
+/** Admin (properties.verify): everything, with file links. */
+export interface AdminPropertyVerification extends OwnerPropertyVerification {
+  spaceId: number;
+  spaceName: string;
+  spaceStatus: SpaceStatus;
+  address: string;
+  locality: string;
+  owner: { id: number; name: string | null; phoneLast4: string };
+  files: { id: number; kind: PropertyFileKind; mimeType: string; sizeBytes: number; durationSeconds: number | null; uploadedAt: string }[];
+  checklist: PropertyChecklistItem[];
+  visit: { date: string | null; by: string | null; notes: string | null };
+  verifiedBy: string | null;
 }

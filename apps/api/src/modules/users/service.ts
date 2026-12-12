@@ -12,6 +12,8 @@ import type { Role } from '../../middleware/auth';
 import { audit } from '../../utils/audit';
 import { phoneFingerprint } from '../../utils/phoneHash';
 import type { ProfileUpdateBody } from './schema';
+import { purgeUserDisputes } from '../disputes/service';
+import { purgeOwnerFiles } from '../propertyVerification/service';
 
 export interface Me {
   id: number;
@@ -234,6 +236,8 @@ async function purgeOne(conn: PoolConnection, userId: number): Promise<string[]>
             deleted_at = UTC_TIMESTAMP() WHERE id = ?`,
     [userId],
   );
+  keys.push(...(await purgeUserDisputes(conn, userId)));
+  keys.push(...(await purgeOwnerFiles(conn, userId)));
   await audit(conn, null, 'account_deleted', 'user', userId, { talentProfiles: talent.length, files: keys.length });
   return keys;
 }

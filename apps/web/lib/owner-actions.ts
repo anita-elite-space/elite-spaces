@@ -107,7 +107,7 @@ export async function saveOwnerRatesAction(f: FormData) {
     return [{ slot, expectedPaise: paise, maxDiscountPercent: Number(str(f, `disc_${slot}`) || 0) }];
   });
   await finish(`/owner/studios/${spaceId}#rates`, 'Expected rates saved', () =>
-    api(`/api/owner/spaces/${spaceId}/rates`, { method: 'PUT', body: { rates } }),
+    api(`/api/owner/spaces/${spaceId}/rates`, { method: 'PUT', body: { rates, acceptPricingTerms: f.get('acceptPricingTerms') === 'yes' } }),
   );
 }
 
@@ -225,4 +225,12 @@ export async function deleteOwnerSpaceAction(f: FormData) {
   const spaceId = numericId(f);
   if (f.get('confirm') !== 'yes') redirect(`/owner/studios/${spaceId}?error=${encodeURIComponent('Please tick the box to confirm.')}#closing`);
   await finish(`/owner/studios/${spaceId}#closing`, 'Space deleted', () => api(`/api/owner/spaces/${spaceId}`, { method: 'DELETE' }), () => '/owner/studios');
+}
+
+/** Sends the owner & property documents to our verification team. */
+export async function submitPropertyVerificationAction(f: FormData) {
+  const spaceId = numericId(f);
+  await finish(`/owner/studios/${spaceId}#verification`, 'Sent to our verification team. We will contact you to plan the site visit.', () =>
+    api(`/api/owner/spaces/${spaceId}/verification/submit`, { method: 'POST' }),
+  );
 }

@@ -14,7 +14,7 @@ export const CITIES = ['Pune'] as const;
 export const SPACE_STATUSES = ['draft', 'pending_review', 'verified', 'suspended', 'closing', 'closed'] as const;
 
 /** Admin permissions. `admins.manage` makes someone a super admin (can manage other admins). */
-export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'safety.manage', 'support.manage', 'payments.manage', 'admins.manage'] as const;
+export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'safety.manage', 'support.manage', 'payments.manage', 'properties.verify', 'admins.manage'] as const;
 
 /** Talent search. */
 export const TALENT_CATEGORIES = ['choreographer', 'dancer', 'singer', 'musician', 'dj', 'anchor', 'other'] as const;
@@ -185,3 +185,84 @@ export const CLOSE_REASON_LABELS: Record<(typeof CLOSE_REASONS)[number], string>
 
 /** Razorpay's usual fee: 2% + 18% GST = 2.36% of each payment, in basis points (for estimates on admin screens). */
 export const RAZORPAY_FEE_BPS = 236;
+
+// ---------------------------------------------------------------- "space not ready" disputes
+export const DISPUTE_ISSUES = ['not_clean', 'previous_group', 'no_access', 'equipment', 'other'] as const;
+export const DISPUTE_ISSUE_LABELS: Record<(typeof DISPUTE_ISSUES)[number], string> = {
+  not_clean: 'Not cleaned',
+  previous_group: 'Previous group still there',
+  no_access: 'Locked or no access',
+  equipment: 'Equipment missing or broken',
+  other: 'Something else',
+};
+export const DISPUTE_STATUSES = ['open', 'upheld', 'partial', 'rejected'] as const;
+/** Customers can report from 15 minutes before to 30 minutes after the start (decision 2026-12-12). */
+export const DISPUTE_WINDOW_BEFORE_MINUTES = 15;
+export const DISPUTE_WINDOW_AFTER_MINUTES = 30;
+export const MIN_DISPUTE_PHOTOS = 1;
+export const MAX_DISPUTE_PHOTOS = 3;
+/** 3 upheld (or partly upheld) disputes in 90 days suspend the space for review. */
+export const DISPUTE_STRIKE_LIMIT = 3;
+export const DISPUTE_STRIKE_DAYS = 90;
+/** Owner terms (cleaning & readiness), accepted when sending a space for review. Bump when the text changes. */
+export const OWNER_TERMS_VERSION = '2026-12-12';
+
+/** "Pricing & offers" terms, accepted when saving expected rates. Bump when the text changes. */
+export const PRICING_TERMS_VERSION = '2026-12-12';
+
+// ---------------------------------------------------------------- owner & property verification
+export const PROPERTY_ID_TYPES = ['aadhaar', 'pan', 'passport', 'driving_licence', 'voter_id'] as const;
+export const PROPERTY_ID_TYPE_LABELS: Record<(typeof PROPERTY_ID_TYPES)[number], string> = {
+  aadhaar: 'Aadhaar card',
+  pan: 'PAN card',
+  passport: 'Passport',
+  driving_licence: 'Driving licence',
+  voter_id: 'Voter ID',
+};
+export const OWNERSHIP_TYPES = ['owns', 'rents'] as const;
+export const OWNERSHIP_LABELS: Record<(typeof OWNERSHIP_TYPES)[number], string> = {
+  owns: 'I own the property',
+  rents: 'I rent or lease the property',
+};
+/** Files the owner uploads ("visit_photo" is added by our team during the site visit). */
+export const PROPERTY_DOC_KINDS = ['id_front', 'id_back', 'index_ii', 'sale_deed', 'rent_agreement', 'noc', 'electricity_bill', 'walkthrough'] as const;
+export const PROPERTY_FILE_KINDS = [...PROPERTY_DOC_KINDS, 'visit_photo'] as const;
+export const PROPERTY_DOC_LABELS: Record<(typeof PROPERTY_FILE_KINDS)[number], string> = {
+  id_front: 'ID card (front)',
+  id_back: 'ID card (back)',
+  index_ii: 'Index II (property registration)',
+  sale_deed: 'Sale deed',
+  rent_agreement: 'Rent or lease agreement',
+  noc: 'NOC from the property owner',
+  electricity_bill: 'Electricity bill (last 3 months)',
+  walkthrough: 'Walkthrough video',
+  visit_photo: 'Site visit photo',
+};
+export const PROPERTY_VERIFICATION_STATUSES = ['not_started', 'submitted', 'verified', 'changes_requested'] as const;
+/** What our team ticks before verifying. */
+export const PROPERTY_CHECKLIST = ['id_name_matches', 'property_docs_match', 'bill_recent_matches', 'video_matches_photos', 'site_visit_done'] as const;
+export const PROPERTY_CHECKLIST_LABELS: Record<(typeof PROPERTY_CHECKLIST)[number], string> = {
+  id_name_matches: 'Name on the ID matches the account',
+  property_docs_match: 'Name and address on the property documents match the space',
+  bill_recent_matches: 'Electricity bill is recent and for this address',
+  video_matches_photos: 'Walkthrough video shows the same place as the photos',
+  site_visit_done: 'Site visit done: the space exists at this address',
+};
+/** Reasons to send the documents back. */
+export const PROPERTY_REASONS = ['id_unclear', 'name_mismatch', 'property_docs_missing', 'noc_missing', 'bill_old', 'address_mismatch', 'video_unclear', 'site_visit_failed'] as const;
+export const PROPERTY_REASON_LABELS: Record<(typeof PROPERTY_REASONS)[number], string> = {
+  id_unclear: 'ID card is unclear or cut off',
+  name_mismatch: 'Name on the ID does not match',
+  property_docs_missing: 'Property documents missing or unclear',
+  noc_missing: 'NOC from the property owner missing',
+  bill_old: 'Electricity bill is older than 3 months',
+  address_mismatch: 'Address on the documents does not match the space',
+  video_unclear: 'Walkthrough video unclear (show the signboard and the space)',
+  site_visit_failed: 'Site visit could not confirm the space',
+};
+/** Spaces already live get 14 days to verify; files are deleted 90 days after a space closes. */
+export const PROPERTY_GRACE_DAYS = 14;
+export const PROPERTY_DOC_RETENTION_DAYS = 90;
+export const WALKTHROUGH_MIN_SECONDS = 30;
+export const WALKTHROUGH_MAX_SECONDS = 90;
+export const MAX_DOC_BYTES = 10 * 1024 * 1024;

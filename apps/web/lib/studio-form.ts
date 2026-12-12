@@ -11,6 +11,13 @@ function cityAndArea(f: FormData) {
   return { city, locality };
 }
 
+/** Cleaning time is mandatory: at least 15 minutes. */
+function cleaningMinutes(f: FormData): number {
+  const n = Number(str(f, 'bufferMinutes'));
+  if (!Number.isInteger(n) || n < 15) throw new ApiError(400, 'bad_cleaning_time', 'Choose the cleaning time between bookings (at least 15 minutes)');
+  return n;
+}
+
 /** Space details form (no prices: admins set those in "Customer prices by time"). */
 export function studioDetails(f: FormData) {
   return {
@@ -20,9 +27,10 @@ export function studioDetails(f: FormData) {
     ...cityAndArea(f),
     address: str(f, 'address'),
     minBookingMinutes: Number(str(f, 'minBookingMinutes')),
-    bufferMinutes: Number(str(f, 'bufferMinutes')),
+    bufferMinutes: cleaningMinutes(f),
+    ...(f.get('acceptTerms') === 'yes' ? { acceptTerms: true as const } : {}),
     instantBook: f.get('instantBook') === 'on',
-    cancellationPolicy: str(f, 'cancellationPolicy'),
+    ...(f.has('cancellationPolicy') ? { cancellationPolicy: str(f, 'cancellationPolicy') } : {}),
   };
 }
 

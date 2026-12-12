@@ -42,9 +42,16 @@ export async function calculateWeek(monday: string, actorId: number | null): Pro
 
   await withTransaction(async (conn) => {
     const [earned] = await conn.query<RowDataPacket[]>(
-      `SELECT s.owner_id, COUNT(*) AS n, SUM(b.amount_paise) AS gross, SUM(b.commission_paise) AS commission
+      // Disputes: an open report holds the booking back; a decided one is paid in the week it was decided (if later),
+      // so a booking is never paid and then clawed back. Partial refunds come off the gross (commission was recalculated).
+      `SELECT s.owner_id, COUNT(*) AS n,
+              SUM(b.amount_paise - COALESCE((SELECT SUM(r.amount_paise) FROM refunds r WHERE r.booking_id = b.id), 0)) AS gross,
+              SUM(b.commission_paise) AS commission
          FROM bookings b JOIN spaces s ON s.id = b.space_id
-        WHERE b.status IN ('completed', 'no_show') AND b.ends_at >= ? AND b.ends_at < ?
+         LEFT JOIN booking_disputes d ON d.booking_id = b.id
+        WHERE b.status IN ('completed', 'no_show')
+          AND (d.id IS NULL OR d.status IN ('partial', 'rejected'))
+          AND GREATEST(b.ends_at, COALESCE(d.decided_at, b.ends_at)) >= ? AND GREATEST(b.ends_at, COALESCE(d.decided_at, b.ends_at)) < ?
         GROUP BY s.owner_id`,
       [from, to],
     );

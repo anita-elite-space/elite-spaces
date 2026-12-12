@@ -562,3 +562,31 @@ export async function spaceClosureAction(f: FormData) {
     api(`/api/admin/spaces/${spaceId}/close/${decline ? 'decline' : 'approve'}`, { method: 'POST', body: decline ? { reason: str(f, 'reason') } : {} }),
   );
 }
+
+/** Decide a customer's "space not ready" report: uphold, partly uphold (refund in rupees) or reject. */
+export async function decideDisputeAction(f: FormData) {
+  const disputeId = id(f);
+  const decision = str(f, 'decision');
+  const refund = decision === 'partial' ? rupeesToPaise(str(f, 'refund')) : undefined;
+  if (decision === 'partial' && !refund) {
+    redirect(`/admin/disputes/${disputeId}?error=${encodeURIComponent('Enter the partial refund in rupees, like 200')}`);
+  }
+  await finish(`/admin/disputes/${disputeId}`, 'Decision saved; the customer and the owner have been told', () =>
+    api(`/api/admin/disputes/${disputeId}/decide`, {
+      method: 'POST',
+      body: { decision, note: str(f, 'note'), ...(refund ? { refundPaise: refund } : {}) },
+    }),
+  );
+}
+
+/** Verify the owner & property, or send the documents back with reasons. */
+export async function decidePropertyAction(f: FormData) {
+  const spaceId = id(f, 'spaceId');
+  const verify = str(f, 'decision') === 'verify';
+  await finish(`/admin/properties/${spaceId}`, verify ? 'Owner and property verified' : 'Sent back to the owner', () =>
+    api(`/api/admin/properties/${spaceId}/decide`, {
+      method: 'POST',
+      body: verify ? { decision: 'verify' } : { decision: 'send_back', reasons: f.getAll('reasons').map(String), ...(str(f, 'note') ? { note: str(f, 'note') } : {}) },
+    }),
+  );
+}

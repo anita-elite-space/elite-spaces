@@ -34,7 +34,8 @@ const spaceFields = {
   lng: z.number().min(-180).max(180).nullable(),
   pricePerHourPaise: z.number().int().min(MIN_PRICE_PER_HOUR_PAISE).max(MAX_PRICE_PER_HOUR_PAISE),
   minBookingMinutes: z.number().int().min(SLOT_MINUTES).max(MAX_BOOKING_MINUTES).multipleOf(SLOT_MINUTES),
-  bufferMinutes: z.number().int().min(0).max(240).multipleOf(15),
+  /** Cleaning time after every booking: at least 15 minutes. */
+  bufferMinutes: z.number().int().min(15, 'Allow at least 15 minutes for cleaning').max(240).multipleOf(15),
   instantBook: z.boolean(),
   cancellationPolicy: z.enum(CANCELLATION_POLICIES),
 };
@@ -47,7 +48,7 @@ export const spaceCreateSchema = z
     lat: spaceFields.lat.default(null),
     lng: spaceFields.lng.default(null),
     minBookingMinutes: spaceFields.minBookingMinutes.default(60),
-    bufferMinutes: spaceFields.bufferMinutes.default(0),
+    bufferMinutes: spaceFields.bufferMinutes.default(15),
     instantBook: spaceFields.instantBook.default(true),
     cancellationPolicy: spaceFields.cancellationPolicy.default('moderate'),
   })
@@ -59,11 +60,14 @@ export const spaceUpdateSchema = z
   .strict()
   .refine((o) => Object.keys(o).length > 0, 'Nothing to update');
 
-/** Owners never send a price: Elite Spaces sets what customers pay. */
-export const ownerSpaceCreateSchema = spaceCreateSchema.omit({ pricePerHourPaise: true });
+/** Owners never send a price or the cancellation policy: Elite Spaces sets both (admins only). */
+/** acceptTerms: the owner ticked "I accept the space owner terms" in Details (recorded with OWNER_TERMS_VERSION). */
+const acceptTerms = z.literal(true).optional();
+export const ownerSpaceCreateSchema = spaceCreateSchema.omit({ pricePerHourPaise: true, cancellationPolicy: true }).extend({ acceptTerms });
 export const ownerSpaceUpdateSchema = z
   .object(spaceFields)
-  .omit({ pricePerHourPaise: true })
+  .omit({ pricePerHourPaise: true, cancellationPolicy: true })
+  .extend({ acceptTerms })
   .partial()
   .strict()
   .refine((o) => Object.keys(o).length > 0, 'Nothing to update');
@@ -121,11 +125,19 @@ export const ownerRatesSchema = z
       )
       .max(PRICE_SLOTS.length)
       .refine((r) => new Set(r.map((x) => x.slot)).size === r.length, { message: 'Each slot can be given once' }),
+    /** The owner ticked "I accept the Pricing & offers terms" (required to save rates). */
+    acceptPricingTerms: z.literal(true, { errorMap: () => ({ message: 'Please accept the Pricing & offers terms' }) }),
   })
   .strict();
 
 /** "Send for review" with an optional note for our team. */
-export const submitSchema = z.object({ note: text(1, REVIEW_NOTE_MAX).optional() }).strict();
+export const submitSchema = z
+  .object({
+    note: text(1, REVIEW_NOTE_MAX).optional(),
+    /** The owner accepts the Cleaning & readiness terms (OWNER_TERMS_VERSION). */
+    acceptTerms: z.literal(true).optional(),
+  })
+  .strict();
 /** Owner asks to close a space for good. */
 export const closeSchema = z.object({ reason: z.enum(CLOSE_REASONS), note: text(1, 500).optional() }).strict();
 

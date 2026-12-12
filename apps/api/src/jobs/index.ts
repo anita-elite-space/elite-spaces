@@ -7,10 +7,13 @@ import { purgeDueAccounts } from '../modules/users/service';
 import { autoDeclineOverdue } from '../modules/owner/service';
 import { processRefunds } from '../modules/payments/service';
 import { finalizeClosures } from '../modules/owner/closing';
+import { deleteExpiredFiles, suspendOverdue } from '../modules/propertyVerification/service';
 
 export function startJobs() {
   cron.schedule('* * * * *', () => void expireHolds());          // every minute
   cron.schedule('*/15 * * * *', () => void sendReminders());     // every 15 minutes
+  // Daily 03:10 UTC: pause live spaces that missed the 14-day verification deadline; delete old verification files.
+  cron.schedule('10 3 * * *', () => void suspendOverdue().then(() => deleteExpiredFiles()).catch((err) => console.error('[jobs] property verification', err)));
   cron.schedule('*/15 * * * *', () => void finalizeClosures().catch((err) => console.error('[jobs] finalizeClosures', err))); // closed after the last booking
   // Paid bookings whose end time has passed become 'completed' (reviews and payouts use them).
   cron.schedule('*/15 * * * *', () => void completeBookings().catch((err) => console.error('[complete] failed', err)));

@@ -31,7 +31,7 @@ const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 type Row = { rupees: string; discount: string };
 
-export function OwnerRatesFields({ rates, spaceType }: { rates: OwnerRate[]; spaceType: string }) {
+export function OwnerRatesFields({ rates, spaceType, pricingTermsAccepted = false }: { rates: OwnerRate[]; spaceType: string; pricingTermsAccepted?: boolean }) {
   const [rows, setRows] = useState<Record<PriceSlot, Row>>(() => {
     const by = new Map(rates.map((r) => [r.slot, r]));
     return Object.fromEntries(
@@ -126,6 +126,16 @@ export function OwnerRatesFields({ rates, spaceType }: { rates: OwnerRate[]; spa
             </div>
           );
         })}
+      </div>
+      <div className="pricing-notice">
+        <strong>Pricing &amp; offers</strong>
+        <p>
+          ELITE SPACES reserves the right to determine, modify, and display rental prices, promotional offers, and discounts for listed
+          spaces on its platform, in accordance with the agreed commercial and settlement terms.
+        </p>
+        <label className="check">
+          <input type="checkbox" name="acceptPricingTerms" value="yes" required defaultChecked={pricingTermsAccepted} /> I accept the Pricing &amp; offers terms <span className="req">*</span>
+        </label>
       </div>
       {missing.length > 0 && (
         <p className="hours-error" style={{ margin: 0 }}>

@@ -2,7 +2,7 @@
 // Rules: owners get first name + booking code only (no amounts, no contact details); every user sees only their own.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSpace, createUser, futureDate, get, istIso, post, send, setOwnerRates, startTestApp, testJpeg, uploadSpacePhotos, type TestContext } from './helpers';
+import { createSpace, createUser, futureDate, get, istIso, post, send, setOwnerRates, startTestApp, testJpeg, uploadSpacePhotos, type TestContext, markPropertyVerified } from './helpers';
 
 let ctx: TestContext;
 let autoDeclineOverdue: () => Promise<number>;
@@ -71,7 +71,7 @@ describe('studio review requests', () => {
     assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: week }, owner.auth)).status, 200);
     assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, owner.auth, [await testJpeg()])).status, 201);
     assert.equal((await setOwnerRates(ctx, id, owner.auth)).status, 200);
-    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth)).status, 200);
+    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth)).status, 200);
 
     const mine = (await bell(reviewer.auth)).filter((n) => n.link === `/admin/studios/${id}`);
     assert.equal(mine.length, 1);
@@ -86,8 +86,9 @@ describe('studio review requests', () => {
     assert.match(owners[0].body, /clearer cover photo/);
     assert.equal(owners[0].link, `/owner/studios/${id}#review-history`);
 
-    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth)).status, 200);
+    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth)).status, 200);
     await ctx.db.execute('UPDATE spaces SET price_per_hour_paise = 60000 WHERE id = ?', [id]);
+    await markPropertyVerified(ctx, id);
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, reviewer.auth)).status, 200);
     owners = await bell(owner.auth);
     assert.equal(owners[0].kind, 'space_approved');

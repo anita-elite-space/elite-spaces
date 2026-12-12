@@ -77,7 +77,8 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
         {space.status === 'verified' && <Link href={`/spaces/${space.slug}`} className="btn btn-ghost btn-small" target="_blank">View live page ↗</Link>}
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        {space.locality}, {space.city} · Owner: {space.owner.name ?? 'No name'} · {space.owner.phone}
+        {space.locality}, {space.city} · Owner: {space.owner.name ?? 'No name'} · {space.owner.phone} ·{' '}
+        <Link href={`/admin/properties/${space.id}`} className="strong-link">Owner &amp; property: {space.propertyVerification.status === 'verified' ? '✔ verified' : space.propertyVerification.status.replace('_', ' ')}</Link>
       </p>
       <Flash {...flash} />
       {ownerNote && space.status === 'pending_review' && (
@@ -177,7 +178,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
         <form action={updateStudioAction} className="card stack">
           <h2 style={{ margin: 0 }}>Details</h2>
           {hidden}
-          <StudioDetailsFields space={space} areas={areas} />
+          <StudioDetailsFields space={space} areas={areas} admin />
           <div><button className="btn" type="submit">Save details</button></div>
         </form>
 

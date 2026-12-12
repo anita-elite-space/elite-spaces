@@ -7,9 +7,13 @@ import { bookingIdSchema, holdSchema, type HoldBody } from './schema';
 import { cancelHold, createHold, getBookingForUser, listMyBookings } from './service';
 import * as payments from '../payments/service';
 import { cancelPaidSchema } from '../payments/schema';
+import { reportHandlers } from '../disputes/routes';
 
 export const bookingRoutes = Router();
 bookingRoutes.use(requireAuth);
+
+// "Space not ready / not clean" report (multipart: issue, note, 1-3 photos).
+bookingRoutes.post('/:id/dispute', ...reportHandlers);
 
 const parseId = (value: string) => {
   const id = bookingIdSchema.safeParse(value);

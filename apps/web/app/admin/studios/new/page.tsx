@@ -47,7 +47,7 @@ export default async function NewStudioPage({ searchParams }: { searchParams: Pr
               <p className="faint" style={{ margin: '4px 0 0' }}>Not in the list? <Link href="/admin/owners">Add a new owner</Link></p>
             )}
           </div>
-          <StudioDetailsFields areas={activeAreas} />
+          <StudioDetailsFields areas={activeAreas} admin />
           <div className="row">
             <button className="btn" type="submit">Create space</button>
             <span className="faint">It is saved as a draft. You add hours and photos on the next page.</span>

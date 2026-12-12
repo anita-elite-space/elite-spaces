@@ -25,7 +25,7 @@ export function SpaceCard({ space }: { space: SpaceSummary }) {
         </span>
       </div>
       <div className="body">
-        <p className="title">{space.name}</p>
+        <p className="title">{space.name}{space.verifiedSpace && <span className="verified-badge" title="Owner and property checked by Elite Spaces">✔ Verified</span>}</p>
         <div className="row" style={{ gap: 8 }}>
           <span className="faint">{space.locality}, {space.city}</span>
           {space.ratingAvg !== null && (

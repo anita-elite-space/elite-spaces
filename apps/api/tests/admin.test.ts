@@ -1,7 +1,7 @@
 // Admin section: permissions, studios created by admins, areas, owners and admin management.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createUser, get, post, randomPhone, send, startTestApp, type TestContext, testJpeg, uploadSpacePhotos } from './helpers';
+import { createUser, get, post, randomPhone, send, startTestApp, type TestContext, testJpeg, uploadSpacePhotos, markPropertyVerified } from './helpers';
 
 let ctx: TestContext;
 let superAdmin: Awaited<ReturnType<typeof createUser>>;
@@ -68,6 +68,7 @@ describe('studios created by an admin', () => {
     assert.equal(created.body.owner.id, ownerId);
 
     // Incomplete listing cannot be published.
+    await markPropertyVerified(ctx, id);
     const early = await post(ctx, `/api/admin/spaces/${id}/publish`, {}, superAdmin.auth);
     assert.equal(early.status, 400);
     assert.equal(early.body.error, 'listing_incomplete');
@@ -77,6 +78,7 @@ describe('studios created by an admin', () => {
     const patched = await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { pricePerHourPaise: 70_000 }, superAdmin.auth);
     assert.equal(patched.body.pricePerHourPaise, 70_000);
 
+    await markPropertyVerified(ctx, id);
     const published = await post(ctx, `/api/admin/spaces/${id}/publish`, {}, superAdmin.auth);
     assert.equal(published.status, 200, JSON.stringify(published.body));
     assert.equal(published.body.status, 'verified');
@@ -186,6 +188,7 @@ describe('cities', () => {
 
     await send(ctx, 'PUT', `/api/admin/spaces/${id}/hours`, { hours: fullWeek }, superAdmin.auth);
     await uploadSpacePhotos(ctx, `/api/admin/spaces/${id}/photos`, superAdmin.auth, [await testJpeg()]);
+    await markPropertyVerified(ctx, id);
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/publish`, {}, superAdmin.auth)).status, 200);
 
     const pune = await get(ctx, '/api/spaces?city=Pune');

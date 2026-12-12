@@ -31,6 +31,7 @@ import { openSendBack, ReviewTimeline } from '@/components/ReviewTimeline';
 import { REVIEW_NOTE_MAX, SEND_BACK_REASON_LABELS, SEND_BACK_REASON_SECTIONS } from '@elite/shared';
 import { CLOSE_REASONS, CLOSE_REASON_LABELS } from '@elite/shared';
 import { istDateTime } from '@/lib/format';
+import { PropertyVerificationCard } from '@/components/owner/PropertyVerificationCard';
 
 export const metadata = { title: 'Space' };
 
@@ -53,7 +54,9 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
     { done: Boolean(space.address), label: 'Address', href: '#details' },
     { done: space.openingHours.length > 0, label: 'Opening hours', href: '#hours' },
     { done: space.photos.length > 0, label: 'At least one photo', href: '#photos' },
-    { done: REQUIRED_PRICE_SLOTS.every((s) => space.ownerRates.some((r) => r.slot === s)), label: 'Expected rates', href: '#rates' },
+    { done: REQUIRED_PRICE_SLOTS.every((s) => space.ownerRates.some((r) => r.slot === s)) && space.pricingTermsAccepted, label: 'Expected rates', href: '#rates' },
+    { done: space.ownerTermsAccepted, label: 'Owner terms accepted', href: '#details' },
+    { done: space.propertyVerification.status === 'submitted' || space.propertyVerification.status === 'verified', label: 'Verification documents sent', href: '#verification' },
   ];
   const ready = checklist.every((c) => c.done);
   const fixes = openSendBack(space.reviewHistory);
@@ -91,37 +94,19 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
         </div>
       )}
 
-      {/* ---------------------------------------------------------- status */}
-      <section className="card stack">
-        <h2 className="card-title">
-          {({ draft: 'Get ready for review', pending_review: 'In review', verified: 'Live', suspended: 'Suspended', closing: 'Closing', closed: 'Closed' } as Record<string, string>)[space.status] ?? space.status}
-        </h2>
-        <ul className="checklist">
-          {checklist.map((c) => (
-            <li key={c.label} className={c.done ? 'done' : ''}>
-              <a href={c.href} style={{ textDecoration: 'none', color: 'inherit' }}>{c.done ? '✓' : '○'} {c.label}</a>
-            </li>
-          ))}
-        </ul>
-        {space.status === 'draft' && (
-          <form action={submitOwnerStudioAction} className="stack" style={{ gap: 10 }}>
-            {hidden}
-            <div className="field">
-              <label htmlFor="submit-note">Note for our team <span className="faint">(optional)</span></label>
-              <textarea id="submit-note" name="note" rows={3} maxLength={REVIEW_NOTE_MAX} placeholder={fixes ? 'e.g. New, brighter photos uploaded and the address is fixed.' : 'Anything our team should know, e.g. parking details or when the space is newly renovated.'} />
-            </div>
-            <div className="row">
-              <button className="btn btn-gradient" type="submit" disabled={!ready}>{fixes ? 'Send for review again' : 'Send for review'}</button>
-              <span className="faint">{ready ? 'Our team checks new spaces within 2 working days.' : 'Complete the checklist first.'}</span>
-            </div>
-          </form>
-        )}
-        {space.status === 'pending_review' && <p className="muted" style={{ margin: 0 }}>Thanks! Our team is checking your space. You can still edit it.</p>}
-        {space.status === 'verified' && <p className="muted" style={{ margin: 0 }}>Customers can find and book this space. Changes show on the live page straight away.</p>}
-        {space.status === 'suspended' && <p className="muted" style={{ margin: 0 }}>This space is hidden from search. Please contact us in Help &amp; support.</p>}
-        {space.status === 'closing' && <p className="muted" style={{ margin: 0 }}>Hidden from search and taking no new bookings. See <a href="#closing">Close this space</a> below.</p>}
-        {space.status === 'closed' && <p className="muted" style={{ margin: 0 }}>This space is closed for good. Past bookings, payouts and reviews stay in your dashboard.</p>}
-      </section>
+      {space.status === 'draft' && (
+        <section className="card stack">
+          <h2 className="card-title">Get ready for review <span className="faint" style={{ fontWeight: 600, fontSize: '0.9rem' }}>{checklist.filter((c) => c.done).length} of {checklist.length} done</span></h2>
+          <ul className="checklist">
+            {checklist.map((c) => (
+              <li key={c.label} className={c.done ? 'done' : ''}>
+                <a href={c.href} style={{ textDecoration: 'none', color: 'inherit' }}>{c.done ? '✓' : '○'} {c.label}</a>
+              </li>
+            ))}
+          </ul>
+          <span className="faint">Tap an item to go to it. When everything is ticked, send your space for review at the bottom of this page.</span>
+        </section>
+      )}
 
       <form id="details" action={updateOwnerStudioAction} className="card stack">
         <h2>Details</h2>
@@ -145,7 +130,7 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
           so we can run offers. Only you and our team see this; customers never do. Elite Spaces sets the final customer price.
         </p>
         {hidden}
-        <OwnerRatesFields rates={space.ownerRates} spaceType={space.spaceType} />
+        <OwnerRatesFields rates={space.ownerRates} spaceType={space.spaceType} pricingTermsAccepted={space.pricingTermsAccepted} />
         <div><button className="btn" type="submit">Save rates</button></div>
       </form>
 
@@ -176,6 +161,33 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
           <div><button className="btn" type="submit">Save rules</button></div>
         </form>
       </div>
+      <PropertyVerificationCard spaceId={space.id} v={space.propertyVerification} />
+
+      {/* ---------------------------------------------------------- status */}
+      <section id="submit" className="card stack">
+        <h2 className="card-title">
+          {({ draft: 'Send for review', pending_review: 'In review', verified: 'Live', suspended: 'Suspended', closing: 'Closing', closed: 'Closed' } as Record<string, string>)[space.status] ?? space.status}
+        </h2>
+        {space.status === 'draft' && (
+          <form action={submitOwnerStudioAction} className="stack" style={{ gap: 10 }}>
+            {hidden}
+            <div className="field">
+              <label htmlFor="submit-note">Note for our team <span className="faint">(optional)</span></label>
+              <textarea id="submit-note" name="note" rows={3} maxLength={REVIEW_NOTE_MAX} placeholder={fixes ? 'e.g. New, brighter photos uploaded and the address is fixed.' : 'Anything our team should know, e.g. parking details or when the space is newly renovated.'} />
+            </div>
+            <div className="row">
+              <button className="btn btn-gradient" type="submit" disabled={!ready}>{fixes ? 'Send for review again' : 'Send for review'}</button>
+              <span className="faint">{ready ? 'Our team checks new spaces within 2 working days.' : 'Complete the checklist first.'}</span>
+            </div>
+          </form>
+        )}
+        {space.status === 'pending_review' && <p className="muted" style={{ margin: 0 }}>Thanks! Our team is checking your space. You can still edit it.</p>}
+        {space.status === 'verified' && <p className="muted" style={{ margin: 0 }}>Customers can find and book this space. Changes show on the live page straight away.</p>}
+        {space.status === 'suspended' && <p className="muted" style={{ margin: 0 }}>This space is hidden from search. Please contact us in Help &amp; support.</p>}
+        {space.status === 'closing' && <p className="muted" style={{ margin: 0 }}>Hidden from search and taking no new bookings. See <a href="#closing">Close this space</a> below.</p>}
+        {space.status === 'closed' && <p className="muted" style={{ margin: 0 }}>This space is closed for good. Past bookings, payouts and reviews stay in your dashboard.</p>}
+      </section>
+
       <section id="closing" className="card stack danger-card">
         {space.status === 'draft' ? (
           <>

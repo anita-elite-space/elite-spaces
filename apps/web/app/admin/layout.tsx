@@ -40,7 +40,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     ? await api<AdminDashboard>('/api/admin/dashboard').catch(() => null)
     : null;
   const bell = await unreadNotifications();
-  const badges: Record<string, number | undefined> = { '/admin/notifications': bell, '/admin/enquiries': counts?.newEnquiries, '/admin/matches': counts?.openMatches, '/admin/gigs': counts?.gigApplications, '/admin/safety': counts?.openIncidents, '/admin/support': counts?.supportWaiting };
+  const openReports = has(permissions, 'payments.manage')
+    ? (await api<{ items: unknown[] }>('/api/admin/disputes?status=open').catch(() => ({ items: [] }))).items.length
+    : 0;
+  const toVerify = has(permissions, 'properties.verify')
+    ? (await api<{ items: unknown[] }>('/api/admin/properties?status=submitted').catch(() => ({ items: [] }))).items.length
+    : 0;
+  const badges: Record<string, number | undefined> = { '/admin/properties': toVerify, '/admin/disputes': openReports, '/admin/notifications': bell, '/admin/enquiries': counts?.newEnquiries, '/admin/matches': counts?.openMatches, '/admin/gigs': counts?.gigApplications, '/admin/safety': counts?.openIncidents, '/admin/support': counts?.supportWaiting };
 
   return (
     <div className="admin-shell">

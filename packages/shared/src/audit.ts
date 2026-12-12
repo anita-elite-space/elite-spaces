@@ -39,6 +39,23 @@ export const AUDIT_LABELS: Record<string, string> = {
   booking_cancel_paid: 'Customer cancelled a paid booking',
   booking_admin_cancel: 'Elite Spaces cancelled a booking',
   booking_completed: 'Booking completed',
+  // owner & property verification
+  property_docs_upload: 'Uploaded verification documents',
+  property_submit: 'Sent documents for verification',
+  property_doc_view: 'Opened a verification document',
+  property_visit: 'Recorded a site visit',
+  property_checklist: 'Updated the verification checklist',
+  property_verify: 'Verified the owner and property',
+  property_send_back: 'Asked for different verification documents',
+  property_deadline_suspend: 'Space paused: verification not done in time',
+  property_files_deleted: 'Verification documents deleted (retention)',
+  // disputes
+  dispute_open: 'Customer reported the space was not ready',
+  dispute_reply: 'Owner replied to a report',
+  dispute_uphold: 'Report upheld: full refund, no payment to the owner',
+  dispute_partial: 'Report partly upheld: partial refund',
+  dispute_reject: 'Report rejected: booking stands',
+  space_auto_suspend: 'Space suspended automatically (3 upheld reports)',
   // payouts
   payout_calculate: 'Calculated weekly payouts',
   payout_paid: 'Payout marked as paid',

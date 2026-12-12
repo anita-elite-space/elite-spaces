@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import type { BookingView } from '@elite/shared';
+import type { BookingDispute, BookingView } from '@elite/shared';
 import { api, ApiError, getMe } from '@/lib/api';
 import { istDate, istTime, minutesLabel, rupees } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -9,6 +9,7 @@ import { CancelHoldButton, Countdown } from '@/components/HoldActions';
 import { PayButton } from '@/components/PayButton';
 import { Stars } from '@/components/Stars';
 import { BackButton } from '@/components/BackButton';
+import { DisputeDetails } from '@/components/DisputeDetails';
 
 export const metadata: Metadata = { title: 'Booking' };
 
@@ -23,6 +24,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   }
+  const dispute = b.dispute ? await api<BookingDispute>(`/api/disputes/${b.dispute.id}`).catch(() => null) : null;
   const held = b.status === 'held' && b.holdExpiresAt;
   const canCancel = (b.status === 'confirmed' || b.status === 'awaiting_owner') && new Date(b.startsAt).getTime() > Date.now();
   const refundText = b.refund
@@ -92,6 +94,23 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             <span className="spacer" />
             <Link href={`/bookings/${b.id}/cancel`} className="btn btn-danger btn-small">Cancel booking…</Link>
           </div>
+        )}
+
+        {b.canReportIssue && (
+          <div className="fix-box fix-box-info">
+            <strong>Space not clean or not ready?</strong>
+            <span>Tell us within 30 minutes of the start, with a photo, and we will make it right.</span>
+            <div><Link href={`/bookings/${b.id}/report`} className="btn btn-small">Report a problem with the space</Link></div>
+          </div>
+        )}
+        {dispute && (
+          <section className="card stack">
+            <h2 className="card-title">Your report</h2>
+            <DisputeDetails d={dispute} viewer="customer" />
+          </section>
+        )}
+        {b.status === 'confirmed' && !b.canReportIssue && !dispute && new Date(b.startsAt).getTime() > Date.now() && (
+          <p className="faint" style={{ margin: 0 }}>If the space is not clean or ready when you arrive, you can report it here within 30 minutes of the start.</p>
         )}
 
         <div className="row">

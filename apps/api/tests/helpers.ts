@@ -32,7 +32,7 @@ export async function startTestApp(): Promise<TestContext> {
   const [[{ db }]] = (await pool.query('SELECT DATABASE() AS db')) as unknown as [[{ db: string }]];
   if (!db.endsWith('_test')) throw new Error(`Refusing to run tests against database "${db}"`);
   for (const table of [
-    'support_messages', 'support_conversations', 'talent_emergency_contacts', 'incident_files', 'incident_events', 'incidents', 'showcase_likes', 'showcase_saves', 'gig_applications', 'gigs', 'match_shortlist', 'match_requests', 'talent_enquiries', 'talent_videos', 'talent_media', 'talent_profiles', 'reviews', 'payouts', 'payment_events', 'refunds', 'payments', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
+    'support_messages', 'support_conversations', 'talent_emergency_contacts', 'incident_files', 'incident_events', 'incidents', 'showcase_likes', 'showcase_saves', 'gig_applications', 'gigs', 'match_shortlist', 'match_requests', 'talent_enquiries', 'talent_videos', 'talent_media', 'talent_profiles', 'reviews', 'payouts', 'payment_events', 'refunds', 'payments', 'booking_dispute_files', 'booking_disputes', 'space_verification_files', 'space_verifications', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
     'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'audit_log', 'admin_permissions', 'notifications', 'blocked_talent_phones', 'users',
   ]) {
     await pool.query(`DELETE FROM ${table}`);
@@ -181,5 +181,13 @@ export const SAMPLE_OWNER_RATES = [
   { slot: 'evening', expectedPaise: 60_000, maxDiscountPercent: 5 },
 ];
 export async function setOwnerRates(ctx: TestContext, spaceId: number, headers: Record<string, string>) {
-  return send(ctx, 'PUT', `/api/owner/spaces/${spaceId}/rates`, { rates: SAMPLE_OWNER_RATES }, headers);
+  return send(ctx, 'PUT', `/api/owner/spaces/${spaceId}/rates`, { rates: SAMPLE_OWNER_RATES, acceptPricingTerms: true }, headers);
+}
+
+/** Marks a space's owner & property as verified (tests skip the document upload and site visit). */
+export async function markPropertyVerified(ctx: TestContext, spaceId: number) {
+  await ctx.db.execute(
+    "INSERT INTO space_verifications (space_id, status, verified_at) VALUES (?, 'verified', UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status = 'verified', verified_at = UTC_TIMESTAMP()",
+    [spaceId],
+  );
 }

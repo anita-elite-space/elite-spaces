@@ -71,6 +71,10 @@ import { decisionSchema, kycDecisionSchema } from '../talent/verificationSchema'
 import * as auditLog from '../audit/service';
 import { adminAuditQuerySchema } from '../audit/schema';
 import * as closing from '../owner/closing';
+import * as disputes from '../disputes/service';
+import { decideSchema, disputeListSchema } from '../disputes/schema';
+import * as propertyVerification from '../propertyVerification/service';
+import { decideSchema as pvDecideSchema, listSchema as pvListSchema, reviewSchema as pvReviewSchema } from '../propertyVerification/schema';
 
 export const adminRoutes = Router();
 // Admin role first; then each route checks a specific permission, read fresh from the database.
@@ -462,6 +466,49 @@ adminRoutes.post('/payouts/calculate', can('payments.manage'), validateBody(calc
 
 adminRoutes.post('/payouts/:id/paid', can('payments.manage'), validateBody(markPaidSchema), asyncHandler(async (req, res) => {
   res.json(await payouts.markPaid(me(req), parseId(req.params.id, 'Payout'), req.body.reference));
+}));
+
+// ---------------------------------------------------------------- owner & property verification (properties.verify)
+
+adminRoutes.get('/properties', can('properties.verify'), asyncHandler(async (req, res) => {
+  res.json({ items: await propertyVerification.adminList(pvListSchema.parse(req.query).status) });
+}));
+adminRoutes.get('/properties/files/:fileId', can('properties.verify'), asyncHandler(async (req, res) => {
+  const file = await propertyVerification.openFile(me(req), parseId(req.params.fileId, 'File'));
+  await sendStoredFile(req, res, file, 'private, no-store');
+}));
+adminRoutes.get('/properties/:spaceId', can('properties.verify'), asyncHandler(async (req, res) => {
+  res.json(await propertyVerification.adminGet(parseId(req.params.spaceId)));
+}));
+adminRoutes.post(
+  '/properties/:spaceId/review',
+  can('properties.verify'),
+  uploadLimiter,
+  receiveFiles([{ name: 'photos', maxCount: 5 }], MAX_IMAGE_BYTES),
+  asyncHandler(async (req, res) => {
+    const files = req.files as UploadedFiles;
+    try {
+      const body = pvReviewSchema.parse(req.body);
+      res.json(await propertyVerification.saveReview(me(req), parseId(req.params.spaceId), body, (files?.photos ?? []).map((f) => f.path)));
+    } finally {
+      cleanupUploads(files);
+    }
+  }),
+);
+adminRoutes.post('/properties/:spaceId/decide', can('properties.verify'), validateBody(pvDecideSchema), asyncHandler(async (req, res) => {
+  res.json(await propertyVerification.decide(me(req), parseId(req.params.spaceId), req.body));
+}));
+
+// ---------------------------------------------------------------- "space not ready" disputes (payments.manage)
+
+adminRoutes.get('/disputes', can('payments.manage'), asyncHandler(async (req, res) => {
+  res.json({ items: await disputes.adminList(disputeListSchema.parse(req.query).status) });
+}));
+adminRoutes.get('/disputes/:id', can('payments.manage'), asyncHandler(async (req, res) => {
+  res.json(await disputes.getDispute(req.user!, parseId(req.params.id, 'Report'), true));
+}));
+adminRoutes.post('/disputes/:id/decide', can('payments.manage'), validateBody(decideSchema), asyncHandler(async (req, res) => {
+  res.json(await disputes.decide(me(req), parseId(req.params.id, 'Report'), req.body));
 }));
 
 // ---------------------------------------------------------------- audit log (read-only)

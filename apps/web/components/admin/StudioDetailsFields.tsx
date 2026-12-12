@@ -1,5 +1,6 @@
 import { CANCELLATION_POLICIES, CITIES, SPACE_TYPES, type AdminSpace, type Locality, type OwnerSpace } from '@elite/shared';
 import { minutesLabel, SPACE_TYPE_LABELS } from '@/lib/format';
+import { OwnerTerms } from '@/components/owner/OwnerTerms';
 
 const POLICY_LABELS: Record<string, string> = {
   flexible: 'Flexible: full refund up to 24 hours before',
@@ -8,13 +9,14 @@ const POLICY_LABELS: Record<string, string> = {
 };
 
 const MIN_BOOKING = [30, 60, 90, 120, 180, 240];
-const BUFFERS = [0, 15, 30, 45, 60];
+/** Cleaning time after every booking: at least 15 minutes (Cleaning & readiness terms). */
+const BUFFERS = [15, 30, 45, 60];
 
 /**
  * The studio's main details. Used by "Add a studio" and the edit page, in the admin console and the owner dashboard.
  * Prices are not here: admins set them in "Customer prices by time" on the admin space page.
  */
-export function StudioDetailsFields({ space, areas }: { space?: OwnerSpace | AdminSpace; areas: Pick<Locality, 'name' | 'city'>[] }) {
+export function StudioDetailsFields({ space, areas, admin = false }: { space?: OwnerSpace | AdminSpace; areas: Pick<Locality, 'name' | 'city'>[]; admin?: boolean }) {
   // Keep the studio's current area selectable even if it has since been switched off.
   const current = space && !areas.some((a) => a.name === space.locality && a.city === space.city) ? [{ name: space.locality, city: space.city }] : [];
   const options = [...current, ...areas];
@@ -63,17 +65,28 @@ export function StudioDetailsFields({ space, areas }: { space?: OwnerSpace | Adm
         </select>
       </div>
       <div className="field">
-        <label htmlFor="bufferMinutes">Gap between bookings</label>
-        <select id="bufferMinutes" name="bufferMinutes" defaultValue={String(space?.bufferMinutes ?? 0)}>
-          {BUFFERS.map((m) => <option key={m} value={m}>{m === 0 ? 'No gap' : `${m} min`}</option>)}
+        <label htmlFor="bufferMinutes">Cleaning time between bookings <span className="req">*</span></label>
+        <select id="bufferMinutes" name="bufferMinutes" required defaultValue={space ? String(Math.max(15, space.bufferMinutes)) : ''}>
+          {!space && <option value="" disabled>Choose cleaning time</option>}
+          {BUFFERS.map((m) => <option key={m} value={m}>{`${m} min for cleaning`}</option>)}
         </select>
       </div>
-      <div className="field">
-        <label htmlFor="cancellationPolicy">Cancellation policy</label>
-        <select id="cancellationPolicy" name="cancellationPolicy" defaultValue={space?.cancellationPolicy ?? 'moderate'}>
-          {CANCELLATION_POLICIES.map((p) => <option key={p} value={p}>{POLICY_LABELS[p] ?? p}</option>)}
-        </select>
-      </div>
+      {!admin && (
+        <div className="span-2 stack" style={{ gap: 10 }}>
+          <OwnerTerms />
+          <label className="check">
+            <input type="checkbox" name="acceptTerms" value="yes" required defaultChecked={space?.ownerTermsAccepted ?? false} /> I accept the space owner terms above <span className="req">*</span>
+          </label>
+        </div>
+      )}
+      {admin && (
+        <div className="field">
+          <label htmlFor="cancellationPolicy">Cancellation policy</label>
+          <select id="cancellationPolicy" name="cancellationPolicy" defaultValue={space?.cancellationPolicy ?? 'moderate'}>
+            {CANCELLATION_POLICIES.map((p) => <option key={p} value={p}>{POLICY_LABELS[p] ?? p}</option>)}
+          </select>
+        </div>
+      )}
       <label className="check span-2">
         <input type="checkbox" name="instantBook" defaultChecked={space?.instantBook ?? true} /> Instant booking (no owner approval needed)
       </label>

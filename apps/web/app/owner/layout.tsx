@@ -11,6 +11,7 @@ import { unreadNotifications } from '@/lib/notifications';
 import { BackButton } from '@/components/BackButton';
 import { LogoMark } from '@/components/LogoMark';
 import { DashboardBack } from '@/components/DashboardBack';
+import { OwnerTerms } from '@/components/owner/OwnerTerms';
 
 export const metadata: Metadata = { title: { default: 'Space dashboard', template: '%s · Space dashboard · Elite Spaces' }, robots: { index: false } };
 
@@ -50,6 +51,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
                 <li>Paid by Elite Spaces every week, by bank transfer</li>
                 <li>Customers contact us, not you: we share only first name and booking code</li>
               </ul>
+              <OwnerTerms />
               <form action={becomeOwnerAction} className="stack">
                 <div className="field">
                   <label htmlFor="name">Your name</label>

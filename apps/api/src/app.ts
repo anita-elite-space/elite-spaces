@@ -21,6 +21,7 @@ import { showcaseRoutes } from './modules/showcase/routes';
 import { reportRoutes } from './modules/safety/routes';
 import { supportRoutes } from './modules/support/routes';
 import { notificationRoutes } from './modules/notifications/routes';
+import { disputeRoutes } from './modules/disputes/routes';
 
 export const app = express();
 // Nginx and the website's server run on the same machine and pass the visitor's IP in X-Forwarded-For.
@@ -48,6 +49,7 @@ app.use('/api/showcase', showcaseRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/disputes', disputeRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/reviews', reviewRoutes);

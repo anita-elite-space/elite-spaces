@@ -251,6 +251,14 @@ async function createRefund(conn: PoolConnection, bookingId: number, req: Refund
   return amount;
 }
 
+/**
+ * Refund after an upheld "space not ready" report (inside the caller's transaction). The owner pays Razorpay's fee;
+ * amountPaise undefined = everything the customer paid.
+ */
+export async function disputeRefund(conn: PoolConnection, bookingId: number, adminId: number, reason: string, amountPaise?: number): Promise<number> {
+  return createRefund(conn, bookingId, { feeChargedTo: 'owner', requestedBy: 'admin', actorId: adminId, reason, amountPaise });
+}
+
 async function lockRenterBooking(conn: PoolConnection, publicId: string, userId: number): Promise<RowDataPacket> {
   const [rows] = await conn.query<RowDataPacket[]>(
     `SELECT b.*, s.cancellation_policy FROM bookings b JOIN spaces s ON s.id = b.space_id WHERE b.public_id = ? FOR UPDATE`,

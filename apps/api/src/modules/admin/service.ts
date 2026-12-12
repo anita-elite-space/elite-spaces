@@ -1,7 +1,7 @@
 // Business logic for admins. Keep SQL here, not in routes. Every change is written to audit_log.
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AdminDashboard, AdminPermission, AdminSpace, AdminUser, OwnerSummary, Paginated, SpaceStatus } from '@elite/shared';
-import { SEND_BACK_REASON_LABELS, type SendBackReason } from '@elite/shared';
+import { OWNER_TERMS_VERSION, PRICING_TERMS_VERSION, SEND_BACK_REASON_LABELS, type SendBackReason } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
@@ -15,6 +15,7 @@ import { counts as incidentCounts } from '../safety/service';
 import { counts as supportCounts } from '../support/service';
 import { notifySpace } from '../notifications/service';
 import type { AdminCreateBody, AdminSpaceCreateBody, AdminSpacesQuery, CustomerPricesBody, OwnerCreateBody } from './schema';
+import { isVerified as propertyVerified, ownerView as propertyOwnerView } from '../propertyVerification/service';
 
 export const adminScope = (adminId: number): SpaceScope => ({ actorId: adminId, ownerId: null });
 
@@ -62,6 +63,9 @@ async function toAdminSpace(r: RowDataPacket): Promise<AdminSpace> {
   return {
     ...(await buildSpaceDetail(r)),
     ownerRates: await ownerRates(pool, Number(r.id)),
+    ownerTermsAccepted: r.owner_terms_version === OWNER_TERMS_VERSION,
+    propertyVerification: await propertyOwnerView(pool, Number(r.id)),
+    pricingTermsAccepted: r.pricing_terms_version === PRICING_TERMS_VERSION,
     reviewHistory: await reviewHistory(pool, Number(r.id)),
     closeRequest: r.close_requested_at
       ? { reason: r.close_reason, note: r.close_note ?? null, requestedAt: (r.close_requested_at as Date).toISOString(), approvedAt: r.close_approved_at ? (r.close_approved_at as Date).toISOString() : null }
@@ -138,6 +142,9 @@ export async function changeStatus(adminId: number, spaceId: number, action: Spa
       throw new HttpError(409, `This cannot be done while the listing is ${String(space.status).replace('_', ' ')}`, 'invalid_status');
     }
     if (t.needsComplete) await assertComplete(conn, space);
+    if ((action === 'publish' || action === 'verify') && !(await propertyVerified(conn, spaceId))) {
+      throw new HttpError(409, 'Verify the owner and property first (Admin → Property verification).', 'property_not_verified');
+    }
     // What the owner reads: the ticked reasons, then the note.
     const summary = [...reasons.map((r) => SEND_BACK_REASON_LABELS[r]), ...(reason ? [reason] : [])].join('. ') || undefined;
     await conn.execute('UPDATE spaces SET status = ?, review_note = ? WHERE id = ?', [t.to, t.keepNote ? summary ?? null : null, spaceId]);

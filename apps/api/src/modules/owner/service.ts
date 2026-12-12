@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import {
   MAX_OWNER_NOTES_PER_DAY,
+  OWNER_TERMS_VERSION,
+  PRICING_TERMS_VERSION,
   type SpaceReviewEntry,
   PRICE_SLOTS,
   REQUIRED_PRICE_SLOTS,
@@ -38,6 +40,7 @@ import type {
   SpaceCreateBody,
   SpaceUpdateBody,
 } from './schema';
+import { ownerView as propertyOwnerView } from '../propertyVerification/service';
 
 const notFound = () => new HttpError(404, 'Space not found', 'space_not_found');
 
@@ -75,6 +78,9 @@ async function toOwnerSpace(row: RowDataPacket): Promise<OwnerSpace> {
   return {
     ...detail,
     ownerRates: await ownerRates(pool, Number(row.id)),
+    ownerTermsAccepted: row.owner_terms_version === OWNER_TERMS_VERSION,
+    propertyVerification: await propertyOwnerView(pool, Number(row.id)),
+    pricingTermsAccepted: row.pricing_terms_version === PRICING_TERMS_VERSION,
     reviewHistory: await reviewHistory(pool, Number(row.id)),
     closeRequest: row.close_requested_at
       ? { reason: row.close_reason, note: row.close_note ?? null, requestedAt: (row.close_requested_at as Date).toISOString(), approvedAt: row.close_approved_at ? (row.close_approved_at as Date).toISOString() : null }
@@ -141,8 +147,12 @@ const COLUMNS: Record<keyof SpaceUpdateBody, string> = {
 
 /** Creates a draft for ownerId. actorId is who did it (the owner, or an admin acting for them). */
 export async function createSpace(ownerId: number, input: SpaceCreateBody | OwnerSpaceCreateBody, actorId = ownerId): Promise<number> {
-  // Owners do not set a price; it stays 0 until an admin sets it (the studio cannot go live before that).
-  const values: SpaceCreateBody = { ...input, pricePerHourPaise: 'pricePerHourPaise' in input ? input.pricePerHourPaise : 0 };
+  // Owners set neither the price (0 until an admin sets customer prices) nor the cancellation policy (standard: moderate).
+  const values: SpaceCreateBody = {
+    ...input,
+    pricePerHourPaise: 'pricePerHourPaise' in input ? input.pricePerHourPaise : 0,
+    cancellationPolicy: 'cancellationPolicy' in input ? input.cancellationPolicy : 'moderate',
+  };
   return withTransaction(async (conn) => {
     await assertActiveLocality(conn, input.locality, input.city);
     const base = slugify(input.name);
@@ -155,6 +165,7 @@ export async function createSpace(ownerId: number, input: SpaceCreateBody | Owne
       [ownerId, slug, ...keys.map((k) => values[k])],
     );
     await audit(conn, actorId, 'space_create', 'space', res.insertId, { slug, owner_id: ownerId });
+    if ('acceptTerms' in input && input.acceptTerms) await recordTerms(conn, res.insertId);
     return res.insertId;
   });
 }
@@ -168,12 +179,16 @@ export async function updateSpace(scope: SpaceScope, spaceId: number, patch: Spa
       const [[current]] = await conn.query<RowDataPacket[]>('SELECT locality, city FROM spaces WHERE id = ?', [spaceId]);
       await assertActiveLocality(conn, patch.locality ?? current.locality, patch.city ?? current.city);
     }
-    const keys = Object.keys(patch) as (keyof SpaceUpdateBody)[];
-    const values = patch as SpaceUpdateBody;
-    await conn.execute(`UPDATE spaces SET ${keys.map((k) => `${COLUMNS[k]} = ?`).join(', ')} WHERE id = ?`, [
-      ...keys.map((k) => values[k] ?? null),
-      spaceId,
-    ]);
+    const { acceptTerms, ...fields } = patch as SpaceUpdateBody & { acceptTerms?: true };
+    const keys = Object.keys(fields) as (keyof SpaceUpdateBody)[];
+    const values = fields as SpaceUpdateBody;
+    if (keys.length) {
+      await conn.execute(`UPDATE spaces SET ${keys.map((k) => `${COLUMNS[k]} = ?`).join(', ')} WHERE id = ?`, [
+        ...keys.map((k) => values[k] ?? null),
+        spaceId,
+      ]);
+    }
+    if (acceptTerms) await recordTerms(conn, spaceId);
     await audit(conn, scope.actorId, 'space_update', 'space', spaceId, { fields: keys });
   });
 }
@@ -206,6 +221,11 @@ export const replaceEquipment = (scope: SpaceScope, spaceId: number, { equipment
 
 export const replaceRules = (scope: SpaceScope, spaceId: number, { rules }: RulesBody) =>
   replaceList(scope, spaceId, 'space_rules', 'space_rules', ['rule_text'], rules.map((r) => [r]));
+
+/** The owner accepted the current space owner terms (Cleaning & readiness). */
+async function recordTerms(conn: PoolConnection, spaceId: number): Promise<void> {
+  await conn.execute('UPDATE spaces SET owner_terms_version = ?, owner_terms_accepted_at = UTC_TIMESTAMP() WHERE id = ?', [OWNER_TERMS_VERSION, spaceId]);
+}
 
 // ---------------------------------------------------------------- review conversation
 
@@ -278,7 +298,8 @@ export async function replaceOwnerRates(scope: SpaceScope, spaceId: number, { ra
         rates.map((r) => [spaceId, r.slot, r.expectedPaise, r.maxDiscountPercent]),
       ]);
     }
-    await audit(conn, scope.actorId, 'space_owner_rates', 'space', spaceId, { slots: rates.map((r) => r.slot) });
+    await conn.execute('UPDATE spaces SET pricing_terms_version = ?, pricing_terms_accepted_at = UTC_TIMESTAMP() WHERE id = ?', [PRICING_TERMS_VERSION, spaceId]);
+    await audit(conn, scope.actorId, 'space_owner_rates', 'space', spaceId, { slots: rates.map((r) => r.slot), pricingTerms: PRICING_TERMS_VERSION });
   });
 }
 
@@ -303,7 +324,7 @@ export async function assertComplete(conn: PoolConnection, s: RowDataPacket, req
 }
 
 /** Draft -> pending_review, only when the listing is complete. The owner may add a note for our team. */
-export async function submitForReview(scope: SpaceScope, spaceId: number, note?: string): Promise<void> {
+export async function submitForReview(scope: SpaceScope, spaceId: number, note?: string, acceptedTerms = false): Promise<void> {
   assertNoSecrets(note);
   await withTransaction(async (conn) => {
     const s = await scopedSpace(conn, scope, spaceId, true);
@@ -315,11 +336,18 @@ export async function submitForReview(scope: SpaceScope, spaceId: number, note?:
     if (missing.length) {
       throw new HttpError(400, `Add your expected rates for ${missing.join(', ')} first`, 'rates_missing');
     }
+    if (scope.ownerId !== null && s.pricing_terms_version !== PRICING_TERMS_VERSION) {
+      throw new HttpError(400, 'Please accept the Pricing & offers terms in Your expected rates and save them first.', 'pricing_terms_not_accepted');
+    }
     await conn.execute("UPDATE spaces SET status = 'pending_review', review_note = NULL WHERE id = ?", [spaceId]);
     const [[before]] = await conn.query<RowDataPacket[]>(
       "SELECT COUNT(*) AS n FROM space_review_notes WHERE space_id = ? AND kind = 'sent_back'",
       [spaceId],
     );
+    if (acceptedTerms) await recordTerms(conn, spaceId);
+    if (scope.ownerId !== null && !acceptedTerms && s.owner_terms_version !== OWNER_TERMS_VERSION) {
+      throw new HttpError(400, 'Please accept the space owner terms in Details first.', 'terms_not_accepted');
+    }
     await addReviewEntry(conn, { spaceId, authorId: scope.actorId, role: scope.ownerId === null ? 'admin' : 'owner', kind: 'submitted', text: note ?? null });
     await audit(conn, scope.actorId, 'space_submit', 'space', spaceId);
     await notifySpace(conn, spaceId, Number(before.n) > 0 ? 'resubmitted' : 'submitted', note);

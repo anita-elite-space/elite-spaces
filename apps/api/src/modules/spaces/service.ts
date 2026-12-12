@@ -20,6 +20,7 @@ const FROM_PRICE_SQL = `LEAST(s.price_per_hour_paise, COALESCE((SELECT MIN(sp.pr
 export const SUMMARY_COLUMNS = `
   s.id, s.slug, s.name, s.locality, s.city, s.space_type, s.price_per_hour_paise, ${FROM_PRICE_SQL} AS from_price_paise,
   s.rating_avg, s.rating_count,
+  (SELECT v.status = 'verified' FROM space_verifications v WHERE v.space_id = s.id) AS property_verified,
   s.instant_book, s.lat, s.lng,
   (SELECT p.url FROM space_photos p WHERE p.space_id = s.id ORDER BY p.sort_order, p.id LIMIT 1) AS photo_url`;
 
@@ -27,7 +28,7 @@ export const SUMMARY_COLUMNS = `
 export const DETAIL_COLUMNS = `${SUMMARY_COLUMNS},
   s.description, s.address, s.min_booking_minutes, s.buffer_minutes, s.cancellation_policy,
   s.status, s.review_note, s.owner_id, s.created_at, s.updated_at,
-  s.close_reason, s.close_note, s.close_requested_at, s.close_approved_at, s.status_before_close`;
+  s.close_reason, s.close_note, s.close_requested_at, s.close_approved_at, s.status_before_close, s.owner_terms_version, s.pricing_terms_version`;
 
 export function toSummary(r: RowDataPacket): SpaceSummary {
   return {
@@ -39,6 +40,7 @@ export function toSummary(r: RowDataPacket): SpaceSummary {
     spaceType: r.space_type,
     pricePerHourPaise: Number(r.price_per_hour_paise),
     fromPricePerHourPaise: Number(r.from_price_paise ?? r.price_per_hour_paise),
+    verifiedSpace: Boolean(Number(r.property_verified ?? 0)),
     ratingAvg: r.rating_avg === null ? null : Number(r.rating_avg),
     ratingCount: Number(r.rating_count),
     instantBook: Boolean(r.instant_book),
