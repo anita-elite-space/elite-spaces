@@ -10,7 +10,8 @@ import { TalentFields } from '@/components/admin/TalentFields';
 import { setBadgeAction, talentStatusAction, updateTalentAction } from '@/lib/admin-actions';
 import { api, ApiError } from '@/lib/api';
 import { requirePagePermission, type Flash as FlashMessage } from '@/lib/admin';
-import { BADGE_HELP, BADGE_ICONS, BADGE_LABELS, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName } from '@/lib/format';
+import { BADGE_HELP, BADGE_LABELS, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName } from '@/lib/format';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata = { title: 'Talent profile' };
 
@@ -59,28 +60,28 @@ export default async function TalentEditPage({ params, searchParams }: { params:
 
   return (
     <div className="stack">
-      <Link href="/admin/talent" className="faint">← All talent</Link>
+      <BackButton href="/admin/talent" label="Back to all talent" />
       <div className="row">
         <h1 className="admin-title">{talentDisplayName(t)}</h1>
         <span className={`badge ${TALENT_STATUS_TONE[t.status] ?? ''}`}>{TALENT_STATUS_LABELS[t.status]}</span>
-        <span className={`tier tier-${t.badge}`}>{BADGE_ICONS[t.badge]} {BADGE_LABELS[t.badge]}</span>
+        <span className={`tier tier-${t.badge}`}>{BADGE_LABELS[t.badge]}</span>
         <div className="spacer" />
         {isPublic && <Link href={`/talent/${t.slug}`} target="_blank" className="btn btn-ghost btn-small">View public profile ↗</Link>}
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        🔒 {t.legalName} · {t.enquiryCount} enquir{t.enquiryCount === 1 ? 'y' : 'ies'} · <Link href="/admin/enquiries">Open Enquiries</Link>
+        {t.legalName} · {t.enquiryCount} enquir{t.enquiryCount === 1 ? 'y' : 'ies'} · <Link href="/admin/enquiries">Open Enquiries</Link>
       </p>
       <p className="faint" style={{ margin: 0 }}>
-        {t.account ? <>🙋 Self-registered · verified phone {t.account.phone}</> : <>🛠️ Created by an admin</>}
-        {t.agreementAcceptedAt ? <> · 📝 Talent Agreement {t.agreementVersion} accepted {new Date(t.agreementAcceptedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</> : <> · 📝 Talent Agreement not accepted yet</>}
+        {t.account ? <>Self-registered · verified phone {t.account.phone}</> : <>Created by an admin</>}
+        {t.agreementAcceptedAt ? <> · Talent Agreement {t.agreementVersion} accepted {new Date(t.agreementAcceptedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</> : <> · Talent Agreement not accepted yet</>}
       </p>
       <Flash {...flash} />
       <div className={`alert ${isPublic ? 'alert-ok' : 'alert-warn'}`}>
         {isPublic
-          ? '✅ Visible to customers in Talent search.'
+          ? 'Visible to customers in Talent search.'
           : t.status !== 'verified'
-            ? 'Not visible to customers: the profile must be Verified and have at least the ✅ ID Verified badge.'
-            : 'Verified, but not visible yet: set at least the ✅ ID Verified badge below.'}
+            ? 'Not visible to customers: the profile must be Verified and have at least the ID Verified badge.'
+            : 'Verified, but not visible yet: set at least the ID Verified badge below.'}
       </div>
 
       <div className="two-col">
@@ -129,14 +130,14 @@ export default async function TalentEditPage({ params, searchParams }: { params:
         {/* ---------------------------------------------------------- badge */}
         <form action={setBadgeAction} className="card stack">
           <h2 style={{ margin: 0 }}>Verification badge</h2>
-          <p className="faint" style={{ margin: 0 }}>✅ ID Verified needs the ID approved. ⭐ Pro and 👑 Elite also need the audition and social media checks.</p>
+          <p className="faint" style={{ margin: 0 }}>ID Verified needs the ID approved. Pro and Elite also need the audition and social media checks.</p>
           {hidden}
           <div className="stack" style={{ gap: 8 }}>
             {TALENT_BADGES.map((b) => (
               <label key={b} className="check badge-option">
                 <input type="radio" name="badge" value={b} defaultChecked={t.badge === b} />
                 <span>
-                  <span className={`tier tier-${b}`}>{BADGE_ICONS[b]} {BADGE_LABELS[b]}</span>
+                  <span className={`tier tier-${b}`}>{BADGE_LABELS[b]}</span>
                   <span className="faint perm-help">{BADGE_HELP[b]}</span>
                 </span>
               </label>

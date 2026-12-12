@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import type { ShowcaseItem } from '@elite/shared';
 import { loadShowcaseAction, setLikeAction, setSaveAction } from '@/lib/actions';
-import { BADGE_ICONS, BADGE_LABELS, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { BADGE_LABELS, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
 interface Props {
   initial: ShowcaseItem[];
@@ -89,8 +89,7 @@ export function ShowcaseFeed({ initial, hasMore: initialHasMore, signedIn, categ
   if (items.length === 0) {
     return (
       <div className="empty-state">
-        <span aria-hidden>🎬</span>
-        <p>No performances here yet. Check back soon!</p>
+                <p>No performances here yet. Check back soon!</p>
       </div>
     );
   }
@@ -115,40 +114,39 @@ export function ShowcaseFeed({ initial, hasMore: initialHasMore, signedIn, categ
               onClick={() => setMuted((m) => !m)}
             />
             <button className="reel-sound" type="button" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Turn sound on' : 'Mute'}>
-              {muted ? '🔇' : '🔊'}
+              {muted ? 'Sound on' : 'Mute'}
             </button>
             <div className="reel-shade" aria-hidden />
             <div className="reel-info">
               <Link href={`/talent/${t.slug}`} className="reel-name">{name}</Link>
               <span className="reel-meta">
-                {TALENT_CATEGORY_EMOJI[t.category]} {TALENT_CATEGORY_LABELS[t.category]} · 📍 {t.city}{' '}
-                <span className={`tier tier-${t.badge}`}>{BADGE_ICONS[t.badge]} {BADGE_LABELS[t.badge]}</span>
+                {TALENT_CATEGORY_LABELS[t.category]} · {t.city}{' '}
+                <span className={`tier tier-${t.badge}`}>{BADGE_LABELS[t.badge]}</span>
               </span>
-              <Link href={`/talent/${t.slug}#book`} className="btn btn-gradient btn-small reel-book">💜 Book {name}</Link>
+              <Link href={`/talent/${t.slug}#book`} className="btn btn-gradient btn-small reel-book">Book {name}</Link>
               <Link
                 href={`/report?${new URLSearchParams({ type: 'showcase_video', id: String(item.mediaId), label: `${name}'s video` })}`}
                 className="reel-report"
                 rel="nofollow"
               >
-                🚩 Report
+                Report
               </Link>
             </div>
             <div className="reel-actions">
               {signedIn ? (
                 <>
                   <button type="button" className={`reel-btn ${item.liked ? 'on' : ''}`} onClick={() => void toggleLike(item)} aria-pressed={item.liked} aria-label="Like">
-                    <span aria-hidden>{item.liked ? '❤️' : '🤍'}</span>
+                    <span aria-hidden>{item.liked ? 'Liked' : 'Like'}</span>
                     <small>{item.likeCount}</small>
                   </button>
                   <button type="button" className={`reel-btn ${item.saved ? 'on' : ''}`} onClick={() => void toggleSave(item)} aria-pressed={item.saved} aria-label="Save">
-                    <span aria-hidden>{item.saved ? '🔖' : '📑'}</span>
-                    <small>{item.saved ? 'Saved' : 'Save'}</small>
+                    <span aria-hidden>{item.saved ? 'Saved' : 'Save'}</span>
                   </button>
                 </>
               ) : (
                 <>
-                  <Link href={signInHref} className="reel-btn" aria-label="Sign in to like"><span aria-hidden>🤍</span><small>{item.likeCount}</small></Link>
-                  <Link href={signInHref} className="reel-btn" aria-label="Sign in to save"><span aria-hidden>📑</span><small>Save</small></Link>
+                  <Link href={signInHref} className="reel-btn" aria-label="Sign in to like"><small>{item.likeCount}</small></Link>
+                  <Link href={signInHref} className="reel-btn" aria-label="Sign in to save"><small>Save</small></Link>
                 </>
               )}
             </div>

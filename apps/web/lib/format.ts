@@ -28,19 +28,9 @@ export const SPACE_TYPE_LABELS: Record<string, string> = {
   other: 'Other',
 };
 
-export const SPACE_TYPE_EMOJI: Record<string, string> = {
-  dance: '💃',
-  music: '🎸',
-  podcast: '🎙️',
-  photo: '📸',
-  fitness: '🏋️',
-  workshop: '🛠️',
-  other: '✨',
-};
-
 export const STATUS_LABELS: Record<string, string> = {
   held: 'Waiting for payment',
-  awaiting_owner: 'Waiting for studio',
+  awaiting_owner: 'Waiting for space',
   confirmed: 'Confirmed',
   completed: 'Completed',
   cancelled: 'Cancelled',
@@ -83,16 +73,6 @@ export const TALENT_CATEGORY_LABELS: Record<string, string> = {
   other: 'Other talent',
 };
 
-export const TALENT_CATEGORY_EMOJI: Record<string, string> = {
-  choreographer: '🕺',
-  dancer: '💃',
-  singer: '🎤',
-  musician: '🎹',
-  dj: '🎧',
-  anchor: '🎙️',
-  other: '🌟',
-};
-
 /** Reuses the activity colour classes (type-*) for each talent category. */
 export const TALENT_CATEGORY_TONE: Record<string, string> = {
   choreographer: 'type-other',
@@ -112,16 +92,6 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   music_video: 'Music video',
   stage_show: 'Stage show',
   other: 'Something else',
-};
-
-export const EVENT_TYPE_EMOJI: Record<string, string> = {
-  corporate: '🏢',
-  wedding: '💍',
-  private_party: '🎉',
-  film_shoot: '🎬',
-  music_video: '📹',
-  stage_show: '🎭',
-  other: '✨',
 };
 
 export const ENQUIRY_STATUS_LABELS: Record<string, string> = { new: 'New', contacted: 'Contacted', closed: 'Closed', talent_declined: 'Talent declined (safety)' };
@@ -151,7 +121,6 @@ export const TALENT_STATUS_TONE: Record<string, string> = {
 
 /** Verification badges (rules section 5). Basic is never shown to customers. */
 export const BADGE_LABELS: Record<string, string> = { basic: 'Basic', id_verified: 'ID Verified', pro: 'Pro', elite: 'Elite' };
-export const BADGE_ICONS: Record<string, string> = { basic: '•', id_verified: '✅', pro: '⭐', elite: '👑' };
 export const BADGE_HELP: Record<string, string> = {
   basic: 'Mobile and email verified. Not shown to customers.',
   id_verified: 'Government ID and live selfie match approved. Shown in search.',
@@ -190,7 +159,7 @@ export const GIG_STATUS_LABELS: Record<string, { text: string; tone: string }> =
 // ---------------------------------------------------------------- Safety
 
 export const REPORT_CATEGORY_LABELS: Record<string, string> = {
-  safety: '🚨 Safety: harassment, threats or feeling unsafe',
+  safety: 'Safety: harassment, threats or feeling unsafe',
   misconduct: 'Misconduct or unprofessional behaviour',
   fake_profile: 'Fake profile, or photos/videos that are not their own',
   off_platform: 'Sharing contact details or dealing outside Elite Spaces',
@@ -199,18 +168,18 @@ export const REPORT_CATEGORY_LABELS: Record<string, string> = {
 };
 
 export const INCIDENT_CATEGORY_SHORT: Record<string, string> = {
-  safety: '🚨 Safety', misconduct: 'Misconduct', fake_profile: 'Fake profile/content', off_platform: 'Off-platform contact',
+  safety: 'Safety', misconduct: 'Misconduct', fake_profile: 'Fake profile/content', off_platform: 'Off-platform contact',
   payment_fraud: 'Payment/fraud', other: 'Other',
 };
 
 /** Customer care chat topics. */
 export const SUPPORT_TOPIC_LABELS: Record<string, string> = {
-  booking: '📅 A booking',
-  refund: '💸 Payment or refund',
-  talent: '🌟 Elite Talent',
-  studio: '🏢 Listing my studio',
-  account: '👤 My account',
-  other: '💬 Something else',
+  booking: 'A booking',
+  refund: 'Payment or refund',
+  talent: 'Elite Talent',
+  studio: 'Listing my space',
+  account: 'My account',
+  other: 'Something else',
 };
 
 /** "We reply every day, 9 am to 9 pm" from CONCIERGE_HOURS. */
@@ -218,3 +187,23 @@ export function supportHoursText(openHour: number, closeHour: number): string {
   const h = (n: number) => `${n % 12 === 0 ? 12 : n % 12} ${n < 12 ? 'am' : 'pm'}`;
   return `We reply every day, ${h(openHour)} to ${h(closeHour)}`;
 }
+
+/** "+919000000002" -> "+91 90000 00002" (easier to read). */
+export const formatPhone = (phone: string) => {
+  const m = /^\+91(\d{5})(\d{5})$/.exec(phone);
+  return m ? `+91 ${m[1]} ${m[2]}` : phone;
+};
+
+/** First name for greetings, or null when the person has not added a name yet. */
+export const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
+
+/** Names of the owner's expected-rate slots. */
+export const SLOT_LABELS: Record<import('@elite/shared').PriceSlot, { title: string; hint: string; unit: string }> = {
+  morning: { title: 'Morning', hint: 'Opening to 12 pm', unit: 'per hour' },
+  afternoon: { title: 'Afternoon', hint: '12 pm to 5 pm', unit: 'per hour' },
+  evening: { title: 'Evening', hint: '5 pm to closing', unit: 'per hour' },
+  weekend: { title: 'Weekend', hint: 'Saturday and Sunday, any time', unit: 'per hour' },
+  half_day: { title: 'Half day', hint: '4 hours in one go', unit: 'per half day' },
+  full_day: { title: 'Full day', hint: '8 hours in one go', unit: 'per full day' },
+};
+

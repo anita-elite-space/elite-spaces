@@ -91,7 +91,6 @@ describe('customer care chat', () => {
     const id = await startChat(a.auth);
     assert.equal((await get(ctx, `/api/support/conversations/${id}`, b.auth)).status, 404);
     assert.equal((await post(ctx, `/api/support/conversations/${id}/messages`, { message: 'hi' }, b.auth)).status, 404);
-    assert.equal((await post(ctx, `/api/support/conversations/${id}/close`, {}, b.auth)).status, 404);
     assert.ok(!(await get(ctx, '/api/support/conversations', b.auth)).body.items.some((c: { id: number }) => c.id === id));
     assert.equal((await get(ctx, '/api/support/conversations')).status, 401, 'sign-in required');
   });
@@ -148,8 +147,19 @@ describe('customer care chat', () => {
     assert.equal(view.body.conversation.status, 'open');
     assert.ok(view.body.messages.some((m: { sender: string; body: string }) => m.sender === 'system' && m.body === 'Chat reopened'));
 
-    assert.equal((await post(ctx, `/api/support/conversations/${id}/close`, {}, user.auth)).status, 200);
-    assert.ok((await get(ctx, '/api/admin/support?filter=closed', agent.auth)).body.items.some((c: { id: number }) => c.id === id));
+    // Customers and owners cannot close chats: only the support team can.
+    assert.equal((await post(ctx, `/api/support/conversations/${id}/close`, {}, user.auth)).status, 404);
+    assert.equal((await get(ctx, `/api/support/conversations/${id}`, user.auth)).body.conversation.status, 'open');
+
+    // The team can also reopen a closed chat themselves.
+    assert.equal((await post(ctx, `/api/admin/support/${id}/close`, {}, agent.auth)).status, 200);
+    assert.equal((await post(ctx, `/api/admin/support/${id}/reopen`, {}, user.auth)).status, 403, 'customers cannot use team actions');
+    const reopened = await post(ctx, `/api/admin/support/${id}/reopen`, {}, agent.auth);
+    assert.equal(reopened.status, 200, JSON.stringify(reopened.body));
+    assert.equal(reopened.body.status, 'open');
+    assert.equal((await post(ctx, `/api/admin/support/${id}/reopen`, {}, agent.auth)).body.error, 'chat_open');
+    const seen = await get(ctx, `/api/support/conversations/${id}`, user.auth);
+    assert.ok(seen.body.messages.some((m: { sender: string; body: string }) => m.sender === 'system' && m.body === 'Chat reopened by our team'));
   });
 
   test('suspended accounts cannot chat', async () => {

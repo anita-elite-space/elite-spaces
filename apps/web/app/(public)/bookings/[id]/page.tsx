@@ -8,6 +8,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { CancelHoldButton, Countdown } from '@/components/HoldActions';
 import { PayButton } from '@/components/PayButton';
 import { Stars } from '@/components/Stars';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata: Metadata = { title: 'Booking' };
 
@@ -26,10 +27,10 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const canCancel = (b.status === 'confirmed' || b.status === 'awaiting_owner') && new Date(b.startsAt).getTime() > Date.now();
   const refundText = b.refund
     ? b.refund.status === 'processed'
-      ? `✅ ${rupees(b.refund.amountPaise)} has been refunded to your original payment method.`
+      ? `${rupees(b.refund.amountPaise)} has been refunded to your original payment method.`
       : b.refund.status === 'failed'
         ? `Your refund of ${rupees(b.refund.amountPaise)} needs our attention. Our team has been told and will contact you.`
-        : `💸 A refund of ${rupees(b.refund.amountPaise)} is on its way. Banks usually take 5–7 working days.`
+        : `A refund of ${rupees(b.refund.amountPaise)} is on its way. Banks usually take 5–7 working days.`
     : null;
 
   return (
@@ -50,7 +51,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           <span className="spacer" />
           <span className="booking-code">{b.code}</span>
         </div>
-        <p className="faint" style={{ margin: 0 }}>Show this code at the studio. The studio only gets your first name and this code.</p>
+        <p className="faint" style={{ margin: 0 }}>Show this code at the space. The space only gets your first name and this code.</p>
         <div className="row">
           <span>Total</span>
           <span className="spacer" />
@@ -68,10 +69,10 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           </div>
         ) : b.status === 'awaiting_owner' ? (
           <p className="alert alert-info" style={{ margin: 0 }}>
-            ✅ Paid. The studio confirms requests within 24 hours. If it cannot take your booking, you get a full refund.
+            Paid. The space confirms requests within 24 hours. If it cannot take your booking, you get a full refund.
           </p>
         ) : b.status === 'confirmed' ? (
-          <p className="alert alert-ok" style={{ margin: 0 }}>✅ Paid and confirmed. See you at the studio!</p>
+          <p className="alert alert-ok" style={{ margin: 0 }}>Paid and confirmed. See you at the space!</p>
         ) : b.status === 'cancelled' || b.status === 'refunded' ? (
           <p className="alert alert-bad" style={{ margin: 0 }}>
             This booking is cancelled and the time has been released.{refundText ? '' : b.paidAt ? ' No refund applies under the cancellation rule.' : ''}
@@ -82,7 +83,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           <div className="alert alert-info row" style={{ margin: 0 }}>
             <span>How was your session? Your review helps other creators.</span>
             <span className="spacer" />
-            <Link href={`/bookings/${b.id}/review`} className="btn btn-small">⭐ Rate your session</Link>
+            <Link href={`/bookings/${b.id}/review`} className="btn btn-small">Rate your session</Link>
           </div>
         )}
         {b.reviewRating !== null && <p className="faint" style={{ margin: 0 }}>Your review: <Stars rating={b.reviewRating} /> Thank you!</p>}
@@ -94,9 +95,9 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
         )}
 
         <div className="row">
-          <Link href="/bookings">← My bookings</Link>
+          <BackButton href="/bookings" label="Back to my bookings" />
           <span className="spacer" />
-          <Link href={`/spaces/${b.spaceId}`}>View studio</Link>
+          <Link href={`/spaces/${b.spaceId}`} className="btn btn-ghost btn-small">View space</Link>
         </div>
       </div>
     </div>

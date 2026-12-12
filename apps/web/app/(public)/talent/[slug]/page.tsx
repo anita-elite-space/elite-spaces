@@ -5,12 +5,9 @@ import type { TalentProfile } from '@elite/shared';
 import { api, ApiError, getMe } from '@/lib/api';
 import {
   BADGE_HELP,
-  BADGE_ICONS,
   BADGE_LABELS,
-  EVENT_TYPE_EMOJI,
   EVENT_TYPE_LABELS,
   rupees,
-  TALENT_CATEGORY_EMOJI,
   TALENT_CATEGORY_LABELS,
   TALENT_CATEGORY_TONE,
   talentDisplayName,
@@ -18,6 +15,7 @@ import {
 import { InterestForm } from '@/components/InterestForm';
 import { ConductGate } from '@/components/ConductGate';
 import { ReportLink } from '@/components/ReportLink';
+import { BackButton } from '@/components/BackButton';
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -37,10 +35,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 const PROMISES = [
-  { icon: '🛡️', text: 'Verified by our team' },
-  { icon: '💳', text: 'Pay safely through Elite Spaces' },
-  { icon: '🔁', text: 'Replacement guarantee if the talent cancels' },
-  { icon: '🧑‍💼', text: 'An event coordinator for your booking' },
+  { text: 'Verified by our team' },
+  { text: 'Pay safely through Elite Spaces' },
+  { text: 'Replacement guarantee if the talent cancels' },
+  { text: 'An event coordinator for your booking' },
 ];
 
 export default async function TalentProfilePage({ params }: Params) {
@@ -60,27 +58,27 @@ export default async function TalentProfilePage({ params }: Params) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={`/talent/${t.slug}/media/${t.coverMediaId}`} alt={name} />
             ) : (
-              <span aria-hidden>{TALENT_CATEGORY_EMOJI[t.category]}</span>
+              <span aria-hidden className="initial">{name.slice(0, 1).toUpperCase()}</span>
             )}
           </div>
           <div className="stack" style={{ gap: 10 }}>
-            <Link href="/talent" className="back-link">← All talent</Link>
+            <BackButton href="/talent" label="Back to all talent" light />
             <div className="row" style={{ gap: 8 }}>
-              <span className="eyebrow-x">{TALENT_CATEGORY_EMOJI[t.category]} {TALENT_CATEGORY_LABELS[t.category]}</span>
-              <span className={`tier tier-${t.badge} tier-glow`} title={BADGE_HELP[t.badge]}>{BADGE_ICONS[t.badge]} {BADGE_LABELS[t.badge]}</span>
+              <span className="eyebrow-x">{TALENT_CATEGORY_LABELS[t.category]}</span>
+              <span className={`tier tier-${t.badge} tier-glow`} title={BADGE_HELP[t.badge]}>{BADGE_LABELS[t.badge]}</span>
             </div>
             <h1 className="page-hero-title">{name}</h1>
-            {t.policeVerified && <span className="police-badge">🛡️ Police verified: can perform at events with children</span>}
+            {t.policeVerified && <span className="police-badge">Police verified: can perform at events with children</span>}
             {t.stageName && <p className="hero-sub" style={{ marginTop: -6 }}>{t.firstName}</p>}
             <p className="hero-sub">{t.headline}</p>
             <ul className="perks">
-              <li>📍 {t.city}</li>
-              {t.experienceYears ? <li>⭐ {t.experienceYears}+ years</li> : null}
-              {t.languages ? <li>🗣️ {t.languages}</li> : null}
-              {t.teamSize > 1 ? <li>👥 Team of {t.teamSize}</li> : null}
-              {t.travelCities.length > 0 ? <li>✈️ Also {t.travelCities.join(', ')}</li> : null}
+              <li>{t.city}</li>
+              {t.experienceYears ? <li>{t.experienceYears}+ years</li> : null}
+              {t.languages ? <li>{t.languages}</li> : null}
+              {t.teamSize > 1 ? <li>Team of {t.teamSize}</li> : null}
+              {t.travelCities.length > 0 ? <li>Also {t.travelCities.join(', ')}</li> : null}
               <li>
-                💰{' '}
+{' '}
                 {t.startingPricePaise != null
                   ? t.priceMaxPaise != null && t.priceMaxPaise > t.startingPricePaise
                     ? `${rupees(t.startingPricePaise)} – ${rupees(t.priceMaxPaise)}`
@@ -100,7 +98,7 @@ export default async function TalentProfilePage({ params }: Params) {
                 <h2 style={{ margin: 0 }}>Available for</h2>
                 <div className="event-tags big">
                   {t.eventTypes.map((e) => (
-                    <span key={e} className="event-tag">{EVENT_TYPE_EMOJI[e]} {EVENT_TYPE_LABELS[e]}</span>
+                    <span key={e} className="event-tag">{EVENT_TYPE_LABELS[e]}</span>
                   ))}
                 </div>
               </section>
@@ -110,7 +108,7 @@ export default async function TalentProfilePage({ params }: Params) {
               <section className="stack">
                 <h2 style={{ margin: 0 }}>Styles</h2>
                 <div className="event-tags big">
-                  {t.styles.split(',').map((s) => s.trim()).filter(Boolean).map((s) => <span key={s} className="event-tag">🎵 {s}</span>)}
+                  {t.styles.split(',').map((s) => s.trim()).filter(Boolean).map((s) => <span key={s} className="event-tag">{s}</span>)}
                 </div>
               </section>
             )}
@@ -133,8 +131,7 @@ export default async function TalentProfilePage({ params }: Params) {
               <h2 style={{ margin: 0 }}>Portfolio</h2>
               {t.portfolio.length === 0 ? (
                 <div className="portfolio-soon">
-                  <span aria-hidden>🎬</span>
-                  <div>
+                                    <div>
                     <strong>Performance videos on request</strong>
                     <p className="muted" style={{ margin: 0 }}>Send an enquiry and our team will share {name}’s showreel with you.</p>
                   </div>
@@ -165,12 +162,12 @@ export default async function TalentProfilePage({ params }: Params) {
               )}
             </section>
 
-            <ReportLink type="talent" id={t.id} label={name} text="🚩 Report this profile" />
+            <ReportLink type="talent" id={t.id} label={name} text="Report this profile" />
 
             <section className="promise-grid">
               {PROMISES.map((p) => (
                 <div key={p.text} className="promise">
-                  <span aria-hidden>{p.icon}</span> {p.text}
+                  {p.text}
                 </div>
               ))}
             </section>

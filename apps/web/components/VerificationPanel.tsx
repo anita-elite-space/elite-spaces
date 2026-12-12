@@ -29,16 +29,16 @@ export function VerificationPanel({ profile }: { profile: MyTalentProfile }) {
   return (
     <section id="verification" className="stack" style={{ gap: 16 }}>
       <div>
-        <h2 style={{ margin: 0 }}>🔐 Verification</h2>
+        <h2 style={{ margin: 0 }}>Verification</h2>
         <p className="muted" style={{ margin: '4px 0 0' }}>
-          Private: only the Elite Spaces team sees these. Verified talent get badges (✅ ID Verified, ⭐ Pro) and appear in search.
+          Private: only the Elite Spaces team sees these. Verified talent get badges (ID Verified, Pro) and appear in search.
         </p>
       </div>
 
       {/* ---------------------------------------------------- ID + selfie */}
       <div className="card stack verify-card">
         <div className="row">
-          <h3 style={{ margin: 0 }}>🪪 ID and live selfie</h3>
+          <h3 style={{ margin: 0 }}>ID and live selfie</h3>
           <Status status={kyc.status} />
         </div>
         {kyc.note && kyc.status === 'rejected' && <div className="alert alert-warn">Message from our team: {kyc.note}</div>}
@@ -83,7 +83,7 @@ export function VerificationPanel({ profile }: { profile: MyTalentProfile }) {
       {/* ---------------------------------------------------- audition */}
       <div className="card stack verify-card">
         <div className="row">
-          <h3 style={{ margin: 0 }}>🎬 60-second audition video</h3>
+          <h3 style={{ margin: 0 }}>60-second audition video</h3>
           <Status status={audition.status} />
         </div>
         {audition.note && audition.status === 'rejected' && <div className="alert alert-warn">Message from our team: {audition.note}</div>}
@@ -103,7 +103,7 @@ export function VerificationPanel({ profile }: { profile: MyTalentProfile }) {
       {/* ---------------------------------------------------- social ownership */}
       <div className="card stack verify-card">
         <div className="row">
-          <h3 style={{ margin: 0 }}>📱 Social media ownership</h3>
+          <h3 style={{ margin: 0 }}>Social media ownership</h3>
           <Status status={social.status} />
         </div>
         {social.note && social.status === 'rejected' && <div className="alert alert-warn">Message from our team: {social.note}</div>}

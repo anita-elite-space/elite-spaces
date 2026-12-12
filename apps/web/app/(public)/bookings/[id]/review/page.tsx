@@ -5,6 +5,7 @@ import { REVIEW_COMMENT_MAX, type BookingView } from '@elite/shared';
 import { api, ApiError, getMe } from '@/lib/api';
 import { createReviewAction } from '@/lib/actions';
 import { istDate } from '@/lib/format';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata: Metadata = { title: 'Rate your session', robots: { index: false } };
 
@@ -26,10 +27,10 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="container section stack" style={{ maxWidth: 560 }}>
-      <Link href={`/bookings/${id}`} className="back">← Back to the booking</Link>
+      <BackButton href={`/bookings/${id}`} label="Back to the booking" />
       <div className="page-head">
         <div>
-          <h1 className="page-title">⭐ Rate your session</h1>
+          <h1 className="page-title">Rate your session</h1>
           <p className="page-sub">{b.spaceName} · {istDate(b.startsAt)}. Your review helps other creators choose.</p>
         </div>
       </div>

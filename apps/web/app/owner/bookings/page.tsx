@@ -8,10 +8,10 @@ import { requireOwnerPage } from '@/lib/owner';
 export const metadata = { title: 'Bookings' };
 
 const TABS: Record<string, { label: string; empty: string }> = {
-  requests: { label: '⏳ Requests', empty: 'No requests waiting for your answer.' },
-  upcoming: { label: '📅 Upcoming', empty: 'No upcoming bookings yet.' },
-  past: { label: '✅ Past', empty: 'No past bookings yet.' },
-  cancelled: { label: '✖ Cancelled', empty: 'No cancelled bookings.' },
+  requests: { label: 'Requests', empty: 'No requests waiting for your answer.' },
+  upcoming: { label: 'Upcoming', empty: 'No upcoming bookings yet.' },
+  past: { label: 'Past', empty: 'No past bookings yet.' },
+  cancelled: { label: 'Cancelled', empty: 'No cancelled bookings.' },
 };
 
 export default async function OwnerBookingsPage({ searchParams }: { searchParams: Promise<{ tab?: string; ok?: string; error?: string }> }) {
@@ -23,7 +23,7 @@ export default async function OwnerBookingsPage({ searchParams }: { searchParams
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1 className="admin-title">📅 Bookings</h1>
+          <h1 className="admin-title">Bookings</h1>
           <p className="page-sub">Requests need your answer within 24 hours (and at least 2 hours before the start), or they are declined automatically.</p>
         </div>
       </div>
@@ -34,7 +34,7 @@ export default async function OwnerBookingsPage({ searchParams }: { searchParams
         ))}
       </nav>
       {items.length === 0 ? (
-        <div className="empty-state"><span aria-hidden>📭</span><p>{TABS[tab].empty}</p></div>
+        <div className="empty-state"><p>{TABS[tab].empty}</p></div>
       ) : (
         items.map((b) => <BookingCard key={b.id} b={b} back={`/owner/bookings?tab=${tab}`} />)
       )}

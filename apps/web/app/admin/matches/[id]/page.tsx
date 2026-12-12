@@ -6,17 +6,15 @@ import { closeMatchAction, sendShortlistAction } from '@/lib/admin-actions';
 import { api, ApiError } from '@/lib/api';
 import { requirePagePermission, type Flash as FlashMessage } from '@/lib/admin';
 import {
-  BADGE_ICONS,
   BADGE_LABELS,
-  EVENT_TYPE_EMOJI,
   EVENT_TYPE_LABELS,
   istDayTime,
   minutesLabel,
   rupees,
-  TALENT_CATEGORY_EMOJI,
   TALENT_CATEGORY_LABELS,
   talentDisplayName,
 } from '@/lib/format';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata = { title: 'Match request' };
 
@@ -54,11 +52,11 @@ export default async function MatchRequestPage({ params, searchParams }: { param
 
   return (
     <div className="stack">
-      <Link href="/admin/matches" className="faint">← All match requests</Link>
+      <BackButton href="/admin/matches" label="Back to all match requests" />
       <div className="row">
         <h1 className="admin-title">Request #{r.id}</h1>
         {(r.status === 'new' || r.status === 'more_requested') && (
-          <span className={`badge ${r.overdue ? 'badge-bad' : 'badge-warn'}`}>{r.overdue ? '⚠️ Overdue: was due' : 'Respond by'} {istDayTime(r.dueAt)}</span>
+          <span className={`badge ${r.overdue ? 'badge-bad' : 'badge-warn'}`}>{r.overdue ? 'Overdue: was due' : 'Respond by'} {istDayTime(r.dueAt)}</span>
         )}
       </div>
       <Flash ok={sp.ok} error={sp.error} />
@@ -68,18 +66,18 @@ export default async function MatchRequestPage({ params, searchParams }: { param
           <h2 style={{ margin: 0 }}>The brief</h2>
           <div className="spacer" />
           <strong>{r.customer.name ?? 'Customer'}</strong>
-          <a href={`tel:${r.customer.phone}`} className="strong-link">📞 {r.customer.phone}</a>
+          <a href={`tel:${r.customer.phone}`} className="strong-link">{r.customer.phone}</a>
         </div>
         <div className="row" style={{ gap: 6 }}>
-          {r.categories.map((c) => <span key={c} className="city-pill">{TALENT_CATEGORY_EMOJI[c]} {TALENT_CATEGORY_LABELS[c]}</span>)}
-          <span className="city-pill">{EVENT_TYPE_EMOJI[r.eventType]} {EVENT_TYPE_LABELS[r.eventType]}</span>
-          <span className="city-pill">📅 {r.eventDate}{r.eventTime ? `, ${r.eventTime}` : ''}</span>
-          {r.durationMinutes && <span className="city-pill">⏱️ {minutesLabel(r.durationMinutes)}</span>}
-          <span className="city-pill">📍 {r.venue ? `${r.venue}, ` : ''}{r.city}</span>
-          {r.guests && <span className="city-pill">👥 {r.guests}</span>}
-          {r.involvesMinors && <span className="city-pill">👶 With children · 🛡️ police-verified only</span>}
+          {r.categories.map((c) => <span key={c} className="city-pill">{TALENT_CATEGORY_LABELS[c]}</span>)}
+          <span className="city-pill">{EVENT_TYPE_LABELS[r.eventType]}</span>
+          <span className="city-pill">{r.eventDate}{r.eventTime ? `, ${r.eventTime}` : ''}</span>
+          {r.durationMinutes && <span className="city-pill">{minutesLabel(r.durationMinutes)}</span>}
+          <span className="city-pill">{r.venue ? `${r.venue}, ` : ''}{r.city}</span>
+          {r.guests && <span className="city-pill">{r.guests}</span>}
+          {r.involvesMinors && <span className="city-pill">With children · police-verified only</span>}
           {(r.budgetMinPaise != null || r.budgetMaxPaise != null) && (
-            <span className="city-pill">💰 {r.budgetMinPaise != null ? rupees(r.budgetMinPaise) : '…'} – {r.budgetMaxPaise != null ? rupees(r.budgetMaxPaise) : '…'}</span>
+            <span className="city-pill">{r.budgetMinPaise != null ? rupees(r.budgetMinPaise) : '…'} – {r.budgetMaxPaise != null ? rupees(r.budgetMaxPaise) : '…'}</span>
           )}
         </div>
         {r.style && <p style={{ margin: 0 }}><strong>Style:</strong> {r.style}</p>}
@@ -130,9 +128,9 @@ export default async function MatchRequestPage({ params, searchParams }: { param
                       <input type="checkbox" name="pick" value={t.id} defaultChecked={Boolean(cur)} />
                       <span>
                         <strong>{talentDisplayName(t)}</strong>{' '}
-                        <span className={`tier tier-${t.badge}`}>{BADGE_ICONS[t.badge]} {BADGE_LABELS[t.badge]}</span>
+                        <span className={`tier tier-${t.badge}`}>{BADGE_LABELS[t.badge]}</span>
                         <span className="faint perm-help">
-                          {TALENT_CATEGORY_EMOJI[t.category]} {t.headline} · {t.startingPricePaise != null ? `from ${rupees(t.startingPricePaise)}` : 'price on request'} ·{' '}
+                          {t.headline} · {t.startingPricePaise != null ? `from ${rupees(t.startingPricePaise)}` : 'price on request'} ·{' '}
                           <Link href={`/talent/${t.slug}`} target="_blank">profile ↗</Link> · <Link href={`/admin/talent/${t.id}`} target="_blank">admin ↗</Link>
                         </span>
                       </span>
@@ -148,7 +146,7 @@ export default async function MatchRequestPage({ params, searchParams }: { param
 
           <div className="card row">
             <span className="muted" style={{ flex: 1, minWidth: 220 }}>Not sure who fits? Let talent come to you: post this brief as a gig and pick from the applications.</span>
-            <Link href={`/admin/gigs/new?match=${r.id}`} className="btn btn-ghost">📋 Post as gig</Link>
+            <Link href={`/admin/gigs/new?match=${r.id}`} className="btn btn-ghost">Post as gig</Link>
           </div>
 
           <form action={closeMatchAction} className="card row">

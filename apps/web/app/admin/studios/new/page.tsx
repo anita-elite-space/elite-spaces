@@ -5,8 +5,9 @@ import { StudioDetailsFields } from '@/components/admin/StudioDetailsFields';
 import { createStudioAction } from '@/lib/admin-actions';
 import { api } from '@/lib/api';
 import { has, requirePagePermission, type Flash as FlashMessage } from '@/lib/admin';
+import { BackButton } from '@/components/BackButton';
 
-export const metadata = { title: 'Add a studio' };
+export const metadata = { title: 'Add a space' };
 
 export default async function NewStudioPage({ searchParams }: { searchParams: Promise<FlashMessage & { ownerId?: string }> }) {
   const perms = await requirePagePermission('/admin/studios/new', 'studios.manage');
@@ -19,13 +20,13 @@ export default async function NewStudioPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="stack">
-      <Link href="/admin/studios" className="faint">← All studios</Link>
-      <h1 className="admin-title">Add a studio</h1>
+      <BackButton href="/admin/studios" label="Back to all spaces" />
+      <h1 className="admin-title">Add a space</h1>
       <Flash {...sp} />
 
       {owners.length === 0 ? (
         <div className="card stack" style={{ alignItems: 'flex-start' }}>
-          <p style={{ margin: 0 }}>Every studio belongs to an owner. Add the studio owner first.</p>
+          <p style={{ margin: 0 }}>Every space belongs to an owner. Add the space owner first.</p>
           {has(perms, 'owners.manage') ? (
             <Link href="/admin/owners" className="btn">Add an owner</Link>
           ) : (
@@ -37,7 +38,7 @@ export default async function NewStudioPage({ searchParams }: { searchParams: Pr
           <div className="field">
             <label htmlFor="ownerId">Owner</label>
             <select id="ownerId" name="ownerId" required defaultValue={sp.ownerId ?? ''}>
-              <option value="" disabled>Choose the studio owner</option>
+              <option value="" disabled>Choose the space owner</option>
               {owners.map((o) => (
                 <option key={o.id} value={o.id}>{o.name ?? 'No name'} · {o.phone}</option>
               ))}
@@ -48,7 +49,7 @@ export default async function NewStudioPage({ searchParams }: { searchParams: Pr
           </div>
           <StudioDetailsFields areas={activeAreas} />
           <div className="row">
-            <button className="btn" type="submit">Create studio</button>
+            <button className="btn" type="submit">Create space</button>
             <span className="faint">It is saved as a draft. You add hours and photos on the next page.</span>
           </div>
         </form>

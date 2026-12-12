@@ -125,7 +125,7 @@ export async function requestDeletion(userId: number): Promise<{ deleteAfter: st
       [userId],
     );
     if (Number(studio.n) > 0) {
-      throw new HttpError(409, `Your studios have ${studio.n} upcoming booking(s). Contact our team to hand them over before deleting your account.`, 'studio_bookings');
+      throw new HttpError(409, `Your spaces have ${studio.n} upcoming booking(s). Contact our team to hand them over before deleting your account.`, 'studio_bookings');
     }
 
     // Release held slots, hide studios, sign out everywhere. The talent profile is hidden by the
@@ -225,6 +225,7 @@ async function purgeOne(conn: PoolConnection, userId: number): Promise<string[]>
   await conn.execute('DELETE FROM refresh_tokens WHERE user_id = ?', [userId]);
   await conn.execute('DELETE FROM device_tokens WHERE user_id = ?', [userId]);
   await conn.execute('DELETE FROM notifications WHERE user_id = ?', [userId]);
+  await conn.execute('UPDATE space_review_notes SET body = NULL, author_id = NULL WHERE author_id = ?', [userId]);
   await conn.execute('DELETE FROM otp_codes WHERE phone = ?', [user.phone]);
   // The row stays for booking/payment/audit records, with no way to identify the person. The phone column is
   // unique and required, so it becomes a placeholder; the same number can sign up again as a new account.

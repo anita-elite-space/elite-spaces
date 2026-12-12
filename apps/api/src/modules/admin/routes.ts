@@ -10,6 +10,7 @@ import { localityCreateSchema, localityUpdateSchema } from '../localities/schema
 import * as localities from '../localities/service';
 import {
   equipmentSchema,
+  reviewNoteSchema,
   hoursSchema,
   photoOrderSchema,
   rulesSchema,
@@ -18,6 +19,8 @@ import {
 import { parseId } from '../owner/routes';
 import * as owner from '../owner/service';
 import {
+  sendBackSchema,
+  customerPricesSchema,
   adminCreateSchema,
   adminSpaceCreateSchema,
   adminSpacesQuerySchema,
@@ -54,7 +57,7 @@ import { calculateSchema, markPaidSchema, weekQuerySchema } from '../payouts/sch
 import { adminReviewsQuerySchema, hideReviewSchema } from '../reviews/schema';
 import { adminBookingsQuerySchema, adminCancelSchema } from '../payments/schema';
 import * as support from '../support/service';
-import { adminSupportQuerySchema, afterQuerySchema, messageSchema } from '../support/schema';
+import { adminStartSchema, adminSupportQuerySchema, afterQuerySchema, messageSchema } from '../support/schema';
 import { emergencyContactsSchema, policeRemoveSchema, policeSchema } from '../talent/schema';
 import { incidentQuerySchema, noteSchema, resolveSchema } from '../safety/schema';
 import { z } from 'zod';
@@ -65,6 +68,8 @@ import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/up
 import { sendStoredFile } from '../../utils/sendStoredFile';
 import { uploadLimiter } from '../../middleware/rateLimit';
 import { decisionSchema, kycDecisionSchema } from '../talent/verificationSchema';
+import * as auditLog from '../audit/service';
+import { adminAuditQuerySchema } from '../audit/schema';
 
 export const adminRoutes = Router();
 // Admin role first; then each route checks a specific permission, read fresh from the database.
@@ -131,6 +136,7 @@ adminRoutes.delete('/spaces/:spaceId/photos/:photoId', can('studios.manage'), as
 adminRoutes.put('/spaces/:spaceId/photos/order', can('studios.manage'), validateBody(photoOrderSchema), edit((s, id, body) => spacePhotos.reorderSpacePhotos(s, id, body.ids)));
 adminRoutes.put('/spaces/:spaceId/equipment', can('studios.manage'), validateBody(equipmentSchema), edit(owner.replaceEquipment));
 adminRoutes.put('/spaces/:spaceId/rules', can('studios.manage'), validateBody(rulesSchema), edit(owner.replaceRules));
+adminRoutes.put('/spaces/:spaceId/prices', can('studios.manage'), validateBody(customerPricesSchema), edit(admin.replaceCustomerPrices));
 
 const status = (action: admin.SpaceAction, withReason = false) =>
   asyncHandler(async (req, res) => {
@@ -141,7 +147,14 @@ adminRoutes.post('/spaces/:spaceId/publish', can('studios.manage'), status('publ
 adminRoutes.post('/spaces/:spaceId/suspend', can('studios.manage'), validateBody(reasonSchema), status('suspend', true));
 adminRoutes.post('/spaces/:spaceId/unsuspend', can('studios.manage'), status('unsuspend'));
 adminRoutes.post('/spaces/:spaceId/verify', can('studios.review'), status('verify'));
-adminRoutes.post('/spaces/:spaceId/reject', can('studios.review'), validateBody(reasonSchema), status('reject', true));
+adminRoutes.post('/spaces/:spaceId/reject', can('studios.review'), validateBody(sendBackSchema), asyncHandler(async (req, res) => {
+  res.json(await admin.changeStatus(me(req), parseId(req.params.spaceId), 'reject', req.body.reason || undefined, req.body.reasons));
+}));
+adminRoutes.post('/spaces/:spaceId/notes', can('studios.review', 'studios.manage'), validateBody(reviewNoteSchema), asyncHandler(async (req, res) => {
+  const spaceId = parseId(req.params.spaceId);
+  await owner.addOwnerNote(admin.adminScope(me(req)), spaceId, req.body.note);
+  res.json(await admin.getSpace(spaceId));
+}));
 
 // ---------------------------------------------------------------- areas
 
@@ -380,6 +393,10 @@ adminRoutes.get('/support', can('support.manage'), asyncHandler(async (req, res)
   res.json({ items: await support.adminList(me(req), adminSupportQuerySchema.parse(req.query).filter) });
 }));
 
+adminRoutes.post('/support/start', can('support.manage'), validateBody(adminStartSchema), asyncHandler(async (req, res) => {
+  res.status(201).json(await support.adminStart(me(req), req.body));
+}));
+
 adminRoutes.get('/support/:id', can('support.manage'), asyncHandler(async (req, res) => {
   res.json(await support.adminGet(parseId(req.params.id, 'Chat'), afterQuerySchema.parse(req.query).after));
 }));
@@ -394,6 +411,10 @@ adminRoutes.post('/support/:id/assign', can('support.manage'), asyncHandler(asyn
 
 adminRoutes.post('/support/:id/close', can('support.manage'), asyncHandler(async (req, res) => {
   res.json(await support.adminClose(me(req), parseId(req.params.id, 'Chat')));
+}));
+
+adminRoutes.post('/support/:id/reopen', can('support.manage'), asyncHandler(async (req, res) => {
+  res.json(await support.adminReopen(me(req), parseId(req.params.id, 'Chat')));
 }));
 
 // ---------------------------------------------------------------- bookings and refunds (payments.manage)
@@ -430,6 +451,25 @@ adminRoutes.post('/payouts/calculate', can('payments.manage'), validateBody(calc
 
 adminRoutes.post('/payouts/:id/paid', can('payments.manage'), validateBody(markPaidSchema), asyncHandler(async (req, res) => {
   res.json(await payouts.markPaid(me(req), parseId(req.params.id, 'Payout'), req.body.reference));
+}));
+
+// ---------------------------------------------------------------- audit log (read-only)
+
+adminRoutes.get('/audit', can('admins.manage'), asyncHandler(async (req, res) => {
+  res.json(await auditLog.adminAudit(adminAuditQuerySchema.parse(req.query)));
+}));
+
+adminRoutes.get('/audit/export.csv', can('admins.manage'), asyncHandler(async (req, res) => {
+  const csv = await auditLog.adminAuditCsv(adminAuditQuerySchema.parse(req.query));
+  res.setHeader('content-type', 'text/csv; charset=utf-8');
+  res.setHeader('content-disposition', `attachment; filename="elite-spaces-audit-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send(csv);
+}));
+
+/** Activity of one space, for the admins who work on spaces. */
+adminRoutes.get('/spaces/:spaceId/activity', can('studios.manage', 'studios.review'), asyncHandler(async (req, res) => {
+  const q = adminAuditQuerySchema.parse(req.query);
+  res.json(await auditLog.adminAudit({ before: q.before, entity: 'space', entityId: parseId(req.params.spaceId) }));
 }));
 
 adminRoutes.get('/payouts/export.csv', can('payments.manage'), asyncHandler(async (req, res) => {

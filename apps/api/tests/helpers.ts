@@ -173,3 +173,13 @@ export async function uploadSpacePhotos(ctx: TestContext, path: string, headers:
   const res = await fetch(`${ctx.baseUrl}${path}`, { method: 'POST', body: form, headers });
   return { status: res.status, body: (await res.json().catch(() => null)) as any };
 }
+
+/** The owner's expected rates needed before "Send for review" (morning, afternoon, evening). */
+export const SAMPLE_OWNER_RATES = [
+  { slot: 'morning', expectedPaise: 50_000, maxDiscountPercent: 10 },
+  { slot: 'afternoon', expectedPaise: 50_000, maxDiscountPercent: 10 },
+  { slot: 'evening', expectedPaise: 60_000, maxDiscountPercent: 5 },
+];
+export async function setOwnerRates(ctx: TestContext, spaceId: number, headers: Record<string, string>) {
+  return send(ctx, 'PUT', `/api/owner/spaces/${spaceId}/rates`, { rates: SAMPLE_OWNER_RATES }, headers);
+}

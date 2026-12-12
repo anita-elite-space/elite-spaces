@@ -87,7 +87,7 @@ export async function update(actorId: number, id: number, body: LocalityUpdateBo
         [area.name, area.city],
       );
       if (Number(live.n) > 0) {
-        throw new HttpError(409, `${live.n} live studio(s) use this area. Move or suspend them first.`, 'area_in_use');
+        throw new HttpError(409, `${live.n} live space(s) use this area. Move or suspend them first.`, 'area_in_use');
       }
     }
     try {

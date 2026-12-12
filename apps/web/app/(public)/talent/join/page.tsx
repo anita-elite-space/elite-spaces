@@ -1,7 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getMe } from '@/lib/api';
-import { TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE } from '@/lib/format';
+import { TALENT_CATEGORY_LABELS } from '@/lib/format';
+
+const TALENT_HERO_TEXT: Record<string, string> = {
+  choreographer: 'Sangeet, stage and wedding routines',
+  dancer: 'Performances for events and shoots',
+  singer: 'Live vocals for weddings and parties',
+  musician: 'Solo and band performances',
+  dj: 'Sets for parties and office events',
+  anchor: 'Hosting for stage shows and events',
+};
 
 export const metadata: Metadata = {
   title: 'Join as talent',
@@ -9,12 +18,12 @@ export const metadata: Metadata = {
 };
 
 const BENEFITS = [
-  { icon: '💸', title: 'Guaranteed payment', text: 'Customers pay us upfront. You get paid within 2 working days after the event.' },
-  { icon: '📅', title: 'Regular bookings', text: 'Weddings, office events, shoots and stage shows across Pune.' },
-  { icon: '🏅', title: 'Badges that build trust', text: 'Grow from ✅ ID Verified to ⭐ Pro and 👑 Elite as you perform.' },
-  { icon: '🎁', title: '0% commission to start', text: 'Join in our first 3 months and pay no commission during the launch offer.' },
-  { icon: '🧑‍💼', title: 'We handle the rest', text: 'Quotes, payments and an event-day coordinator. You focus on performing.' },
-  { icon: '🔁', title: 'Lower fee on repeat clients', text: 'Only 15% commission when the same customer books you again.' },
+  { title: 'Guaranteed payment', text: 'Customers pay us upfront. You get paid within 2 working days after the event.' },
+  { title: 'Regular bookings', text: 'Weddings, office events, shoots and stage shows across Pune.' },
+  { title: 'Badges that build trust', text: 'Grow from ID Verified to Pro and Elite as you perform.' },
+  { title: '0% commission to start', text: 'Join in our first 3 months and pay no commission during the launch offer.' },
+  { title: 'We handle the rest', text: 'Quotes, payments and an event-day coordinator. You focus on performing.' },
+  { title: 'Lower fee on repeat clients', text: 'Only 15% commission when the same customer books you again.' },
 ];
 
 const STEPS = [
@@ -37,7 +46,7 @@ export default async function JoinTalentPage() {
         <div className="hero-glow g3" aria-hidden />
         <div className="container hero-grid">
           <div className="stack hero-copy" style={{ gap: 22 }}>
-            <span className="eyebrow-x">🌟 For performers in Pune</span>
+            <span className="eyebrow-x">For performers in Pune</span>
             <h1 className="hero-title">
               Your talent.
               <br />
@@ -58,9 +67,10 @@ export default async function JoinTalentPage() {
           </div>
           <div className="hero-collage" aria-hidden>
             {(['choreographer', 'dancer', 'singer', 'musician', 'dj', 'anchor'] as const).map((c, i) => (
-              <div key={c} className={`bubble ${TALENT_CATEGORY_TONE[c]} b${i + 1}`}>
-                <span className="bubble-emoji">{TALENT_CATEGORY_EMOJI[c]}</span>
+              <div key={c} className="bubble">
+                <span className="bubble-num">{String(i + 1).padStart(2, '0')}</span>
                 <span className="bubble-label">{TALENT_CATEGORY_LABELS[c]}</span>
+                <span className="bubble-text">{TALENT_HERO_TEXT[c]}</span>
               </div>
             ))}
           </div>
@@ -76,7 +86,6 @@ export default async function JoinTalentPage() {
           <div className="steps-x">
             {BENEFITS.map((b) => (
               <div key={b.title} className="step-x">
-                <span className="step-icon" aria-hidden>{b.icon}</span>
                 <h3>{b.title}</h3>
                 <p className="muted">{b.text}</p>
               </div>

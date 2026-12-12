@@ -4,9 +4,9 @@ import { Flash } from '@/components/admin/Flash';
 import { SpaceStatusBadge } from '@/components/admin/SpaceStatusBadge';
 import { api } from '@/lib/api';
 import { has, requirePagePermission } from '@/lib/admin';
-import { rupees, SPACE_STATUS_LABELS, SPACE_TYPE_EMOJI, SPACE_TYPE_LABELS } from '@/lib/format';
+import { rupees, SPACE_STATUS_LABELS, SPACE_TYPE_LABELS } from '@/lib/format';
 
-export const metadata = { title: 'Studios' };
+export const metadata = { title: 'Spaces' };
 
 type Query = { status?: string; q?: string; ok?: string; error?: string };
 
@@ -22,16 +22,16 @@ export default async function StudiosPage({ searchParams }: { searchParams: Prom
   return (
     <div className="stack">
       <div className="row">
-        <h1 className="admin-title">Studios</h1>
+        <h1 className="admin-title">Spaces</h1>
         <div className="spacer" />
-        {has(perms, 'studios.manage') && <Link href="/admin/studios/new" className="btn">+ Add a studio</Link>}
+        {has(perms, 'studios.manage') && <Link href="/admin/studios/new" className="btn">+ Add a space</Link>}
       </div>
       <Flash ok={sp.ok} error={sp.error} />
 
       <form className="filter-bar" method="get">
         <div className="field">
           <label htmlFor="q">Search</label>
-          <input id="q" name="q" placeholder="Studio, area, owner name or phone" defaultValue={sp.q ?? ''} />
+          <input id="q" name="q" placeholder="Space, area, owner name or phone" defaultValue={sp.q ?? ''} />
         </div>
         <div className="field">
           <label htmlFor="status">Status</label>
@@ -44,12 +44,12 @@ export default async function StudiosPage({ searchParams }: { searchParams: Prom
       </form>
 
       {items.length === 0 ? (
-        <div className="card muted">No studios found.</div>
+        <div className="card muted">No spaces found.</div>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Studio</th><th>Area and city</th><th>Owner</th><th>Price / hr</th><th>Status</th></tr>
+              <tr><th>Space</th><th>Area and city</th><th>Owner</th><th>Price / hr</th><th>Status</th></tr>
             </thead>
             <tbody>
               {items.map((s) => (
@@ -60,11 +60,11 @@ export default async function StudiosPage({ searchParams }: { searchParams: Prom
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={s.photoUrl} alt="" className="studio-thumb" loading="lazy" />
                       ) : (
-                        <span className={`studio-thumb studio-thumb-empty type-${s.spaceType}`} aria-hidden>{SPACE_TYPE_EMOJI[s.spaceType]}</span>
+                        <span className={`studio-thumb studio-thumb-empty type-${s.spaceType}`} aria-hidden></span>
                       )}
                       <div>
                         <Link href={`/admin/studios/${s.id}`} className="strong-link">{s.name}</Link>
-                        <div className="faint">{SPACE_TYPE_EMOJI[s.spaceType]} {SPACE_TYPE_LABELS[s.spaceType]}</div>
+                        <div className="faint">{SPACE_TYPE_LABELS[s.spaceType]}</div>
                       </div>
                     </div>
                   </td>

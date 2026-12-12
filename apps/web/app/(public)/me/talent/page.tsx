@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { PUBLIC_TALENT_BADGES, TALENT_AGREEMENT_VERSION, type MyTalentProfile } from '@elite/shared';
 import { api, getMe } from '@/lib/api';
 import { saveEmergencyContactsAction, submitMyTalentAction } from '@/lib/actions';
-import { BADGE_ICONS, BADGE_LABELS, istDate, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName } from '@/lib/format';
+import { BADGE_LABELS, istDate, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName } from '@/lib/format';
 import { TalentSelfForm } from '@/components/TalentSelfForm';
 import { ConductGate } from '@/components/ConductGate';
 import { EmergencyContactsFields } from '@/components/EmergencyContactsForm';
@@ -33,7 +33,7 @@ const STATUS_HELP: Record<string, string> = {
   draft: 'Fill in your profile, then accept the Talent Agreement and submit it for review.',
   submitted: 'Thanks! Our team reviews new talent within 48 hours. Your profile is locked while we review it.',
   under_review: 'Our team is reviewing your profile. We may call you for ID verification and an audition.',
-  verified: 'You are verified! Customers can find you once you have the ✅ ID Verified badge.',
+  verified: 'You are verified! Customers can find you once you have the ID Verified badge.',
   changes_requested: 'Our team asked for some changes. Update your profile and submit it again.',
   rejected: 'Your application was not approved this time.',
   suspended: 'Your profile is suspended and hidden from customers. Contact our team.',
@@ -67,12 +67,12 @@ export default async function MyTalentPage({ searchParams }: { searchParams: Pro
         <div className="hero-glow g1" aria-hidden />
         <div className="hero-glow g2" aria-hidden />
         <div className="container stack" style={{ gap: 14, position: 'relative' }}>
-          <span className="eyebrow-x">🌟 Elite Talent</span>
-          <h1 className="page-hero-title">{profile ? <>Hi {talentDisplayName(profile)} 👋</> : <>Create your <span className="grad-text">talent profile</span></>}</h1>
+          <span className="eyebrow-x">Elite Talent</span>
+          <h1 className="page-hero-title">{profile ? <>Hi {talentDisplayName(profile)}</> : <>Create your <span className="grad-text">talent profile</span></>}</h1>
           {profile && (
             <div className="row" style={{ gap: 8 }}>
               <span className={`badge ${TALENT_STATUS_TONE[profile.status] ?? ''}`}>{TALENT_STATUS_LABELS[profile.status]}</span>
-              {profile.badge !== 'basic' && <span className={`tier tier-${profile.badge}`}>{BADGE_ICONS[profile.badge]} {BADGE_LABELS[profile.badge]}</span>}
+              {profile.badge !== 'basic' && <span className={`tier tier-${profile.badge}`}>{BADGE_LABELS[profile.badge]}</span>}
             </div>
           )}
         </div>
@@ -100,7 +100,7 @@ export default async function MyTalentPage({ searchParams }: { searchParams: Pro
             {isPublic && (
               <div className="row">
                 <Link href={`/talent/${profile.slug}`} className="btn btn-ghost">See my public profile →</Link>
-                <Link href="/me/gigs" className="btn btn-gradient">📋 Gigs for you{gigCount > 0 ? ` (${gigCount} new)` : ''}</Link>
+                <Link href="/me/gigs" className="btn btn-gradient">Gigs for you{gigCount > 0 ? ` (${gigCount} new)` : ''}</Link>
               </div>
             )}
           </section>
@@ -110,7 +110,7 @@ export default async function MyTalentPage({ searchParams }: { searchParams: Pro
 
         {profile && (
           <form id="safety" action={saveEmergencyContactsAction} className="card stack">
-            <h2 style={{ margin: 0 }}>🆘 Emergency contacts</h2>
+            <h2 style={{ margin: 0 }}>Emergency contacts</h2>
             <p className="muted" style={{ margin: 0 }}>
               People our safety team can reach if something happens at an event. Private: customers never see them.
             </p>
@@ -141,7 +141,7 @@ export default async function MyTalentPage({ searchParams }: { searchParams: Pro
             <p className="faint" style={{ margin: 0 }}>
               After you submit, our team verifies your ID, may ask for a 60-second audition video, and reviews your profile within 48 hours.
             </p>
-            <div><button className="btn btn-gradient btn-big" type="submit">Submit for review 🚀</button></div>
+            <div><button className="btn btn-gradient btn-big" type="submit">Submit for review</button></div>
           </form>
         )}
       </div>

@@ -3,7 +3,7 @@ import { TALENT_STATUSES, type AdminTalent } from '@elite/shared';
 import { Flash } from '@/components/admin/Flash';
 import { api } from '@/lib/api';
 import { requirePagePermission } from '@/lib/admin';
-import { BADGE_ICONS, BADGE_LABELS, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName } from '@/lib/format';
+import { BADGE_LABELS, TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE, TALENT_STATUS_LABELS, TALENT_STATUS_TONE, talentDisplayName } from '@/lib/format';
 
 export const metadata = { title: 'Talent' };
 
@@ -58,15 +58,15 @@ export default async function AdminTalentPage({ searchParams }: { searchParams: 
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={`/admin/files/${t.coverMediaId}`} alt="" className="studio-thumb talent-thumb" loading="lazy" />
                       ) : (
-                        <span className={`studio-thumb talent-thumb studio-thumb-empty ${TALENT_CATEGORY_TONE[t.category]}`} aria-hidden>{TALENT_CATEGORY_EMOJI[t.category]}</span>
+                        <span className={`studio-thumb talent-thumb studio-thumb-empty ${TALENT_CATEGORY_TONE[t.category]}`} aria-hidden></span>
                       )}
                       <div>
-                        <Link href={`/admin/talent/${t.id}`} className="strong-link">{talentDisplayName(t)}</Link> <span className="faint">🔒 {t.legalName}{t.account ? ' · 🙋 self-registered' : ''}</span>
-                        <div className="faint">{TALENT_CATEGORY_EMOJI[t.category]} {TALENT_CATEGORY_LABELS[t.category]} · {t.headline}</div>
+                        <Link href={`/admin/talent/${t.id}`} className="strong-link">{talentDisplayName(t)}</Link> <span className="faint">{t.legalName}{t.account ? ' · self-registered' : ''}</span>
+                        <div className="faint">{TALENT_CATEGORY_LABELS[t.category]} · {t.headline}</div>
                       </div>
                     </div>
                   </td>
-                  <td><span className={`tier tier-${t.badge}`}>{BADGE_ICONS[t.badge]} {BADGE_LABELS[t.badge]}</span></td>
+                  <td><span className={`tier tier-${t.badge}`}>{BADGE_LABELS[t.badge]}</span></td>
                   <td>{t.enquiryCount}</td>
                   <td><span className={`badge ${TALENT_STATUS_TONE[t.status] ?? ''}`}>{TALENT_STATUS_LABELS[t.status]}</span></td>
                 </tr>

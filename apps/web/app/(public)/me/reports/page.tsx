@@ -13,7 +13,7 @@ const STATUS: Record<string, { text: string; tone: string }> = {
   resolved: { text: 'Resolved', tone: 'badge-ok' },
 };
 const CATEGORY: Record<string, string> = {
-  safety: '🚨 Safety', misconduct: 'Misconduct', fake_profile: 'Fake profile or content', off_platform: 'Off-platform contact',
+  safety: 'Safety', misconduct: 'Misconduct', fake_profile: 'Fake profile or content', off_platform: 'Off-platform contact',
   payment_fraud: 'Payment or fraud', other: 'Other',
 };
 
@@ -25,7 +25,7 @@ export default async function MyReportsPage({ searchParams }: { searchParams: Pr
     <div className="container section stack" style={{ gap: 18, maxWidth: 820 }}>
       <div className="page-head">
         <div>
-          <h1 className="page-title">🚩 My reports</h1>
+          <h1 className="page-title">My reports</h1>
           <p className="page-sub">Problems you reported to our safety team. Your identity always stays confidential.</p>
         </div>
         <div className="page-actions"><Link href="/report" className="btn btn-ghost">Report a problem</Link></div>
@@ -36,7 +36,7 @@ export default async function MyReportsPage({ searchParams }: { searchParams: Pr
         </div>
       )}
       {items.length === 0 ? (
-        <div className="empty-state"><span aria-hidden>🛡️</span><p>You have not reported anything.</p></div>
+        <div className="empty-state"><p>You have not reported anything.</p></div>
       ) : (
         <div className="table-wrap">
           <table className="table">

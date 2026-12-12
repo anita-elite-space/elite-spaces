@@ -5,12 +5,10 @@ import type { MatchRequest } from '@elite/shared';
 import { api, getMe } from '@/lib/api';
 import { cancelMatchAction, moreMatchAction, pickMatchAction } from '@/lib/actions';
 import {
-  EVENT_TYPE_EMOJI,
   EVENT_TYPE_LABELS,
   istDayTime,
   MATCH_STATUS_LABELS,
   rupees,
-  TALENT_CATEGORY_EMOJI,
   TALENT_CATEGORY_LABELS,
 } from '@/lib/format';
 import { TalentCard } from '@/components/TalentCard';
@@ -31,7 +29,7 @@ export default async function MyMatchesPage({ searchParams }: { searchParams: Pr
     <div className="container section stack" style={{ gap: 20, maxWidth: 1000 }}>
       <div className="page-head">
         <div>
-          <h1 className="page-title">🎯 My match requests</h1>
+          <h1 className="page-title">My match requests</h1>
           <p className="page-sub">Tell us about your event and our team shortlists up to 3 verified talents for you.</p>
         </div>
         <div className="page-actions"><Link href="/talent/match" className="btn btn-gradient">+ New request</Link></div>
@@ -41,8 +39,7 @@ export default async function MyMatchesPage({ searchParams }: { searchParams: Pr
 
       {items.length === 0 ? (
         <div className="empty-state">
-          <span aria-hidden>🎯</span>
-          <p>No requests yet. Tell us about your event and we will find the right talent for you.</p>
+                    <p>No requests yet. Tell us about your event and we will find the right talent for you.</p>
         </div>
       ) : (
         items.map((r) => {
@@ -52,19 +49,19 @@ export default async function MyMatchesPage({ searchParams }: { searchParams: Pr
           return (
             <article key={r.id} className={`card stack match-card match-${r.status}`}>
               <div className="row">
-                <strong>{EVENT_TYPE_EMOJI[r.eventType]} {EVENT_TYPE_LABELS[r.eventType]} · {eventDate(r.eventDate)}{r.eventTime ? `, ${r.eventTime}` : ''}</strong>
+                <strong>{EVENT_TYPE_LABELS[r.eventType]} · {eventDate(r.eventDate)}{r.eventTime ? `, ${r.eventTime}` : ''}</strong>
                 <span className={`badge ${status.tone}`}>{status.text}</span>
                 <div className="spacer" />
                 <span className="faint">Request #{r.id}</span>
               </div>
               <div className="row" style={{ gap: 6 }}>
-                {r.categories.map((c) => <span key={c} className="city-pill">{TALENT_CATEGORY_EMOJI[c]} {TALENT_CATEGORY_LABELS[c]}</span>)}
-                <span className="city-pill">📍 {r.venue ? `${r.venue}, ` : ''}{r.city}</span>
-                {r.guests && <span className="city-pill">👥 {r.guests}</span>}
-                {r.involvesMinors && <span className="city-pill">👶 With children · 🛡️ police-verified talent only</span>}
+                {r.categories.map((c) => <span key={c} className="city-pill">{TALENT_CATEGORY_LABELS[c]}</span>)}
+                <span className="city-pill">{r.venue ? `${r.venue}, ` : ''}{r.city}</span>
+                {r.guests && <span className="city-pill">{r.guests}</span>}
+                {r.involvesMinors && <span className="city-pill">With children · police-verified talent only</span>}
                 {(r.budgetMinPaise != null || r.budgetMaxPaise != null) && (
                   <span className="city-pill">
-                    💰 {r.budgetMinPaise != null ? rupees(r.budgetMinPaise) : ''}{r.budgetMinPaise != null && r.budgetMaxPaise != null ? ' – ' : ''}
+                    {r.budgetMinPaise != null ? rupees(r.budgetMinPaise) : ''}{r.budgetMinPaise != null && r.budgetMaxPaise != null ? ' – ' : ''}
                     {r.budgetMaxPaise != null ? rupees(r.budgetMaxPaise) : ''}
                   </span>
                 )}
@@ -72,7 +69,7 @@ export default async function MyMatchesPage({ searchParams }: { searchParams: Pr
 
               {waiting && (
                 <p className="muted" style={{ margin: 0 }}>
-                  ⏳ Our team is handpicking talents for you. Your shortlist will be ready by <strong>{istDayTime(r.dueAt)}</strong>.
+                  Our team is handpicking talents for you. Your shortlist will be ready by <strong>{istDayTime(r.dueAt)}</strong>.
                 </p>
               )}
               {r.status === 'closed' && r.adminNote && <div className="alert alert-warn">Message from our team: {r.adminNote}</div>}
@@ -82,7 +79,7 @@ export default async function MyMatchesPage({ searchParams }: { searchParams: Pr
                   {r.shortlist.map((p, i) => (
                     <div key={i} className={`shortlist-item ${r.pickedTalentId === p.talent?.id ? 'is-picked' : ''}`}>
                       {p.talent ? <TalentCard talent={p.talent} /> : <div className="card muted">This talent is no longer available.</div>}
-                      {p.note && <p className="shortlist-note">💬 {p.note}</p>}
+                      {p.note && <p className="shortlist-note">{p.note}</p>}
                       {p.availabilityConfirmed && <span className="badge badge-ok">✓ Available on your date</span>}
                       {r.status === 'shortlisted' && p.talent && (
                         <form action={pickMatchAction}>

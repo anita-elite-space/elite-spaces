@@ -6,11 +6,12 @@ import { incidentAction } from '@/lib/admin-actions';
 import { api, ApiError } from '@/lib/api';
 import { requirePagePermission, type Flash as FlashMessage } from '@/lib/admin';
 import { INCIDENT_CATEGORY_SHORT, istDayTime } from '@/lib/format';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata = { title: 'Incident' };
 
 const EVENT_LABELS: Record<string, string> = {
-  reported: '📥 Report received', note: '📝 Note', investigation_started: '🔎 Investigation started (accused suspended)', resolved: '✅ Resolved',
+  reported: 'Report received', note: 'Note', investigation_started: 'Investigation started (accused suspended)', resolved: 'Resolved',
 };
 const OUTCOMES = [
   { value: 'no_action', label: 'No action: lift the suspension' },
@@ -34,12 +35,12 @@ export default async function IncidentPage({ params, searchParams }: { params: P
 
   return (
     <div className="stack">
-      <Link href="/admin/safety" className="faint">← All reports</Link>
+      <BackButton href="/admin/safety" label="Back to all reports" />
       <div className="row">
         <h1 className="admin-title">Report #{i.id}</h1>
         <span className={`badge ${i.isSafety ? 'badge-bad' : ''}`}>{INCIDENT_CATEGORY_SHORT[i.category]}</span>
         <span className="badge">{i.status === 'open' ? 'Open' : i.status === 'investigating' ? 'Investigating' : 'Resolved'}</span>
-        {i.status !== 'resolved' && <span className={`badge ${i.overdue ? 'badge-bad' : 'badge-warn'}`}>{i.overdue ? '⚠️ Overdue: was due' : 'Review by'} {istDayTime(i.dueAt)}</span>}
+        {i.status !== 'resolved' && <span className={`badge ${i.overdue ? 'badge-bad' : 'badge-warn'}`}>{i.overdue ? 'Overdue: was due' : 'Review by'} {istDayTime(i.dueAt)}</span>}
       </div>
       <Flash {...flash} />
 
@@ -48,20 +49,20 @@ export default async function IncidentPage({ params, searchParams }: { params: P
           <h2 style={{ margin: 0 }}>Reported</h2>
           {i.accusedTalent && (
             <p style={{ margin: 0 }}>
-              🌟 <Link href={`/admin/talent/${i.accusedTalent.id}`} className="strong-link">{i.accusedTalent.displayName}</Link>{' '}
+              <Link href={`/admin/talent/${i.accusedTalent.id}`} className="strong-link">{i.accusedTalent.displayName}</Link>{' '}
               <span className="faint">({i.accusedTalent.legalName}) · profile {i.accusedTalent.status}</span>
             </p>
           )}
           {i.accusedUser && (
             <p style={{ margin: 0 }}>
-              👤 {i.accusedUser.name ?? 'No name'} · <a href={`tel:${i.accusedUser.phone}`} className="strong-link">{i.accusedUser.phone}</a>{' '}
+              {i.accusedUser.name ?? 'No name'} · <a href={`tel:${i.accusedUser.phone}`} className="strong-link">{i.accusedUser.phone}</a>{' '}
               {i.accusedUser.banned ? <span className="badge badge-bad">Banned</span> : i.accusedUser.suspended ? <span className="badge badge-bad">Suspended</span> : null}
             </p>
           )}
           {!i.accusedTalent && !i.accusedUser && <p className="muted" style={{ margin: 0 }}>{i.subjectLabel ?? 'General report'} (no specific person)</p>}
         </section>
         <section className="card stack confidential">
-          <h2 style={{ margin: 0 }}>🔒 Reporter (confidential)</h2>
+          <h2 style={{ margin: 0 }}>Reporter (confidential)</h2>
           <p style={{ margin: 0 }}>
             {i.reporter.name ?? 'No name'} · <a href={`tel:${i.reporter.phone}`} className="strong-link">{i.reporter.phone}</a>
           </p>
@@ -108,7 +109,7 @@ export default async function IncidentPage({ params, searchParams }: { params: P
                 The reported talent is hidden from customers and their account is signed out and suspended at once, as our safety rules require.
               </p>
               <textarea name="note" required minLength={3} maxLength={2000} rows={2} placeholder="Why, and what you will do next (e.g. called the reporter)" />
-              <div><button className="btn btn-danger" type="submit">🔎 Start investigation and suspend</button></div>
+              <div><button className="btn btn-danger" type="submit">Start investigation and suspend</button></div>
             </form>
           )}
           <form action={incidentAction} className="card stack">

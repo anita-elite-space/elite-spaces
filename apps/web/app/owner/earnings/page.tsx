@@ -16,16 +16,16 @@ export default async function OwnerEarningsPage() {
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1 className="admin-title">💰 Earnings</h1>
+          <h1 className="admin-title">Earnings</h1>
           <p className="page-sub">Your weekly payouts from Elite Spaces (Monday to Sunday), paid by bank transfer. Commission and any Razorpay fees from declined requests are already taken off.</p>
         </div>
       </div>
       <div className="stat-grid">
-        <div className="stat type-fitness"><span className="stat-icon" aria-hidden>✅</span><div className="stat-value">{rupees(paid)}</div><div className="stat-label">Paid to you</div></div>
-        <div className="stat type-podcast"><span className="stat-icon" aria-hidden>⏳</span><div className="stat-value">{rupees(pending)}</div><div className="stat-label">On its way</div></div>
+        <div className="stat type-fitness"><div className="stat-value">{rupees(paid)}</div><div className="stat-label">Paid to you</div></div>
+        <div className="stat type-podcast"><div className="stat-value">{rupees(pending)}</div><div className="stat-label">On its way</div></div>
       </div>
       {items.length === 0 ? (
-        <div className="empty-state"><span aria-hidden>💳</span><p>No payouts yet. Each Monday we work out the previous week’s payout for your completed bookings.</p></div>
+        <div className="empty-state"><p>No payouts yet. Each Monday we work out the previous week’s payout for your completed bookings.</p></div>
       ) : (
         <div className="table-wrap">
           <table className="table">

@@ -25,9 +25,9 @@ export function PortfolioManager({ items, blocked }: { items: TalentMediaItem[];
       <figure key={m.id} className="pf-tile">
         <div className="pf-media">
           {m.status === 'processing' ? (
-            <div className="pf-placeholder">⏳</div>
+            <div className="pf-placeholder">Processing…</div>
           ) : m.status === 'failed' ? (
-            <div className="pf-placeholder">⚠️</div>
+            <div className="pf-placeholder">Failed</div>
           ) : m.kind === 'photo' ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={src} alt="Portfolio photo" loading="lazy" />
@@ -52,14 +52,14 @@ export function PortfolioManager({ items, blocked }: { items: TalentMediaItem[];
   return (
     <section id="portfolio" className="card stack" style={{ gap: 16 }}>
       <div>
-        <h2 style={{ margin: 0 }}>📸 Portfolio</h2>
+        <h2 style={{ margin: 0 }}>Portfolio</h2>
         <p className="muted" style={{ margin: '4px 0 0' }}>
           Up to {MAX_PORTFOLIO_PHOTOS} photos and {MAX_PORTFOLIO_VIDEOS} videos of your own work. We add the Elite Spaces watermark,
           and our team checks each one before customers see it.
         </p>
       </div>
       <div className="alert alert-warn">
-        🚫 No phone numbers, emails, Instagram/YouTube handles or logos with contact details inside your photos or videos. Such items are rejected.
+        No phone numbers, emails, Instagram/YouTube handles or logos with contact details inside your photos or videos. Such items are rejected.
       </div>
 
       <div className="stack" style={{ gap: 10 }}>

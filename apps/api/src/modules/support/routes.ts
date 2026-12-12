@@ -6,7 +6,7 @@ import { parseId } from '../owner/routes';
 import { afterQuerySchema, messageSchema, startSchema } from './schema';
 import * as support from './service';
 
-/** Customer care chat for any signed-in user. Support team endpoints live in the admin module. */
+/** Customer care chat for any signed-in user. Only the support team can close a chat (admin module). */
 export const supportRoutes = Router();
 
 supportRoutes.use(requireAuth);
@@ -32,6 +32,3 @@ supportRoutes.post('/conversations/:id/messages', validateBody(messageSchema), a
   res.status(201).json(await support.sendAsUser(req.user!.id, parseId(req.params.id, 'Chat'), req.body.message));
 }));
 
-supportRoutes.post('/conversations/:id/close', asyncHandler(async (req, res) => {
-  res.json(await support.closeMine(req.user!.id, parseId(req.params.id, 'Chat')));
-}));

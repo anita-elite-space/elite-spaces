@@ -3,10 +3,10 @@ import type { OwnerSpace } from '@elite/shared';
 import { Flash } from '@/components/admin/Flash';
 import { SpaceStatusBadge } from '@/components/admin/SpaceStatusBadge';
 import { api } from '@/lib/api';
-import { SPACE_TYPE_EMOJI, SPACE_TYPE_LABELS } from '@/lib/format';
+import { SPACE_TYPE_LABELS } from '@/lib/format';
 import { requireOwnerPage } from '@/lib/owner';
 
-export const metadata = { title: 'My studios' };
+export const metadata = { title: 'My spaces' };
 
 const NEXT_STEP: Record<string, string> = {
   draft: 'Draft: finish the checklist and send it for review',
@@ -23,17 +23,16 @@ export default async function OwnerStudiosPage({ searchParams }: { searchParams:
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1 className="admin-title">🏢 My studios</h1>
-          <p className="page-sub">Edit details, hours and photos any time. New studios go live after our team checks them.</p>
+          <h1 className="admin-title">My spaces</h1>
+          <p className="page-sub">Edit details, hours and photos any time. New spaces go live after our team checks them.</p>
         </div>
-        <div className="page-actions"><Link href="/owner/studios/new" className="btn btn-gradient">+ Add a studio</Link></div>
+        <div className="page-actions"><Link href="/owner/studios/new" className="btn btn-gradient">+ Add a space</Link></div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
       {items.length === 0 ? (
         <div className="empty-state">
-          <span aria-hidden>🏗️</span>
-          <p>No studios yet.</p>
-          <Link href="/owner/studios/new" className="btn btn-gradient">+ Add my first studio</Link>
+                    <p>No spaces yet.</p>
+          <Link href="/owner/studios/new" className="btn btn-gradient">+ Add my first space</Link>
         </div>
       ) : (
         <div className="stack-sm">
@@ -43,7 +42,7 @@ export default async function OwnerStudiosPage({ searchParams }: { searchParams:
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={s.photos[0].url} alt="" className="studio-thumb" />
               ) : (
-                <span className="studio-thumb studio-thumb-empty" aria-hidden>{SPACE_TYPE_EMOJI[s.spaceType]}</span>
+                <span className="studio-thumb studio-thumb-empty" aria-hidden></span>
               )}
               <div className="chat-item-main">
                 <div className="chat-item-top">
@@ -51,7 +50,7 @@ export default async function OwnerStudiosPage({ searchParams }: { searchParams:
                   <SpaceStatusBadge status={s.status} />
                 </div>
                 <span className="faint">
-                  {SPACE_TYPE_LABELS[s.spaceType]} · 📍 {s.locality} · {s.instantBook ? '⚡ Instant booking' : '✋ You approve bookings'}
+                  {SPACE_TYPE_LABELS[s.spaceType]} · {s.locality} · {s.instantBook ? 'Instant booking' : 'You approve bookings'}
                 </span>
                 <span className="faint">{NEXT_STEP[s.status]}</span>
               </div>

@@ -7,6 +7,9 @@ import {
   blockSchema,
   declineSchema,
   equipmentSchema,
+  ownerRatesSchema,
+  reviewNoteSchema,
+  submitSchema,
   hoursSchema,
   idParam,
   onboardSchema,
@@ -24,6 +27,8 @@ import * as payouts from '../payouts/service';
 import { MAX_IMAGE_BYTES, MAX_SPACE_PHOTOS } from '@elite/shared';
 import { uploadLimiter } from '../../middleware/rateLimit';
 import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/uploads';
+import * as audit from '../audit/service';
+import { ownerActivityQuerySchema } from '../audit/schema';
 
 export const ownerRoutes = Router();
 ownerRoutes.use(requireAuth);
@@ -95,7 +100,9 @@ ownerRoutes.delete('/spaces/:spaceId/photos/:photoId', asyncHandler(async (req, 
 ownerRoutes.put('/spaces/:spaceId/photos/order', validateBody(photoOrderSchema), mutate((s, id, body) => photos.reorderSpacePhotos(s, id, body.ids)));
 ownerRoutes.put('/spaces/:spaceId/equipment', validateBody(equipmentSchema), mutate(owner.replaceEquipment));
 ownerRoutes.put('/spaces/:spaceId/rules', validateBody(rulesSchema), mutate(owner.replaceRules));
-ownerRoutes.post('/spaces/:spaceId/submit', mutate((s, id) => owner.submitForReview(s, id)));
+ownerRoutes.put('/spaces/:spaceId/rates', validateBody(ownerRatesSchema), mutate(owner.replaceOwnerRates));
+ownerRoutes.post('/spaces/:spaceId/submit', validateBody(submitSchema), mutate((s, id, body) => owner.submitForReview(s, id, body.note)));
+ownerRoutes.post('/spaces/:spaceId/notes', validateBody(reviewNoteSchema), mutate((s, id, body) => owner.addOwnerNote(s, id, body.note)));
 
 ownerRoutes.get('/spaces/:spaceId/blocks', asyncHandler(async (req, res) => {
   res.json({ items: await owner.listBlocks(scope(req), parseId(req.params.spaceId)) });
@@ -136,6 +143,11 @@ ownerRoutes.post('/bookings/:id/approve', asyncHandler(async (req, res) => {
 
 ownerRoutes.post('/bookings/:id/decline', validateBody(declineSchema), asyncHandler(async (req, res) => {
   res.json(await owner.declineBooking(req.user!.id, bookingId(req.params.id), req.body.reason));
+}));
+
+/** Activity history: my spaces, bookings and payouts (no staff names, prices or amounts). */
+ownerRoutes.get('/activity', asyncHandler(async (req, res) => {
+  res.json(await audit.ownerActivity(req.user!.id, ownerActivityQuerySchema.parse(req.query)));
 }));
 
 ownerRoutes.get('/reviews', asyncHandler(async (req, res) => {

@@ -31,14 +31,14 @@ export function BookingCard({ b, back }: { b: OwnerBooking; back: string }) {
           {b.refundDue && <span className="badge badge-info">Refund due</span>}
         </div>
         <div className="booking-customer">
-          👤 {b.renter.firstName ?? 'Customer'} · <span className="booking-code">{b.code}</span>
-          <span className="faint"> · the customer shows this code at the studio</span>
+          {b.renter.firstName ?? 'Customer'} · <span className="booking-code">{b.code}</span>
+          <span className="faint"> · the customer shows this code at the space</span>
         </div>
         {b.cancelReason && b.status !== 'confirmed' && <div className="faint">{b.cancelReason}</div>}
-        {request && b.respondBy && <div className="booking-deadline">⏳ Answer within {timeLeft(b.respondBy)}, or it is declined automatically.</div>}
+        {request && b.respondBy && <div className="booking-deadline">Answer within {timeLeft(b.respondBy)}, or it is declined automatically.</div>}
       </div>
       <div className="booking-side">
-        <a href="/me/support" className="faint">💬 Need to reach the customer? Ask our team</a>
+        <a href="/me/support" className="faint">Need to reach the customer? Ask our team</a>
         {request && (
           <div className="booking-actions">
             <form action={approveBookingAction}>
@@ -52,7 +52,7 @@ export function BookingCard({ b, back }: { b: OwnerBooking; back: string }) {
                 <input type="hidden" name="bookingId" value={b.id} />
                 <input type="hidden" name="back" value={back} />
                 <label htmlFor={`reason-${b.id}`}>Reason (the customer sees it)</label>
-                <input id={`reason-${b.id}`} name="reason" required minLength={3} maxLength={200} placeholder="Studio not available at that time" />
+                <input id={`reason-${b.id}`} name="reason" required minLength={3} maxLength={200} placeholder="Space not available at that time" />
                 <button className="btn btn-danger btn-small" type="submit">Decline (customer is refunded)</button>
               </form>
             </details>

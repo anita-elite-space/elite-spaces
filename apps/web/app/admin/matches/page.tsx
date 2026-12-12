@@ -3,7 +3,7 @@ import { MATCH_STATUSES, type AdminMatchRequest } from '@elite/shared';
 import { Flash } from '@/components/admin/Flash';
 import { api } from '@/lib/api';
 import { requirePagePermission } from '@/lib/admin';
-import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, istDayTime, MATCH_STATUS_LABELS, TALENT_CATEGORY_EMOJI } from '@/lib/format';
+import { EVENT_TYPE_LABELS, istDayTime, MATCH_STATUS_LABELS, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
 export const metadata = { title: 'Match requests' };
 
@@ -19,7 +19,7 @@ export default async function MatchRequestsPage({ searchParams }: { searchParams
 
   return (
     <div className="stack">
-      <h1 className="admin-title">🎯 Match requests</h1>
+      <h1 className="admin-title">Match requests</h1>
       <p className="muted" style={{ margin: 0 }}>
         Customers who asked us to find talent. Send a shortlist of up to 3 within 6 working hours (9 am to 9 pm, every day).
       </p>
@@ -46,13 +46,13 @@ export default async function MatchRequestsPage({ searchParams }: { searchParams
                   <tr key={r.id}>
                     <td>
                       <Link href={`/admin/matches/${r.id}`} className="strong-link">#{r.id}</Link>
-                      <div className="faint">{r.categories.map((c) => TALENT_CATEGORY_EMOJI[c]).join(' ')}</div>
+                      <div className="faint">{r.categories.map((c) => TALENT_CATEGORY_LABELS[c]).join(', ')}</div>
                     </td>
                     <td>{r.customer.name ?? '—'}<div className="faint">{r.customer.phone}</div></td>
-                    <td>{EVENT_TYPE_EMOJI[r.eventType]} {EVENT_TYPE_LABELS[r.eventType]}<div className="faint">{r.eventDate}</div></td>
+                    <td>{EVENT_TYPE_LABELS[r.eventType]}<div className="faint">{r.eventDate}</div></td>
                     <td>
                       {waiting ? (
-                        <span className={r.overdue ? 'overdue' : ''}>{r.overdue ? '⚠️ Overdue · ' : ''}{istDayTime(r.dueAt)}</span>
+                        <span className={r.overdue ? 'overdue' : ''}>{r.overdue ? 'Overdue · ' : ''}{istDayTime(r.dueAt)}</span>
                       ) : (
                         <span className="faint">—</span>
                       )}

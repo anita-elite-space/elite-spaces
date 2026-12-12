@@ -16,7 +16,7 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
     <div className="stack">
       <h1 className="admin-title">Areas</h1>
       <p className="muted" style={{ margin: 0 }}>
-        Areas in each city that studios can be listed in. Active areas appear in the website search. Renaming an area also renames it on its studios.
+        Areas in each city that spaces can be listed in. Active areas appear in the website search. Renaming an area also renames it on its spaces.
       </p>
       <Flash {...flash} />
 
@@ -36,12 +36,12 @@ export default async function AreasPage({ searchParams }: { searchParams: Promis
       <div className="table-wrap">
         <table className="table">
           <thead>
-            <tr><th>City</th><th>Area</th><th>Order</th><th>Studios</th><th>Status</th><th /></tr>
+            <tr><th>City</th><th>Area</th><th>Order</th><th>Spaces</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
             {items.map((a) => (
               <tr key={a.id} className={a.isActive ? undefined : 'row-off'}>
-                <td><span className="city-pill">📍 {a.city}</span></td>
+                <td><span className="city-pill">{a.city}</span></td>
                 <td colSpan={2}>
                   <form action={updateAreaAction} className="inline-form">
                     <input type="hidden" name="id" value={a.id} />

@@ -3,7 +3,8 @@
 // the signed-in owner; these actions only send the form and come back with ?ok=... or ?error=...
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { OwnerSpace } from '@elite/shared';
+import { PRICE_SLOTS, type OwnerSpace } from '@elite/shared';
+import { rupeesToPaise } from './format';
 import { api, ApiError } from './api';
 import { writeSession, type TokenPair } from './session';
 import { equipmentList, lines, openingHours, studioDetails } from './studio-form';
@@ -49,9 +50,9 @@ async function finish<T>(target: string, okMessage: string, fn: () => Promise<T>
 
 // ---------------------------------------------------------------- becoming an owner
 
-/** "List your studio": the account becomes an owner account (studios still need admin approval to go live). */
+/** "List your space": the account becomes an owner account (studios still need admin approval to go live). */
 export async function becomeOwnerAction(f: FormData) {
-  let to = '/owner?ok=' + encodeURIComponent('Welcome! Add your first studio to get started.');
+  let to = '/owner?ok=' + encodeURIComponent('Welcome! Add your first space to get started.');
   try {
     const tokens = await api<TokenPair>('/api/owner/onboard', { method: 'POST', body: { name: str(f, 'name') } });
     // The new access token carries the owner role.
@@ -68,7 +69,7 @@ export async function becomeOwnerAction(f: FormData) {
 export async function createOwnerStudioAction(f: FormData) {
   await finish(
     '/owner/studios/new',
-    'Studio saved as a draft. Next: opening hours and photos.',
+    'Space saved as a draft. Next: opening hours and photos.',
     () => api<OwnerSpace>('/api/owner/spaces', { method: 'POST', body: studioDetails(f, { withPrice: false }) }),
     (space) => `/owner/studios/${space.id}`,
   );
@@ -95,6 +96,21 @@ export async function saveOwnerEquipmentAction(f: FormData) {
   );
 }
 
+/** "Your expected rates": rate_<slot> in rupees, disc_<slot> in percent. Empty rows are left out. */
+export async function saveOwnerRatesAction(f: FormData) {
+  const spaceId = numericId(f);
+  const rates = PRICE_SLOTS.flatMap((slot) => {
+    const raw = str(f, `rate_${slot}`);
+    if (!raw) return [];
+    const paise = rupeesToPaise(raw);
+    if (paise === null) throw new ApiError(400, 'bad_rate', `Check the ${slot.replace('_', ' ')} rate`);
+    return [{ slot, expectedPaise: paise, maxDiscountPercent: Number(str(f, `disc_${slot}`) || 0) }];
+  });
+  await finish(`/owner/studios/${spaceId}#rates`, 'Expected rates saved', () =>
+    api(`/api/owner/spaces/${spaceId}/rates`, { method: 'PUT', body: { rates } }),
+  );
+}
+
 export async function saveOwnerRulesAction(f: FormData) {
   const spaceId = numericId(f);
   await finish(`/owner/studios/${spaceId}#rules`, 'House rules saved', () =>
@@ -104,8 +120,17 @@ export async function saveOwnerRulesAction(f: FormData) {
 
 export async function submitOwnerStudioAction(f: FormData) {
   const spaceId = numericId(f);
-  await finish(`/owner/studios/${spaceId}`, 'Sent for review. Our team checks new studios within 2 working days.', () =>
-    api(`/api/owner/spaces/${spaceId}/submit`, { method: 'POST' }),
+  const note = str(f, 'note');
+  await finish(`/owner/studios/${spaceId}`, 'Sent for review. Our team checks new spaces within 2 working days.', () =>
+    api(`/api/owner/spaces/${spaceId}/submit`, { method: 'POST', body: note ? { note } : {} }),
+  );
+}
+
+/** A note to our team about a space (e.g. a reply to "please change..."), without re-sending it. */
+export async function addOwnerSpaceNoteAction(f: FormData) {
+  const spaceId = numericId(f);
+  await finish(`/owner/studios/${spaceId}#review-history`, 'Note sent to our team', () =>
+    api(`/api/owner/spaces/${spaceId}/notes`, { method: 'POST', body: { note: str(f, 'note') } }),
   );
 }
 
@@ -123,7 +148,7 @@ export async function addBlockAction(f: FormData) {
   await finish(back(f, '/owner/calendar'), 'Time blocked', () =>
     api(`/api/owner/spaces/${spaceId}/blocks`, {
       method: 'POST',
-      body: { startsAt: istToIso(date, str(f, 'from')), endsAt: istToIso(date, str(f, 'to')), reason: str(f, 'reason') || null },
+      body: { startsAt: istToIso(date, str(f, 'from')), endsAt: istToIso(date, str(f, 'to')), reason: str(f, 'reason') || undefined },
     }),
   );
 }

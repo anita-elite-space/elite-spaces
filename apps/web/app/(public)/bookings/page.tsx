@@ -34,7 +34,7 @@ export default async function BookingsPage() {
             <span className="price">{rupees(b.amountPaise)}</span>
             <StatusBadge status={b.status} />
             {b.status === 'held' && <CancelHoldButton bookingId={b.id} small />}
-            {b.canReview && <Link href={`/bookings/${b.id}/review`} className="btn btn-small">⭐ Rate your session</Link>}
+            {b.canReview && <Link href={`/bookings/${b.id}/review`} className="btn btn-small">Rate your session</Link>}
             {b.reviewRating !== null && <Stars rating={b.reviewRating} />}
           </div>
         </div>
@@ -46,16 +46,15 @@ export default async function BookingsPage() {
     <div className="container section stack" style={{ gap: 24 }}>
       <div className="page-head">
         <div>
-          <h1 className="page-title">📅 My bookings</h1>
-          <p className="page-sub">Your studio bookings, upcoming and past.</p>
+          <h1 className="page-title">My bookings</h1>
+          <p className="page-sub">Your space bookings, upcoming and past.</p>
         </div>
-        <div className="page-actions"><Link href="/spaces" className="btn btn-ghost">Find a studio</Link></div>
+        <div className="page-actions"><Link href="/spaces" className="btn btn-ghost">Find a space</Link></div>
       </div>
       {items.length === 0 ? (
         <div className="empty-state">
-          <span aria-hidden>📅</span>
-          <p>No bookings yet. Find a studio and book your first session.</p>
-          <Link href="/spaces" className="btn btn-gradient">Explore studios</Link>
+                    <p>No bookings yet. Find a space and book your first session.</p>
+          <Link href="/spaces" className="btn btn-gradient">Explore spaces</Link>
         </div>
       ) : (
         <>

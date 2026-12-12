@@ -9,6 +9,7 @@ const message = z
 
 export const startSchema = z.object({ topic: z.enum(SUPPORT_TOPICS), message }).strict();
 export const messageSchema = z.object({ message }).strict();
+export const adminStartSchema = z.object({ userId: z.number().int().positive(), topic: z.enum(SUPPORT_TOPICS), message }).strict();
 
 /** ?after=<message id> returns only newer messages (used by the chat window every few seconds). */
 export const afterQuerySchema = z.object({
@@ -19,4 +20,5 @@ export const SUPPORT_FILTERS = ['waiting', 'new', 'waiting_customer', 'mine', 'c
 export const adminSupportQuerySchema = z.object({ filter: z.enum(SUPPORT_FILTERS).default('waiting') });
 
 export type StartBody = z.infer<typeof startSchema>;
+export type AdminStartBody = z.infer<typeof adminStartSchema>;
 export type SupportFilter = (typeof SUPPORT_FILTERS)[number];

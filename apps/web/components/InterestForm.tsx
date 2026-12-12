@@ -4,14 +4,14 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { ENQUIRY_EVENT_TYPES, TALENT_CITIES } from '@elite/shared';
 import { expressInterestAction } from '@/lib/actions';
-import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, istToday, minutesLabel, rupeesToPaise } from '@/lib/format';
+import { EVENT_TYPE_LABELS, istToday, minutesLabel, rupeesToPaise } from '@/lib/format';
 
 interface Props {
   slug: string;
   talentName: string;
   signedIn: boolean;
   defaultEventType?: string;
-  /** 🛡️ Police verified: may take events with children. */
+  /** Police verified: may take events with children. */
   policeVerified?: boolean;
 }
 
@@ -28,7 +28,7 @@ export function InterestForm({ slug, talentName, signedIn, defaultEventType, pol
     return (
       <div className="stack" style={{ gap: 10 }}>
         <Link href={`/signin?next=${encodeURIComponent(`/talent/${slug}`)}`} className="btn btn-gradient btn-big">
-          💜 I’m interested
+          I’m interested
         </Link>
         <p className="faint" style={{ margin: 0 }}>Sign in with your mobile number so our team can call you back.</p>
       </div>
@@ -38,8 +38,7 @@ export function InterestForm({ slug, talentName, signedIn, defaultEventType, pol
   if (done) {
     return (
       <div className="interest-done">
-        <span aria-hidden>🎉</span>
-        <strong>Thanks! We got your request.</strong>
+                <strong>Thanks! We got your request.</strong>
         <p>Our team will check {talentName}’s availability and call you with a quote, usually within 4 working hours.</p>
       </div>
     );
@@ -49,7 +48,7 @@ export function InterestForm({ slug, talentName, signedIn, defaultEventType, pol
     return (
       <div className="stack" style={{ gap: 10 }}>
         <button className="btn btn-gradient btn-big" type="button" onClick={() => setOpen(true)}>
-          💜 I’m interested
+          I’m interested
         </button>
         <p className="faint" style={{ margin: 0 }}>Tell us about your event. It takes a minute.</p>
       </div>
@@ -89,7 +88,7 @@ export function InterestForm({ slug, talentName, signedIn, defaultEventType, pol
         <label htmlFor="eventType">What is the event?</label>
         <select id="eventType" name="eventType" defaultValue={defaultEventType ?? 'wedding'} required>
           {ENQUIRY_EVENT_TYPES.map((e) => (
-            <option key={e} value={e}>{EVENT_TYPE_EMOJI[e]} {EVENT_TYPE_LABELS[e]}</option>
+            <option key={e} value={e}>{EVENT_TYPE_LABELS[e]}</option>
           ))}
         </select>
       </div>
@@ -129,7 +128,7 @@ export function InterestForm({ slug, talentName, signedIn, defaultEventType, pol
         <span>
           This event involves children (under 18)
           <span className="faint perm-help">
-            {policeVerified ? 'This talent is 🛡️ police verified.' : 'Only 🛡️ police-verified talent can take events with children.'}
+            {policeVerified ? 'This talent is police verified.' : 'Only police-verified talent can take events with children.'}
           </span>
         </span>
       </label>

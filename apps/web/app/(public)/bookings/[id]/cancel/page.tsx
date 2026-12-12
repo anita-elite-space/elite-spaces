@@ -5,6 +5,7 @@ import type { BookingView, CancelPreview } from '@elite/shared';
 import { api, ApiError, getMe } from '@/lib/api';
 import { cancelPaidBookingAction } from '@/lib/actions';
 import { istDate, istTime, rupees } from '@/lib/format';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata: Metadata = { title: 'Cancel booking', robots: { index: false } };
 
@@ -30,7 +31,7 @@ export default async function CancelBookingPage({ params, searchParams }: { para
 
   return (
     <div className="container section stack" style={{ maxWidth: 560 }}>
-      <Link href={`/bookings/${id}`} className="back">← Back to the booking</Link>
+      <BackButton href={`/bookings/${id}`} label="Back to the booking" />
       <div className="page-head">
         <div>
           <h1 className="page-title">Cancel this booking?</h1>
@@ -51,8 +52,8 @@ export default async function CancelBookingPage({ params, searchParams }: { para
             {p.refundPercent > 0 && <div><span>Razorpay payment fee (not refundable)</span><strong>− {rupees(Math.min(p.feePaise, Math.floor((p.amountPaise * p.refundPercent) / 100)))}</strong></div>}
             <div className="refund-total"><span>You get back</span><strong>{rupees(p.refundPaise)}</strong></div>
           </div>
-          <p className="faint" style={{ margin: 0 }}>{b.status === 'awaiting_owner' ? 'The studio has not confirmed yet, so the full amount is refundable (minus the payment fee).' : RULES[p.policy]}</p>
-          {p.refundPaise === 0 && <div className="alert alert-warn">Under this studio’s rule there is no refund any more. You can still cancel to free the time.</div>}
+          <p className="faint" style={{ margin: 0 }}>{b.status === 'awaiting_owner' ? 'The space has not confirmed yet, so the full amount is refundable (minus the payment fee).' : RULES[p.policy]}</p>
+          {p.refundPaise === 0 && <div className="alert alert-warn">Under this space’s rule there is no refund any more. You can still cancel to free the time.</div>}
           <form action={cancelPaidBookingAction} className="row">
             <input type="hidden" name="bookingId" value={id} />
             <input type="hidden" name="expectedRefundPaise" value={p.refundPaise} />

@@ -1,6 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSpace, createUser, futureDate, get, istIso, post, send, startTestApp, testJpeg, uploadSpacePhotos, type TestContext } from './helpers';
+import { createSpace, createUser, futureDate, get, istIso, post, send, setOwnerRates, startTestApp, testJpeg, uploadSpacePhotos, type TestContext } from './helpers';
 
 let ctx: TestContext;
 let admin: Awaited<ReturnType<typeof createUser>>;
@@ -41,6 +41,7 @@ async function submittedSpace(auth: Record<string, string>, overrides: Record<st
   const id = created.body.id;
   assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }, auth)).status, 200);
   assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, auth, [await testJpeg()])).status, 201);
+  assert.equal((await setOwnerRates(ctx, id, auth)).status, 200);
   assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, {}, auth)).status, 200);
   return id as number;
 }
@@ -242,6 +243,14 @@ describe('owner blocks and calendar', () => {
 
     assert.equal((await post(ctx, url, { startsAt: istIso(date, '18:00'), endsAt: istIso(date, '17:00') }, owner.auth)).status, 400);
 
+    // The reason is optional: missing or null both work (the calendar form may send either).
+    const noReason = await post(ctx, url, { startsAt: istIso(date, '18:00'), endsAt: istIso(date, '19:00') }, owner.auth);
+    assert.equal(noReason.status, 201, JSON.stringify(noReason.body));
+    const nullReason = await post(ctx, url, { startsAt: istIso(date, '19:00'), endsAt: istIso(date, '20:00'), reason: null }, owner.auth);
+    assert.equal(nullReason.status, 201, JSON.stringify(nullReason.body));
+    await send(ctx, 'DELETE', `${url}/${noReason.body.id}`, undefined, owner.auth);
+    await send(ctx, 'DELETE', `${url}/${nullReason.body.id}`, undefined, owner.auth);
+
     const list = await get(ctx, url, owner.auth);
     assert.deepEqual(list.body.items.map((b: any) => b.reason), ['Maintenance']);
 
@@ -274,5 +283,109 @@ describe('owner blocks and calendar', () => {
     const filtered = await get(ctx, `/api/owner/bookings?spaceId=${theirSpace.id}`, owner.auth);
     assert.deepEqual(filtered.body.items, []);
     assert.equal((await get(ctx, '/api/owner/bookings?from=2027-01-01T00:00:00Z&to=2026-01-01T00:00:00Z', owner.auth)).status, 400);
+  });
+});
+
+describe('owner expected rates', () => {
+  test('owners state what they expect to earn; required before review; only they and admins see it', async () => {
+    const owner = await newOwner();
+    const created = await post(ctx, '/api/owner/spaces', validSpace, owner.auth);
+    const id = created.body.id;
+    assert.deepEqual(created.body.ownerRates, []);
+    assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }, owner.auth)).status, 200);
+    assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, owner.auth, [await testJpeg()])).status, 201);
+
+    const blocked = await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth);
+    assert.equal(blocked.status, 400);
+    assert.equal(blocked.body.error, 'rates_missing');
+    assert.match(blocked.body.message, /morning, afternoon, evening/);
+
+    const url = `/api/owner/spaces/${id}/rates`;
+    const bad = [
+      { rates: [{ slot: 'morning', expectedPaise: 500.5, maxDiscountPercent: 10 }] },
+      { rates: [{ slot: 'morning', expectedPaise: 50_000, maxDiscountPercent: 60 }] },
+      { rates: [{ slot: 'night', expectedPaise: 50_000, maxDiscountPercent: 0 }] },
+      { rates: [{ slot: 'morning', expectedPaise: 50_000, maxDiscountPercent: 0 }, { slot: 'morning', expectedPaise: 60_000, maxDiscountPercent: 0 }] },
+    ];
+    for (const b of bad) assert.equal((await send(ctx, 'PUT', url, b, owner.auth)).status, 400, JSON.stringify(b));
+
+    const rates = [
+      { slot: 'morning', expectedPaise: 50_000, maxDiscountPercent: 10 },
+      { slot: 'afternoon', expectedPaise: 50_000, maxDiscountPercent: 10 },
+      { slot: 'evening', expectedPaise: 60_000, maxDiscountPercent: 5 },
+      { slot: 'full_day', expectedPaise: 320_000, maxDiscountPercent: 20 },
+    ];
+    const saved = await send(ctx, 'PUT', url, { rates }, owner.auth);
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.deepEqual(saved.body.ownerRates, rates);
+    assert.equal(saved.body.pricePerHourPaise, undefined, 'owners still never see the customer price');
+
+    const other = await newOwner('Other');
+    assert.equal((await send(ctx, 'PUT', url, { rates }, other.auth)).status, 404);
+
+    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth)).status, 200);
+    const adminView = await get(ctx, `/api/admin/spaces/${id}`, admin.auth);
+    assert.deepEqual(adminView.body.ownerRates, rates);
+
+    // Live studio: customers never get the owner's rates.
+    await ctx.db.execute("UPDATE spaces SET status = 'verified', price_per_hour_paise = 70000 WHERE id = ?", [id]);
+    const pub = await get(ctx, `/api/spaces/${created.body.slug}`);
+    assert.equal(pub.status, 200);
+    assert.equal(pub.body.ownerRates, undefined);
+    assert.ok(!JSON.stringify(pub.body).includes('320000'));
+    const list = await get(ctx, '/api/spaces');
+    assert.ok(!JSON.stringify(list.body).includes('ownerRates'));
+  });
+});
+
+describe('review conversation between owner and team', () => {
+  test('submit with a note, send back with reasons, reply, re-send, approve; history visible to owner and admins only', async () => {
+    const reviewer = await createUser(ctx, 'admin', ['studios.review']);
+    const owner = await newOwner('Meera Owner');
+    const id = await submittedSpace(owner.auth);
+    // submittedSpace sent it without a note; send it back and re-send with one.
+    const empty = await post(ctx, `/api/admin/spaces/${id}/reject`, {}, reviewer.auth);
+    assert.equal(empty.status, 400, 'a reason or a note is required');
+    const bad = await post(ctx, `/api/admin/spaces/${id}/reject`, { reasons: ['not_a_reason'] }, reviewer.auth);
+    assert.equal(bad.status, 400);
+    const back = await post(ctx, `/api/admin/spaces/${id}/reject`, { reasons: ['photo_quality', 'blurry_images'], reason: 'Please add a photo of the changing room' }, reviewer.auth);
+    assert.equal(back.status, 200, JSON.stringify(back.body));
+    assert.equal(back.body.status, 'draft');
+    assert.match(back.body.reviewNote, /Photo quality is low\. Images are blurry or unclear\. Please add a photo of the changing room/);
+
+    // Approve is not possible until the owner re-sends it.
+    assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, reviewer.auth)).status, 409);
+
+    // The owner replies without re-sending, then re-sends with a note.
+    const reply = await post(ctx, `/api/owner/spaces/${id}/notes`, { note: 'The changing room photo is coming tomorrow.' }, owner.auth);
+    assert.equal(reply.status, 200, JSON.stringify(reply.body));
+    assert.equal((await post(ctx, `/api/owner/spaces/${id}/notes`, { note: 'My OTP is 123456' }, owner.auth)).body.error, 'sensitive_info');
+    const other = await newOwner('Other');
+    assert.equal((await post(ctx, `/api/owner/spaces/${id}/notes`, { note: 'hello' }, other.auth)).status, 404);
+    const resent = await post(ctx, `/api/owner/spaces/${id}/submit`, { note: 'New, sharper photos uploaded.' }, owner.auth);
+    assert.equal(resent.status, 200, JSON.stringify(resent.body));
+
+    // Admins are told it was re-sent, with the owner's note.
+    const bell = await get(ctx, '/api/notifications', reviewer.auth);
+    assert.ok(bell.body.items.some((n: { title: string; body: string }) => n.title === 'Space re-sent for review' && n.body.includes('New, sharper photos uploaded.')));
+    assert.ok(bell.body.items.some((n: { title: string }) => n.title === 'New note from a space owner'));
+
+    await ctx.db.execute('UPDATE spaces SET price_per_hour_paise = 60000 WHERE id = ?', [id]);
+    assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, reviewer.auth)).status, 200);
+
+    const mine = await get(ctx, `/api/owner/spaces/${id}`, owner.auth);
+    const steps = mine.body.reviewHistory.map((e: { by: string; kind: string }) => `${e.by}:${e.kind}`);
+    assert.deepEqual(steps, ['owner:submitted', 'team:sent_back', 'owner:note', 'owner:submitted', 'team:approved']);
+    const sentBack = mine.body.reviewHistory[1];
+    assert.deepEqual(sentBack.reasons, ['photo_quality', 'blurry_images']);
+    assert.equal(sentBack.text, 'Please add a photo of the changing room');
+    assert.equal(mine.body.reviewHistory[3].text, 'New, sharper photos uploaded.');
+    assert.ok(!JSON.stringify(mine.body.reviewHistory).includes(String(reviewer.id)), 'owners never see which staff member');
+
+    const adminView = await get(ctx, `/api/admin/spaces/${id}`, admin.auth);
+    assert.equal(adminView.body.reviewHistory.length, 5);
+    // Customers never get the review conversation.
+    const pub = await get(ctx, `/api/spaces/${adminView.body.slug}`);
+    assert.equal(pub.body.reviewHistory, undefined);
   });
 });

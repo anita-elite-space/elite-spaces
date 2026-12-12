@@ -9,6 +9,8 @@ import type { AdminPayout, OwnerPayout } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
+import { formatPaise } from '../../utils/money';
+import { notify } from '../notifications/service';
 
 const DAY = 86_400_000;
 
@@ -130,13 +132,20 @@ export async function payoutWeeks(): Promise<string[]> {
 
 export async function markPaid(adminId: number, payoutId: number, reference: string): Promise<AdminPayout> {
   await withTransaction(async (conn) => {
-    const [rows] = await conn.query<RowDataPacket[]>('SELECT id, status, net_paise FROM payouts WHERE id = ? FOR UPDATE', [payoutId]);
+    const [rows] = await conn.query<RowDataPacket[]>('SELECT id, owner_id, status, net_paise, period_start FROM payouts WHERE id = ? FOR UPDATE', [payoutId]);
     const p = rows[0];
     if (!p) throw new HttpError(404, 'Payout not found', 'payout_not_found');
     if (p.status === 'paid') throw new HttpError(409, 'This payout is already marked as paid.', 'already_paid');
     if (Number(p.net_paise) <= 0) throw new HttpError(409, 'There is nothing to pay for this week.', 'nothing_to_pay');
     await conn.execute("UPDATE payouts SET status = 'paid', paid_at = UTC_TIMESTAMP(), paid_by = ?, bank_reference = ? WHERE id = ?", [adminId, reference, payoutId]);
     await audit(conn, adminId, 'payout_paid', 'payout', payoutId, { reference });
+    // Owners may see their own net payout (never the customer prices behind it).
+    await notify(conn, Number(p.owner_id), {
+      kind: 'payout_paid',
+      title: 'Payout sent',
+      body: `${formatPaise(Number(p.net_paise))} for the week starting ${dateText(p.period_start)} was sent to your bank. Reference: ${reference}.`,
+      link: '/owner/earnings',
+    });
   });
   const [rows] = await pool.query<RowDataPacket[]>(`${ADMIN_SELECT} WHERE p.id = ?`, [payoutId]);
   return toAdminPayout(rows[0]);

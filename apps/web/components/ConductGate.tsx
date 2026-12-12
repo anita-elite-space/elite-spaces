@@ -11,7 +11,7 @@ export function ConductGate({ returnTo, error }: { returnTo: string; error?: str
     <form action={acceptConductAction} className="conduct-gate stack">
       <input type="hidden" name="version" value={CONDUCT_VERSION} />
       <input type="hidden" name="returnTo" value={returnTo} />
-      <strong>🤝 One quick step first</strong>
+      <strong>One quick step first</strong>
       <p className="muted" style={{ margin: 0 }}>
         Everyone on Elite Spaces agrees to keep events safe and respectful. Please read and accept our Code of Conduct.
       </p>

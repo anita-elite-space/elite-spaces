@@ -18,8 +18,8 @@ export default async function AdminReviewsPage({ searchParams }: { searchParams:
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1 className="admin-title">⭐ Reviews</h1>
-          <p className="page-sub">Customer reviews of studios. Hide one that breaks the rules (abuse, contact details, fake); it leaves the studio page and the star average.</p>
+          <h1 className="admin-title">Reviews</h1>
+          <p className="page-sub">Customer reviews of spaces. Hide one that breaks the rules (abuse, contact details, fake); it leaves the space page and the star average.</p>
         </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />

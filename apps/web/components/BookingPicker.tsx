@@ -1,20 +1,21 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { MAX_BOOKING_MINUTES, SLOT_MINUTES, type AvailabilitySlot } from '@elite/shared';
+import { MAX_BOOKING_MINUTES, SLOT_MINUTES, quoteBooking, type AvailabilitySlot, type CustomerPrices } from '@elite/shared';
 import { createHoldAction, getAvailabilityAction } from '@/lib/actions';
 import { istTime, istToday, minutesLabel, rupees } from '@/lib/format';
 
 interface Props {
   spaceId: number;
   pricePerHourPaise: number;
+  prices: CustomerPrices;
   minBookingMinutes: number;
   initialDate: string;
   signedIn: boolean;
   returnTo: string;
 }
 
-export function BookingPicker({ spaceId, pricePerHourPaise, minBookingMinutes, initialDate, signedIn, returnTo }: Props) {
+export function BookingPicker({ spaceId, pricePerHourPaise, prices, minBookingMinutes, initialDate, signedIn, returnTo }: Props) {
   const router = useRouter();
   const [date, setDate] = useState(initialDate);
   const [slots, setSlots] = useState<AvailabilitySlot[] | null>(null);
@@ -67,7 +68,12 @@ export function BookingPicker({ spaceId, pricePerHourPaise, minBookingMinutes, i
   const inRange = (i: number) => start !== null && i > start && i < start + duration / SLOT_MINUTES;
   const chosen = start !== null && slots ? slots[start] : null;
   const fits = durations.includes(duration);
-  const price = Math.round((pricePerHourPaise * duration) / 60);
+  // Same rules as the server (time of day, weekend, packages), so the customer sees exactly what they will pay.
+  const quote = useMemo(() => {
+    if (!chosen) return null;
+    const local = new Date(new Date(chosen.startsAt).getTime() + 330 * 60_000); // India time (UTC+5:30)
+    return quoteBooking(prices, pricePerHourPaise, local.getUTCDay(), local.getUTCHours() * 60 + local.getUTCMinutes(), duration);
+  }, [chosen, prices, pricePerHourPaise, duration]);
 
   const hold = () => {
     if (!chosen) return;
@@ -138,13 +144,19 @@ export function BookingPicker({ spaceId, pricePerHourPaise, minBookingMinutes, i
 
       {error && <p className="alert alert-bad">{error}</p>}
 
-      {chosen && fits && (
-        <div className="row">
-          <span className="muted">
-            {minutesLabel(duration)} × {rupees(pricePerHourPaise)}/hr
-          </span>
-          <span className="spacer" />
-          <span className="price">{rupees(price)}</span>
+      {chosen && fits && quote && (
+        <div className="quote">
+          {quote.lines.map((l) => (
+            <div key={l.label} className="quote-line">
+              <span className="muted">{l.label}</span>
+              <span>{rupees(l.amountPaise)}</span>
+            </div>
+          ))}
+          <div className="quote-total">
+            <span>Total for {minutesLabel(duration)}</span>
+            <span className="price">{rupees(quote.amountPaise)}</span>
+          </div>
+          {quote.plan !== 'hourly' && <p className="quote-note">Package price applied: cheaper than paying by the hour.</p>}
         </div>
       )}
 

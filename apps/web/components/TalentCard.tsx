@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { TalentSummary } from '@elite/shared';
-import { BADGE_ICONS, BADGE_LABELS, EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, rupees, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE, talentDisplayName } from '@/lib/format';
+import { BADGE_LABELS, EVENT_TYPE_LABELS, rupees, TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE, talentDisplayName } from '@/lib/format';
 
 export function TalentCard({ talent }: { talent: TalentSummary }) {
   const name = talentDisplayName(talent);
@@ -11,16 +11,16 @@ export function TalentCard({ talent }: { talent: TalentSummary }) {
           // eslint-disable-next-line @next/next/no-img-element -- watermarked photo streamed by our own site
           <img src={`/talent/${talent.slug}/media/${talent.coverMediaId}`} alt={name} loading="lazy" />
         ) : (
-          <span className="talent-photo-empty" aria-hidden>{TALENT_CATEGORY_EMOJI[talent.category]}</span>
+          <span className="talent-photo-empty" aria-hidden>{name.slice(0, 1).toUpperCase()}</span>
         )}
         <span className="photo-shade" aria-hidden />
         <span className="type-pill">
-          {TALENT_CATEGORY_EMOJI[talent.category]} {TALENT_CATEGORY_LABELS[talent.category]}
+          {TALENT_CATEGORY_LABELS[talent.category]}
         </span>
-        <span className={`video-pill tier-pill tier-${talent.badge}`}>{BADGE_ICONS[talent.badge]} {BADGE_LABELS[talent.badge]}</span>
+        <span className={`video-pill tier-pill tier-${talent.badge}`}>{BADGE_LABELS[talent.badge]}</span>
         <div className="talent-name">
           <strong>{name}</strong>
-          <span>{talent.policeVerified ? '🛡️ ' : ''}{talent.stageName ? `${talent.firstName} · ` : ''}📍 {talent.city}{talent.experienceYears ? ` · ${talent.experienceYears}+ yrs` : ''}</span>
+          <span>{talent.policeVerified ? '' : ''}{talent.stageName ? `${talent.firstName} · ` : ''}{talent.city}{talent.experienceYears ? ` · ${talent.experienceYears}+ yrs` : ''}</span>
         </div>
       </div>
       <div className="body">
@@ -28,7 +28,7 @@ export function TalentCard({ talent }: { talent: TalentSummary }) {
         {talent.eventTypes.length > 0 && (
           <div className="event-tags">
             {talent.eventTypes.slice(0, 3).map((e) => (
-              <span key={e} className="event-tag" title={EVENT_TYPE_LABELS[e]}>{EVENT_TYPE_EMOJI[e]} {EVENT_TYPE_LABELS[e]}</span>
+              <span key={e} className="event-tag" title={EVENT_TYPE_LABELS[e]}>{EVENT_TYPE_LABELS[e]}</span>
             ))}
             {talent.eventTypes.length > 3 && <span className="event-tag">+{talent.eventTypes.length - 3}</span>}
           </div>

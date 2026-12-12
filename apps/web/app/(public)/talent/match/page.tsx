@@ -5,7 +5,7 @@ import { ENQUIRY_EVENT_TYPES, MATCH_RESPONSE_HOURS, TALENT_CATEGORIES, TALENT_CI
 import { getMe } from '@/lib/api';
 import { createMatchAction } from '@/lib/actions';
 import { ConductGate } from '@/components/ConductGate';
-import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, istToday, minutesLabel, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { EVENT_TYPE_LABELS, istToday, minutesLabel, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
 export const metadata: Metadata = {
   title: 'Get Matched',
@@ -26,7 +26,7 @@ export default async function GetMatchedPage({ searchParams }: { searchParams: P
         <div className="hero-glow g2" aria-hidden />
         <div className="hero-glow g3" aria-hidden />
         <div className="container stack" style={{ gap: 14, position: 'relative' }}>
-          <span className="eyebrow-x">🎯 Get Matched</span>
+          <span className="eyebrow-x">Get Matched</span>
           <h1 className="page-hero-title">
             Tell us your event. <span className="grad-text">We find the talent.</span>
           </h1>
@@ -51,7 +51,6 @@ export default async function GetMatchedPage({ searchParams }: { searchParams: P
                 <label key={c} className="category-option">
                   <input type="checkbox" name="categories" value={c} defaultChecked={c === 'choreographer'} />
                   <span className="category-face">
-                    <span className="category-emoji" aria-hidden>{TALENT_CATEGORY_EMOJI[c]}</span>
                     {TALENT_CATEGORY_LABELS[c]}
                   </span>
                 </label>
@@ -65,7 +64,7 @@ export default async function GetMatchedPage({ searchParams }: { searchParams: P
               <div className="field">
                 <label htmlFor="eventType">Event</label>
                 <select id="eventType" name="eventType" defaultValue="wedding">
-                  {ENQUIRY_EVENT_TYPES.map((e) => <option key={e} value={e}>{EVENT_TYPE_EMOJI[e]} {EVENT_TYPE_LABELS[e]}</option>)}
+                  {ENQUIRY_EVENT_TYPES.map((e) => <option key={e} value={e}>{EVENT_TYPE_LABELS[e]}</option>)}
                 </select>
               </div>
               <div className="field">
@@ -92,7 +91,7 @@ export default async function GetMatchedPage({ searchParams }: { searchParams: P
                 <input type="checkbox" name="involvesMinors" />
                 <span>
                   This event involves children (under 18)
-                  <span className="faint perm-help">We will only suggest 🛡️ police-verified talent.</span>
+                  <span className="faint perm-help">We will only suggest police-verified talent.</span>
                 </span>
               </label>
               <div className="field span-2">
@@ -130,7 +129,7 @@ export default async function GetMatchedPage({ searchParams }: { searchParams: P
           </section>
 
           <div className="row">
-            <button className="btn btn-gradient btn-big" type="submit">🎯 Get my matches</button>
+            <button className="btn btn-gradient btn-big" type="submit">Get my matches</button>
             <span className="faint">Free. No obligation to book.</span>
           </div>
         </form>

@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { CONCIERGE_HOURS, type SupportConversation, type SupportMessage } from '@elite/shared';
 import { api, ApiError, getMe } from '@/lib/api';
-import { closeSupportChatAction, sendSupportMessageAction } from '@/lib/actions';
+import { sendSupportMessageAction } from '@/lib/actions';
 import { SUPPORT_TOPIC_LABELS, supportHoursText } from '@/lib/format';
 import { SupportChat } from '@/components/SupportChat';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata: Metadata = { title: 'Chat with support', robots: { index: false } };
 
@@ -25,7 +26,7 @@ export default async function SupportChatPage({ params, searchParams }: { params
 
   return (
     <div className="container section stack narrow">
-      <Link href="/me/support" className="back">← All chats</Link>
+      <BackButton href="/me/support" label="Back to all chats" />
       {sp.ok && <div className="alert alert-ok" role="status">{sp.ok}</div>}
       {sp.error && <div className="alert alert-bad" role="alert">{sp.error}</div>}
       <SupportChat
@@ -41,14 +42,6 @@ export default async function SupportChatPage({ params, searchParams }: { params
             <strong>{SUPPORT_TOPIC_LABELS[c.topic]}</strong>
             <p>Chat #{c.id}. {supportHoursText(CONCIERGE_HOURS.openHour, CONCIERGE_HOURS.closeHour)}. You can leave this page; we will reply here.</p>
           </div>
-        }
-        actions={
-          c.status === 'open' ? (
-            <form action={closeSupportChatAction}>
-              <input type="hidden" name="id" value={c.id} />
-              <button className="btn btn-ghost btn-small" type="submit">Close chat</button>
-            </form>
-          ) : undefined
         }
       />
       <p className="faint" style={{ margin: 0 }}>

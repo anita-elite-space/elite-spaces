@@ -13,17 +13,17 @@ export default async function OwnerReviewsPage() {
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1 className="admin-title">⭐ Reviews</h1>
-          <p className="page-sub">What customers say after their booking. Shown on your studio page with first names only.</p>
+          <h1 className="admin-title">Reviews</h1>
+          <p className="page-sub">What customers say after their booking. Shown on your space page with first names only.</p>
         </div>
       </div>
       {avg !== null && (
         <div className="stat-grid">
-          <div className="stat type-workshop"><span className="stat-icon" aria-hidden>⭐</span><div className="stat-value">{avg.toFixed(1)}</div><div className="stat-label">Average from {items.length} review{items.length === 1 ? '' : 's'}</div></div>
+          <div className="stat type-workshop"><div className="stat-value">{avg.toFixed(1)}</div><div className="stat-label">Average from {items.length} review{items.length === 1 ? '' : 's'}</div></div>
         </div>
       )}
       {items.length === 0 ? (
-        <div className="empty-state"><span aria-hidden>⭐</span><p>No reviews yet. Customers can review after their booking has taken place.</p></div>
+        <div className="empty-state"><p>No reviews yet. Customers can review after their booking has taken place.</p></div>
       ) : (
         <div className="review-list">
           {items.map((r) => (

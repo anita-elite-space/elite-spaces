@@ -1,7 +1,18 @@
 import { z } from 'zod';
-import { ADMIN_PERMISSIONS, SPACE_STATUSES } from '@elite/shared';
+import { ADMIN_PERMISSIONS, PRICE_SLOTS, REVIEW_NOTE_MAX, SEND_BACK_REASONS, SPACE_STATUSES } from '@elite/shared';
 import { phoneSchema } from '../auth/schema';
 import { spaceCreateSchema } from '../owner/schema';
+
+/** Customer prices by slot (paise). Slots left out use the base price per hour. */
+export const customerPricesSchema = z
+  .object({
+    prices: z
+      .array(z.object({ slot: z.enum(PRICE_SLOTS), pricePaise: z.number().int().min(10_000).max(10_000_000) }).strict())
+      .max(PRICE_SLOTS.length)
+      .refine((p) => new Set(p.map((x) => x.slot)).size === p.length, { message: 'Each slot can be given once' }),
+  })
+  .strict();
+export type CustomerPricesBody = z.infer<typeof customerPricesSchema>;
 
 export const adminSpacesQuerySchema = z.object({
   status: z.enum(SPACE_STATUSES).optional(),
@@ -9,6 +20,15 @@ export const adminSpacesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
+
+/** Send back to the owner: tick-box reasons and/or a note (at least one). */
+export const sendBackSchema = z
+  .object({
+    reasons: z.array(z.enum(SEND_BACK_REASONS)).max(SEND_BACK_REASONS.length).default([]),
+    reason: z.string().trim().max(REVIEW_NOTE_MAX).optional(),
+  })
+  .strict()
+  .refine((b) => b.reasons.length > 0 || (b.reason ?? '').length >= 3, { message: 'Tick a reason or write what to fix', path: ['reason'] });
 
 export const reasonSchema = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 

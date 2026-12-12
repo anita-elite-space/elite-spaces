@@ -3,7 +3,7 @@ import { GIG_STATUSES, type AdminGig } from '@elite/shared';
 import { Flash } from '@/components/admin/Flash';
 import { api } from '@/lib/api';
 import { requirePagePermission } from '@/lib/admin';
-import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, GIG_STATUS_LABELS, istDayTime, TALENT_CATEGORY_EMOJI } from '@/lib/format';
+import { EVENT_TYPE_LABELS, GIG_STATUS_LABELS, istDayTime, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
 export const metadata = { title: 'Gigs' };
 
@@ -16,7 +16,7 @@ export default async function GigsPage({ searchParams }: { searchParams: Promise
   return (
     <div className="stack">
       <div className="row">
-        <h1 className="admin-title">📋 Gigs</h1>
+        <h1 className="admin-title">Gigs</h1>
         <div className="spacer" />
         <Link href="/admin/gigs/new" className="btn">+ Post a gig</Link>
       </div>
@@ -43,9 +43,9 @@ export default async function GigsPage({ searchParams }: { searchParams: Promise
                 <tr key={g.id}>
                   <td>
                     <Link href={`/admin/gigs/${g.id}`} className="strong-link">{g.title}</Link>
-                    <div className="faint">{g.categories.map((c) => TALENT_CATEGORY_EMOJI[c]).join(' ')}{g.matchRequestId ? ` · 🎯 from request #${g.matchRequestId}` : ''}</div>
+                    <div className="faint">{g.categories.map((c) => TALENT_CATEGORY_LABELS[c]).join(', ')}{g.matchRequestId ? ` · from request #${g.matchRequestId}` : ''}</div>
                   </td>
-                  <td>{EVENT_TYPE_EMOJI[g.eventType]} {EVENT_TYPE_LABELS[g.eventType]}<div className="faint">{g.eventDate}</div></td>
+                  <td>{EVENT_TYPE_LABELS[g.eventType]}<div className="faint">{g.eventDate}</div></td>
                   <td>{istDayTime(g.applyBy)}</td>
                   <td>{g.applicationCount}</td>
                   <td><span className={`badge ${GIG_STATUS_LABELS[g.status].tone}`}>{GIG_STATUS_LABELS[g.status].text}</span></td>

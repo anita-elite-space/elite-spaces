@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { EVENT_TYPES, TALENT_CATEGORIES, type Paginated, type TalentSummary } from '@elite/shared';
 import { api } from '@/lib/api';
-import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE } from '@/lib/format';
+import { EVENT_TYPE_LABELS, TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE } from '@/lib/format';
 import { TalentCard } from '@/components/TalentCard';
 
 export const metadata: Metadata = {
@@ -40,7 +40,7 @@ export default async function TalentPage({ searchParams }: { searchParams: Promi
         <div className="hero-glow g2" aria-hidden />
         <div className="hero-glow g3" aria-hidden />
         <div className="container stack" style={{ gap: 18, position: 'relative' }}>
-          <span className="eyebrow-x">🌟 Talent search</span>
+          <span className="eyebrow-x">Talent search</span>
           <h1 className="page-hero-title">
             Book the <span className="grad-text">talent</span> that makes your event.
           </h1>
@@ -67,7 +67,7 @@ export default async function TalentPage({ searchParams }: { searchParams: Promi
             <button className="btn" type="submit">Search</button>
           </form>
           <div className="row">
-            <Link href="/talent/match" className="btn btn-white">🎯 Get Matched: we pick 3 for you</Link>
+            <Link href="/talent/match" className="btn btn-white">Get Matched: we pick 3 for you</Link>
           </div>
           <p className="hero-sub" style={{ fontSize: '0.95rem' }}>
             Are you a performer? <Link href="/talent/join" style={{ color: '#fff', fontWeight: 700 }}>Join Elite Talent →</Link>
@@ -79,14 +79,14 @@ export default async function TalentPage({ searchParams }: { searchParams: Promi
         <div className="chips">
           {TALENT_CATEGORIES.filter((c) => c !== 'other').map((c) => (
             <Link key={c} href={filterHref('category', c)} className={`chip ${TALENT_CATEGORY_TONE[c]} ${values.category === c ? 'chip-on' : ''}`}>
-              {TALENT_CATEGORY_EMOJI[c]} {TALENT_CATEGORY_LABELS[c]}
+              {TALENT_CATEGORY_LABELS[c]}
             </Link>
           ))}
         </div>
         <div className="chips">
           {EVENT_TYPES.map((e) => (
             <Link key={e} href={filterHref('eventType', e)} className={`chip chip-event ${values.eventType === e ? 'chip-on' : ''}`}>
-              {EVENT_TYPE_EMOJI[e]} {EVENT_TYPE_LABELS[e]}
+              {EVENT_TYPE_LABELS[e]}
             </Link>
           ))}
         </div>
@@ -95,8 +95,7 @@ export default async function TalentPage({ searchParams }: { searchParams: Promi
           <p className="alert alert-bad">Talent could not be loaded. Please try again.</p>
         ) : result.items.length === 0 ? (
           <div className="empty-state">
-            <span aria-hidden>🎭</span>
-            <p>No talent matches yet. Try another category, event or city.</p>
+                        <p>No talent matches yet. Try another category, event or city.</p>
           </div>
         ) : (
           <>

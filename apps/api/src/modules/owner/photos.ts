@@ -26,7 +26,7 @@ async function photoCount(conn: PoolConnection, spaceId: number): Promise<{ coun
 }
 
 const tooMany = (count: number) =>
-  new HttpError(409, `A studio can have up to ${MAX_SPACE_PHOTOS} photos. Delete some first (it has ${count}).`, 'too_many_photos');
+  new HttpError(409, `A space can have up to ${MAX_SPACE_PHOTOS} photos. Delete some first (it has ${count}).`, 'too_many_photos');
 
 export async function addSpacePhotos(scope: SpaceScope, spaceId: number, filePaths: string[]): Promise<void> {
   if (filePaths.length === 0) throw new HttpError(400, 'Choose at least one photo.', 'files_missing');

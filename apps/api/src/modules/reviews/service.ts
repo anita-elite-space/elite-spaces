@@ -7,6 +7,7 @@ import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { findContactInfo } from '../../utils/contactFilter';
+import { notify } from '../notifications/service';
 import type { ReviewBody } from './schema';
 
 const firstName = (name: unknown, deleted: unknown) =>
@@ -59,6 +60,13 @@ export async function createReview(userId: number, body: ReviewBody): Promise<Re
       throw err;
     }
     await refreshRating(conn, Number(b.space_id));
+    const [[s]] = await conn.query<RowDataPacket[]>('SELECT owner_id, name FROM spaces WHERE id = ?', [b.space_id]);
+    await notify(conn, Number(s.owner_id), {
+      kind: 'review_new',
+      title: `New ${body.rating}-star review`,
+      body: `A customer reviewed "${s.name}".`,
+      link: '/owner/reviews',
+    });
     return res.insertId;
   });
   const [rows] = await pool.query<RowDataPacket[]>(`${REVIEW_SELECT} WHERE r.id = ?`, [id]);

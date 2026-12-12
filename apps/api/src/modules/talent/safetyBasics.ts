@@ -60,7 +60,7 @@ export async function assertPoliceVerified(db: Db, talentIds: number[]): Promise
     [talentIds],
   );
   if (rows.length) {
-    throw new HttpError(409, `Events with children need 🛡️ police-verified talent (${rows.map((r) => r.name).join(', ')} is not).`, 'police_verification_required');
+    throw new HttpError(409, `Events with children need police-verified talent (${rows.map((r) => r.name).join(', ')} is not).`, 'police_verification_required');
   }
 }
 

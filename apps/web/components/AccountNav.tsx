@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 
 export interface AccountNavGroup {
   label: string;
-  items: { href: string; label: string; icon: string; badge?: number }[];
+  items: { href: string; label: string; badge?: number }[];
 }
 
 export function AccountNav({ groups, name, sub }: { groups: AccountNavGroup[]; name: string; sub: string }) {
@@ -26,7 +26,7 @@ export function AccountNav({ groups, name, sub }: { groups: AccountNavGroup[]; n
             <span className="account-nav-label">{g.label}</span>
             {g.items.map((i) => (
               <Link key={i.href} href={i.href} className={active(i.href) ? 'on' : undefined} aria-current={active(i.href) ? 'page' : undefined}>
-                <span aria-hidden>{i.icon}</span> {i.label}
+                {i.label}
                 {i.badge ? <span className="unread-dot">{i.badge}</span> : null}
               </Link>
             ))}

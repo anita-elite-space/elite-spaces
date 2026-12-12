@@ -1,5 +1,5 @@
 'use client';
-// The header menus (☰ on phones and the account menu) are <details> elements. The header stays on screen
+// The header menus (on phones and the account menu) are <details> elements. The header stays on screen
 // when you move between pages, so they would stay open. This closes them when you pick a link, tap
 // outside a menu, press Esc, or the page changes.
 import { useEffect } from 'react';

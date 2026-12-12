@@ -15,7 +15,8 @@ import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { findSensitiveInfo, SENSITIVE_MESSAGE } from '../../utils/sensitiveInfo';
-import type { StartBody, SupportFilter } from './schema';
+import { notify } from '../notifications/service';
+import type { AdminStartBody, StartBody, SupportFilter } from './schema';
 
 const MESSAGE_PAGE = 200;
 
@@ -64,6 +65,7 @@ function toConversation(r: RowDataPacket, unread: number): SupportConversation {
     topic: r.topic,
     status: r.status,
     lastSender: r.last_sender,
+    startedBy: r.started_by ?? 'user',
     lastMessageAt: (r.last_message_at as Date).toISOString(),
     lastMessage: r.last_message ?? null,
     unread,
@@ -167,17 +169,6 @@ export async function sendAsUser(userId: number, id: number, text: string): Prom
   return { ok: true };
 }
 
-export async function closeMine(userId: number, id: number): Promise<{ ok: true }> {
-  await withTransaction(async (conn) => {
-    const [rows] = await conn.query<RowDataPacket[]>('SELECT status FROM support_conversations WHERE id = ? AND user_id = ? FOR UPDATE', [id, userId]);
-    if (!rows[0]) throw new HttpError(404, 'Chat not found', 'chat_not_found');
-    if (rows[0].status === 'closed') return;
-    await insertMessage(conn, id, 'system', null, 'Chat closed by you');
-    await conn.execute("UPDATE support_conversations SET status = 'closed', closed_at = UTC_TIMESTAMP() WHERE id = ?", [id]);
-  });
-  return { ok: true };
-}
-
 // ---------------------------------------------------------------- support team
 
 const ADMIN_SELECT = `
@@ -259,8 +250,45 @@ export async function adminReply(adminId: number, id: number, text: string): Pro
               assigned_admin_id = COALESCE(assigned_admin_id, ?) WHERE id = ?`,
       [adminId, id],
     );
+    await notifyReply(conn, Number(c.user_id), id);
   });
   return { ok: true };
+}
+
+/** One bell item per chat until it is read, however many replies arrive. */
+async function notifyReply(conn: PoolConnection, userId: number, conversationId: number): Promise<void> {
+  await notify(conn, userId, {
+    kind: 'support_reply',
+    title: 'New message from Elite Spaces support',
+    body: 'Our team has written to you. Open the chat to read and reply.',
+    link: `/me/support/${conversationId}`,
+  }, { collapse: true });
+}
+
+/**
+ * Our team starts a chat with a user (for example "Message owner" in Admin → Owners).
+ * The chat is assigned to that admin, shows in the user's Help & support and rings their bell.
+ */
+export async function adminStart(adminId: number, body: AdminStartBody): Promise<{ id: number }> {
+  assertSafeText(body.message);
+  return withTransaction(async (conn) => {
+    const [users] = await conn.query<RowDataPacket[]>(
+      'SELECT id, role, is_active, deleted_at, deletion_requested_at FROM users WHERE id = ? FOR UPDATE',
+      [body.userId],
+    );
+    const u = users[0];
+    if (!u || !u.is_active || u.deleted_at || u.deletion_requested_at) throw new HttpError(404, 'User not found', 'user_not_found');
+    if (u.role === 'admin') throw new HttpError(400, 'Use your team channels to reach other admins.', 'user_is_admin');
+    const [res] = await conn.execute<ResultSetHeader>(
+      `INSERT INTO support_conversations (user_id, topic, started_by, last_sender, last_message_at, user_unread, support_replied, assigned_admin_id)
+       VALUES (?, ?, 'support', 'support', UTC_TIMESTAMP(), 1, 1, ?)`,
+      [body.userId, body.topic, adminId],
+    );
+    await insertMessage(conn, res.insertId, 'support', adminId, body.message);
+    await audit(conn, adminId, 'support_start', 'support_conversation', res.insertId, { user_id: body.userId });
+    await notifyReply(conn, body.userId, res.insertId);
+    return { id: res.insertId };
+  });
 }
 
 export async function adminAssign(adminId: number, id: number): Promise<AdminSupportConversation> {
@@ -283,6 +311,22 @@ export async function adminClose(adminId: number, id: number): Promise<AdminSupp
       [id],
     );
     await audit(conn, adminId, 'support_close', 'support_conversation', id);
+  });
+  return toAdmin(await adminRow(id));
+}
+
+/** The team reopens a closed chat (the customer sees "Chat reopened by our team"). Audited. */
+export async function adminReopen(adminId: number, id: number): Promise<AdminSupportConversation> {
+  await withTransaction(async (conn) => {
+    const c = await lockConversation(conn, id);
+    if (c.status === 'open') throw new HttpError(409, 'This chat is already open.', 'chat_open');
+    await insertMessage(conn, id, 'system', null, 'Chat reopened by our team');
+    await conn.execute(
+      `UPDATE support_conversations SET status = 'open', closed_at = NULL, user_unread = user_unread + 1,
+              assigned_admin_id = COALESCE(assigned_admin_id, ?) WHERE id = ?`,
+      [adminId, id],
+    );
+    await audit(conn, adminId, 'support_reopen', 'support_conversation', id);
   });
   return toAdmin(await adminRow(id));
 }

@@ -76,7 +76,7 @@ export function SignInForm({ next }: { next: string }) {
       {info && step === 'code' && <p className="alert alert-ok">{info}</p>}
       {devCode && step === 'code' && (
         <p className="alert alert-warn" role="status">
-          🧪 Development: your code is <strong style={{ letterSpacing: '0.1em' }}>{devCode}</strong>{' '}
+          Development: your code is <strong style={{ letterSpacing: '0.1em' }}>{devCode}</strong>{' '}
           <button type="button" className="linklike" onClick={() => setCode(devCode)}>Fill it in</button>
         </p>
       )}

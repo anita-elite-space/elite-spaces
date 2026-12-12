@@ -1,6 +1,6 @@
 // Business logic for spaces. Keep SQL here, not in routes.
 import type { RowDataPacket } from 'mysql2/promise';
-import { SLOT_MINUTES, type Paginated, type SpaceAvailability, type SpaceDetail, type SpaceSummary } from '@elite/shared';
+import { SLOT_MINUTES, type CustomerPrices, type Paginated, type SpaceAvailability, type SpaceDetail, type SpaceSummary } from '@elite/shared';
 import { pool } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { addMinutes, hhmmToMinutes, istToUtc, weekdayOf } from '../../utils/time';
@@ -13,8 +13,13 @@ import type { SearchQuery, SpaceRef } from './schema';
  */
 export const ACTIVE_BOOKING_SQL = "NOT (b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP())";
 
+/** Lowest hourly customer price of a studio (base price or a cheaper slot price). */
+const FROM_PRICE_SQL = `LEAST(s.price_per_hour_paise, COALESCE((SELECT MIN(sp.price_paise) FROM space_prices sp
+     WHERE sp.space_id = s.id AND sp.slot IN ('morning', 'afternoon', 'evening', 'weekend')), s.price_per_hour_paise))`;
+
 export const SUMMARY_COLUMNS = `
-  s.id, s.slug, s.name, s.locality, s.city, s.space_type, s.price_per_hour_paise, s.rating_avg, s.rating_count,
+  s.id, s.slug, s.name, s.locality, s.city, s.space_type, s.price_per_hour_paise, ${FROM_PRICE_SQL} AS from_price_paise,
+  s.rating_avg, s.rating_count,
   s.instant_book, s.lat, s.lng,
   (SELECT p.url FROM space_photos p WHERE p.space_id = s.id ORDER BY p.sort_order, p.id LIMIT 1) AS photo_url`;
 
@@ -32,6 +37,7 @@ export function toSummary(r: RowDataPacket): SpaceSummary {
     city: r.city,
     spaceType: r.space_type,
     pricePerHourPaise: Number(r.price_per_hour_paise),
+    fromPricePerHourPaise: Number(r.from_price_paise ?? r.price_per_hour_paise),
     ratingAvg: r.rating_avg === null ? null : Number(r.rating_avg),
     ratingCount: Number(r.rating_count),
     instantBook: Boolean(r.instant_book),
@@ -59,11 +65,11 @@ export async function searchSpaces(q: SearchQuery): Promise<Paginated<SpaceSumma
     params.push(q.type);
   }
   if (q.minPricePaise !== undefined) {
-    where.push('s.price_per_hour_paise >= ?');
+    where.push(`${FROM_PRICE_SQL} >= ?`);
     params.push(q.minPricePaise);
   }
   if (q.maxPricePaise !== undefined) {
-    where.push('s.price_per_hour_paise <= ?');
+    where.push(`${FROM_PRICE_SQL} <= ?`);
     params.push(q.maxPricePaise);
   }
   if (q.date && q.startTime && q.endTime) {
@@ -114,7 +120,7 @@ export async function getSpace(ref: SpaceRef): Promise<SpaceDetail> {
 /** Full public detail for a row selected with DETAIL_COLUMNS. Only public fields are copied. */
 export async function buildSpaceDetail(s: RowDataPacket): Promise<SpaceDetail> {
   const id = Number(s.id);
-  const [[photos], [equipment], [rules], [hours]] = await Promise.all([
+  const [[photos], [equipment], [rules], [hours], prices] = await Promise.all([
     pool.query<RowDataPacket[]>('SELECT id, url FROM space_photos WHERE space_id = ? ORDER BY sort_order, id', [id]),
     pool.query<RowDataPacket[]>('SELECT name, quantity FROM equipment WHERE space_id = ? ORDER BY id', [id]),
     pool.query<RowDataPacket[]>('SELECT rule_text FROM space_rules WHERE space_id = ? ORDER BY id', [id]),
@@ -123,6 +129,7 @@ export async function buildSpaceDetail(s: RowDataPacket): Promise<SpaceDetail> {
          FROM availability_rules WHERE space_id = ? ORDER BY weekday, open_time`,
       [id],
     ),
+    customerPrices(pool, id),
   ]);
   return {
     ...toSummary(s),
@@ -136,7 +143,14 @@ export async function buildSpaceDetail(s: RowDataPacket): Promise<SpaceDetail> {
     equipment: equipment.map((e) => ({ name: e.name, quantity: Number(e.quantity) })),
     rules: rules.map((r) => r.rule_text),
     openingHours: hours.map((h) => ({ weekday: Number(h.weekday), open: h.open, close: h.close })),
+    prices,
   };
+}
+
+/** Customer prices by slot (paise); slots without a row are left out and use the base price. */
+export async function customerPrices(db: Pick<typeof pool, 'query'>, spaceId: number): Promise<CustomerPrices> {
+  const [rows] = await db.query<RowDataPacket[]>('SELECT slot, price_paise FROM space_prices WHERE space_id = ?', [spaceId]);
+  return Object.fromEntries(rows.map((r) => [r.slot, Number(r.price_paise)])) as CustomerPrices;
 }
 
 /** 30-minute slots for one local date, each marked available or not. */

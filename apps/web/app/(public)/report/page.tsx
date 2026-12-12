@@ -21,7 +21,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
     <div className="container section stack" style={{ gap: 18, maxWidth: 720 }}>
       <div className="page-head">
         <div>
-          <h1 className="page-title">🚩 Report a problem</h1>
+          <h1 className="page-title">Report a problem</h1>
           <p className="page-sub">Tell our team about unsafe behaviour, a fake profile, off-platform contact or anything else that is wrong. Your identity stays confidential.</p>
         </div>
       </div>
@@ -52,7 +52,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <input id="evidence" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" multiple />
         </div>
         <p className="faint" style={{ margin: 0 }}>
-          🔒 Your identity is kept confidential: the person you report is never told who reported them. Safety reports are reviewed
+          Your identity is kept confidential: the person you report is never told who reported them. Safety reports are reviewed
           within 1 hour, others within 24 hours.
         </p>
         <div className="row">

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import {
+  MAX_OWNER_DISCOUNT_PERCENT,
+  REVIEW_NOTE_MAX,
+  PRICE_SLOTS,
   CANCELLATION_POLICIES,
   CITIES,
   MAX_BOOKING_MINUTES,
@@ -104,10 +107,31 @@ export const equipmentSchema = z
   })
   .strict();
 
+/** Owner's expected earnings per slot. Whole paise; Rs 100 to Rs 1,00,000; discount 0-50 %. One entry per slot. */
+export const ownerRatesSchema = z
+  .object({
+    rates: z
+      .array(
+        z.object({
+          slot: z.enum(PRICE_SLOTS),
+          expectedPaise: z.number().int().min(10_000).max(10_000_000),
+          maxDiscountPercent: z.number().int().min(0).max(MAX_OWNER_DISCOUNT_PERCENT),
+        }).strict(),
+      )
+      .max(PRICE_SLOTS.length)
+      .refine((r) => new Set(r.map((x) => x.slot)).size === r.length, { message: 'Each slot can be given once' }),
+  })
+  .strict();
+
+/** "Send for review" with an optional note for our team. */
+export const submitSchema = z.object({ note: text(1, REVIEW_NOTE_MAX).optional() }).strict();
+/** A note to our team about a space, at any time. */
+export const reviewNoteSchema = z.object({ note: text(1, REVIEW_NOTE_MAX) }).strict();
+
 export const rulesSchema = z.object({ rules: z.array(text(1, 255)).max(MAX_SPACE_RULES) }).strict();
 
 export const blockSchema = z
-  .object({ startsAt: isoDate, endsAt: isoDate, reason: text(1, 190).optional() })
+  .object({ startsAt: isoDate, endsAt: isoDate, reason: text(1, 190).nullish() })
   .strict()
   .refine((b) => b.endsAt > b.startsAt, { message: 'endsAt must be after startsAt', path: ['endsAt'] })
   .refine((b) => b.endsAt.getTime() > Date.now(), { message: 'The block must end in the future', path: ['endsAt'] })
@@ -146,5 +170,6 @@ export type OwnerSpaceUpdateBody = z.infer<typeof ownerSpaceUpdateSchema>;
 export type HoursBody = z.infer<typeof hoursSchema>;
 export type EquipmentBody = z.infer<typeof equipmentSchema>;
 export type RulesBody = z.infer<typeof rulesSchema>;
+export type OwnerRatesBody = z.infer<typeof ownerRatesSchema>;
 export type BlockBody = z.infer<typeof blockSchema>;
 export type OwnerBookingsQuery = z.infer<typeof ownerBookingsQuerySchema>;

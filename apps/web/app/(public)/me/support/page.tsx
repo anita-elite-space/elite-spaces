@@ -8,12 +8,6 @@ import { istDayTime, SUPPORT_TOPIC_LABELS, supportHoursText } from '@/lib/format
 
 export const metadata: Metadata = { title: 'Help & support', robots: { index: false } };
 
-/** "📅 A booking" → ["📅", "A booking"] */
-const split = (label: string) => {
-  const [icon, ...rest] = label.split(' ');
-  return { icon, text: rest.join(' ') };
-};
-
 export default async function SupportPage({ searchParams }: { searchParams: Promise<{ error?: string; topic?: string }> }) {
   const me = await getMe();
   if (!me) redirect('/signin?next=/me/support');
@@ -28,7 +22,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       <div className="help-hero">
         <div className="hero-glow g1" aria-hidden />
         <div className="hero-glow g2" aria-hidden />
-        <h1>Hi{firstName ? ` ${firstName}` : ''} 👋 How can we help?</h1>
+        <h1>Hi{firstName ? ` ${firstName}` : ''} How can we help?</h1>
         <p>Chat with the Elite Spaces team about bookings, payments, talent or your account.</p>
         <span className="help-status">
           <span className="chatbox-dot" aria-hidden /> {supportHoursText(CONCIERGE_HOURS.openHour, CONCIERGE_HOURS.closeHour)}
@@ -47,11 +41,11 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
             <legend className="sr-only">Topic</legend>
             <div className="topic-grid">
               {SUPPORT_TOPICS.map((t) => {
-                const { icon, text } = split(SUPPORT_TOPIC_LABELS[t]);
+                const text = SUPPORT_TOPIC_LABELS[t];
                 return (
                   <label key={t} className="topic-option">
                     <input type="radio" name="topic" value={t} defaultChecked={t === topic} />
-                    <span className="topic-face"><span aria-hidden>{icon}</span>{text}</span>
+                    <span className="topic-face">{text}</span>
                   </label>
                 );
               })}
@@ -62,8 +56,8 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
             <textarea id="message" name="message" rows={4} required maxLength={SUPPORT_MESSAGE_MAX} placeholder="Tell us what you need help with. Add your booking number if you have one." />
           </div>
           <div className="row">
-            <button className="btn btn-gradient" type="submit">💬 Start chat</button>
-            <span className="faint">🔒 Never share OTPs, PINs, card numbers or your full Aadhaar number.</span>
+            <button className="btn btn-gradient" type="submit">Start chat</button>
+            <span className="faint">Never share OTPs, PINs, card numbers or your full Aadhaar number.</span>
           </div>
         </form>
       ) : (
@@ -74,21 +68,20 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
         <h2 className="section-title">Your chats</h2>
         {items.length === 0 ? (
           <div className="empty-state">
-            <span aria-hidden>💬</span>
-            <p>No chats yet. Start one above and we will reply here.</p>
+                        <p>No chats yet. Start one above and we will reply here.</p>
           </div>
         ) : (
           <div className="stack" style={{ gap: 10 }}>
             {items.map((c) => {
-              const { icon, text } = split(SUPPORT_TOPIC_LABELS[c.topic]);
+              const text = SUPPORT_TOPIC_LABELS[c.topic];
               return (
                 <Link key={c.id} href={`/me/support/${c.id}`} className={`list-item ${c.unread > 0 ? 'is-unread' : ''}`}>
-                  <span className="chat-item-icon" aria-hidden>{icon}</span>
+                  <span className="chat-item-icon" aria-hidden>{text.slice(0, 1)}</span>
                   <div className="chat-item-main">
                     <div className="chat-item-top">
                       <strong>{text}</strong>
                       <span className={`badge ${c.status === 'closed' ? 'badge-muted' : c.lastSender === 'support' ? 'badge-ok' : 'badge-warn'}`}>
-                        {c.status === 'closed' ? 'Closed' : c.lastSender === 'support' ? 'Team replied' : 'Waiting for us'}
+                        {c.status === 'closed' ? 'Closed' : c.lastSender === 'support' ? (c.startedBy === 'support' ? 'Message from our team' : 'Team replied') : 'Waiting for us'}
                       </span>
                       <span className="chat-item-time">{istDayTime(c.lastMessageAt)}</span>
                     </div>
@@ -103,7 +96,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       </div>
 
       <div className="alert alert-info">
-        🚨 In an emergency, call <strong>112</strong>. For harassment or a safety problem, use <Link href="/report">Report a problem</Link>: our
+        In an emergency, call <strong>112</strong>. For harassment or a safety problem, use <Link href="/report">Report a problem</Link>: our
         safety team reviews it within 1 hour.
       </div>
     </div>

@@ -6,7 +6,7 @@ import { api, getMe } from '@/lib/api';
 import { applyGigAction, declineGigAction, withdrawGigAction } from '@/lib/actions';
 import { ConductGate } from '@/components/ConductGate';
 import { ReportLink } from '@/components/ReportLink';
-import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, istDayTime, minutesLabel, paiseToRupeesInput, rupees, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { EVENT_TYPE_LABELS, istDayTime, minutesLabel, paiseToRupeesInput, rupees, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Gigs for you', robots: { index: false } };
 
@@ -32,7 +32,7 @@ export default async function GigsForYouPage({ searchParams }: { searchParams: P
     <div className="container section stack" style={{ gap: 20, maxWidth: 960 }}>
       <div className="page-head">
         <div>
-          <h1 className="page-title">📋 Gigs for you</h1>
+          <h1 className="page-title">Gigs for you</h1>
           <p className="page-sub">Events our team is booking talent for. Apply with your price; if you are shortlisted, our team contacts you. Customer details are shared only after a booking is confirmed.</p>
         </div>
       </div>
@@ -42,13 +42,11 @@ export default async function GigsForYouPage({ searchParams }: { searchParams: P
 
       {!eligible ? (
         <div className="empty-state">
-          <span aria-hidden>🔐</span>
-          <p>Gigs are for verified talent with the ✅ ID Verified badge. Finish your profile and verification on <Link href="/me/talent">My talent profile</Link>.</p>
+                    <p>Gigs are for verified talent with the ID Verified badge. Finish your profile and verification on <Link href="/me/talent">My talent profile</Link>.</p>
         </div>
       ) : items.length === 0 ? (
         <div className="empty-state">
-          <span aria-hidden>📭</span>
-          <p>No gigs for you right now. We will show new ones here.</p>
+                    <p>No gigs for you right now. We will show new ones here.</p>
         </div>
       ) : (
         items.map((g) => {
@@ -64,13 +62,13 @@ export default async function GigsForYouPage({ searchParams }: { searchParams: P
                 {canApply ? <span className="faint">Apply by {istDayTime(g.applyBy)}</span> : <span className="faint">Applications closed</span>}
               </div>
               <div className="row" style={{ gap: 6 }}>
-                {g.categories.map((c) => <span key={c} className="city-pill">{TALENT_CATEGORY_EMOJI[c]} {TALENT_CATEGORY_LABELS[c]}</span>)}
-                <span className="city-pill">{EVENT_TYPE_EMOJI[g.eventType]} {EVENT_TYPE_LABELS[g.eventType]}</span>
-                <span className="city-pill">📅 {eventDate(g.eventDate)}{g.eventTime ? `, ${g.eventTime}` : ''}</span>
-                {g.durationMinutes && <span className="city-pill">⏱️ {minutesLabel(g.durationMinutes)}</span>}
-                <span className="city-pill">📍 {g.area ? `${g.area}, ` : ''}{g.city}</span>
-                {g.guests && <span className="city-pill">👥 {g.guests} guests</span>}
-                {g.involvesMinors && <span className="city-pill">👶 Event with children</span>}
+                {g.categories.map((c) => <span key={c} className="city-pill">{TALENT_CATEGORY_LABELS[c]}</span>)}
+                <span className="city-pill">{EVENT_TYPE_LABELS[g.eventType]}</span>
+                <span className="city-pill">{eventDate(g.eventDate)}{g.eventTime ? `, ${g.eventTime}` : ''}</span>
+                {g.durationMinutes && <span className="city-pill">{minutesLabel(g.durationMinutes)}</span>}
+                <span className="city-pill">{g.area ? `${g.area}, ` : ''}{g.city}</span>
+                {g.guests && <span className="city-pill">{g.guests} guests</span>}
+                {g.involvesMinors && <span className="city-pill">Event with children</span>}
               </div>
               {g.requirements && <p className="muted pre-line" style={{ margin: 0 }}>{g.requirements}</p>}
 
@@ -101,7 +99,7 @@ export default async function GigsForYouPage({ searchParams }: { searchParams: P
               )}
               {app && (app.status === 'applied' || app.status === 'shortlisted') && (
                 <details className="decline-box">
-                  <summary>🛑 Decline for safety</summary>
+                  <summary>Decline for safety</summary>
                   <form action={declineGigAction} className="stack" style={{ gap: 8, marginTop: 8 }}>
                     <input type="hidden" name="gigId" value={g.id} />
                     <p className="faint" style={{ margin: 0 }}>
@@ -112,7 +110,7 @@ export default async function GigsForYouPage({ searchParams }: { searchParams: P
                   </form>
                 </details>
               )}
-              <ReportLink type="gig" id={g.id} label={g.title} text="🚩 Report this gig" />
+              <ReportLink type="gig" id={g.id} label={g.title} text="Report this gig" />
               {canApply && app?.status === 'applied' && (
                 <form action={withdrawGigAction}>
                   <input type="hidden" name="gigId" value={g.id} />

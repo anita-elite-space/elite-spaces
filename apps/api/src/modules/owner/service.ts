@@ -3,6 +3,11 @@
 import crypto from 'node:crypto';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import {
+  MAX_OWNER_NOTES_PER_DAY,
+  type SpaceReviewEntry,
+  PRICE_SLOTS,
+  REQUIRED_PRICE_SLOTS,
+  type OwnerRate,
   OWNER_RESPONSE_BEFORE_START_HOURS,
   OWNER_RESPONSE_HOURS,
   type AvailabilityBlock,
@@ -13,11 +18,14 @@ import {
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
+import { findSensitiveInfo, SENSITIVE_MESSAGE } from '../../utils/sensitiveInfo';
 import { signAccessToken } from '../auth/service';
 import { BOOKING_COLUMNS, toView } from '../bookings/service';
 import { ACTIVE_BOOKING_SQL, buildSpaceDetail, DETAIL_COLUMNS } from '../spaces/service';
 import { assertActiveLocality } from '../localities/service';
+import { notifyBooking, notifySpace } from '../notifications/service';
 import type {
+  OwnerRatesBody,
   BlockBody,
   EquipmentBody,
   HoursBody,
@@ -62,9 +70,11 @@ export async function onboard(userId: number, name: string) {
 
 /** Owners never see the price: Elite Spaces sets what customers pay. */
 async function toOwnerSpace(row: RowDataPacket): Promise<OwnerSpace> {
-  const { pricePerHourPaise: _price, ...detail } = await buildSpaceDetail(row);
+  const { pricePerHourPaise: _price, fromPricePerHourPaise: _from, prices: _prices, ...detail } = await buildSpaceDetail(row);
   return {
     ...detail,
+    ownerRates: await ownerRates(pool, Number(row.id)),
+    reviewHistory: await reviewHistory(pool, Number(row.id)),
     status: row.status,
     reviewNote: row.review_note,
     createdAt: (row.created_at as Date).toISOString(),
@@ -192,6 +202,81 @@ export const replaceEquipment = (scope: SpaceScope, spaceId: number, { equipment
 export const replaceRules = (scope: SpaceScope, spaceId: number, { rules }: RulesBody) =>
   replaceList(scope, spaceId, 'space_rules', 'space_rules', ['rule_text'], rules.map((r) => [r]));
 
+// ---------------------------------------------------------------- review conversation
+
+type Db = PoolConnection | typeof pool;
+
+/** The review conversation for a space, oldest first. Owners see "team", never the staff member. */
+export async function reviewHistory(db: Db, spaceId: number): Promise<SpaceReviewEntry[]> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    'SELECT id, author_role, kind, reasons, body, created_at FROM space_review_notes WHERE space_id = ? ORDER BY id LIMIT 200',
+    [spaceId],
+  );
+  return rows.map((r) => ({
+    id: Number(r.id),
+    by: r.author_role === 'admin' ? 'team' : r.author_role,
+    kind: r.kind,
+    reasons: (typeof r.reasons === 'string' ? JSON.parse(r.reasons) : r.reasons) ?? [],
+    text: r.body ?? null,
+    createdAt: (r.created_at as Date).toISOString(),
+  }));
+}
+
+/** Adds a step to the review conversation (inside the caller's transaction). */
+export async function addReviewEntry(
+  conn: PoolConnection,
+  e: { spaceId: number; authorId: number | null; role: 'owner' | 'admin' | 'system'; kind: SpaceReviewEntry['kind']; reasons?: string[]; text?: string | null },
+): Promise<void> {
+  await conn.execute('INSERT INTO space_review_notes (space_id, author_id, author_role, kind, reasons, body) VALUES (?, ?, ?, ?, ?, ?)', [
+    e.spaceId, e.authorId, e.role, e.kind, e.reasons?.length ? JSON.stringify(e.reasons) : null, e.text ?? null,
+  ]);
+}
+
+function assertNoSecrets(text: string | undefined) {
+  if (text && findSensitiveInfo(text)) throw new HttpError(400, SENSITIVE_MESSAGE, 'sensitive_info');
+}
+
+/** The owner writes a note to our team about a space (e.g. replying to a send-back). Limited per day. */
+export async function addOwnerNote(scope: SpaceScope, spaceId: number, note: string): Promise<void> {
+  assertNoSecrets(note);
+  await withTransaction(async (conn) => {
+    await scopedSpace(conn, scope, spaceId, true);
+    const [[count]] = await conn.query<RowDataPacket[]>(
+      "SELECT COUNT(*) AS n FROM space_review_notes WHERE space_id = ? AND author_role = 'owner' AND kind = 'note' AND created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY",
+      [spaceId],
+    );
+    if (Number(count.n) >= MAX_OWNER_NOTES_PER_DAY) throw new HttpError(429, 'You have sent many notes today. Please wait for our reply.', 'too_many_notes');
+    await addReviewEntry(conn, { spaceId, authorId: scope.actorId, role: scope.ownerId === null ? 'admin' : 'owner', kind: 'note', text: note });
+    await audit(conn, scope.actorId, 'space_note', 'space', spaceId);
+    if (scope.ownerId !== null) await notifySpace(conn, spaceId, 'owner_note', note);
+  });
+}
+
+// ---------------------------------------------------------------- owner expected rates
+
+/** What the owner expects to earn per slot (only the owner and admins ever see this). */
+export async function ownerRates(db: PoolConnection | typeof pool, spaceId: number): Promise<OwnerRate[]> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    'SELECT slot, expected_paise, max_discount_percent FROM space_owner_rates WHERE space_id = ? ORDER BY FIELD(slot, ?)',
+    [spaceId, PRICE_SLOTS],
+  );
+  return rows.map((r) => ({ slot: r.slot, expectedPaise: Number(r.expected_paise), maxDiscountPercent: Number(r.max_discount_percent) }));
+}
+
+/** Replaces the owner's expected rates (slots left out are removed). Audited without the amounts. */
+export async function replaceOwnerRates(scope: SpaceScope, spaceId: number, { rates }: OwnerRatesBody): Promise<void> {
+  await withTransaction(async (conn) => {
+    await scopedSpace(conn, scope, spaceId, true);
+    await conn.execute('DELETE FROM space_owner_rates WHERE space_id = ?', [spaceId]);
+    if (rates.length) {
+      await conn.query('INSERT INTO space_owner_rates (space_id, slot, expected_paise, max_discount_percent) VALUES ?', [
+        rates.map((r) => [spaceId, r.slot, r.expectedPaise, r.maxDiscountPercent]),
+      ]);
+    }
+    await audit(conn, scope.actorId, 'space_owner_rates', 'space', spaceId, { slots: rates.map((r) => r.slot) });
+  });
+}
+
 /**
  * Throws 400 listing_incomplete naming what is missing. Used for submit (owners: no price needed, Elite Spaces
  * sets it during review) and publish (admins: the price must be set).
@@ -212,14 +297,27 @@ export async function assertComplete(conn: PoolConnection, s: RowDataPacket, req
   if (missing.length) throw new HttpError(400, `Add ${missing.join(', ')} first`, 'listing_incomplete');
 }
 
-/** Draft -> pending_review, only when the listing is complete. */
-export async function submitForReview(scope: SpaceScope, spaceId: number): Promise<void> {
+/** Draft -> pending_review, only when the listing is complete. The owner may add a note for our team. */
+export async function submitForReview(scope: SpaceScope, spaceId: number, note?: string): Promise<void> {
+  assertNoSecrets(note);
   await withTransaction(async (conn) => {
     const s = await scopedSpace(conn, scope, spaceId, true);
     if (s.status !== 'draft') throw new HttpError(409, 'Only a draft can be submitted for review', 'not_draft');
     await assertComplete(conn, s, false);
+    // Owners state what they expect to earn (at least morning, afternoon and evening) so we can price the studio.
+    const have = new Set((await ownerRates(conn, spaceId)).map((r) => r.slot));
+    const missing = REQUIRED_PRICE_SLOTS.filter((slot) => !have.has(slot));
+    if (missing.length) {
+      throw new HttpError(400, `Add your expected rates for ${missing.join(', ')} first`, 'rates_missing');
+    }
     await conn.execute("UPDATE spaces SET status = 'pending_review', review_note = NULL WHERE id = ?", [spaceId]);
+    const [[before]] = await conn.query<RowDataPacket[]>(
+      "SELECT COUNT(*) AS n FROM space_review_notes WHERE space_id = ? AND kind = 'sent_back'",
+      [spaceId],
+    );
+    await addReviewEntry(conn, { spaceId, authorId: scope.actorId, role: scope.ownerId === null ? 'admin' : 'owner', kind: 'submitted', text: note ?? null });
     await audit(conn, scope.actorId, 'space_submit', 'space', spaceId);
+    await notifySpace(conn, spaceId, Number(before.n) > 0 ? 'resubmitted' : 'submitted', note);
   });
 }
 
@@ -402,6 +500,7 @@ export async function approveBooking(ownerId: number, publicId: string): Promise
     const b = await lockRequest(conn, ownerId, publicId);
     await conn.execute("UPDATE bookings SET status = 'confirmed', owner_respond_by = NULL WHERE id = ?", [b.id]);
     await audit(conn, ownerId, 'owner_booking_approve', 'booking', Number(b.id));
+    await notifyBooking(conn, Number(b.id), 'approved');
   });
   return getOwnerBooking(ownerId, publicId);
 }
@@ -418,8 +517,9 @@ async function cancelRequest(conn: PoolConnection, bookingId: number, by: 'owner
 export async function declineBooking(ownerId: number, publicId: string, reason: string): Promise<OwnerBooking> {
   await withTransaction(async (conn) => {
     const b = await lockRequest(conn, ownerId, publicId);
-    await cancelRequest(conn, Number(b.id), 'owner', `Declined by the studio: ${reason}`);
+    await cancelRequest(conn, Number(b.id), 'owner', `Declined by the space: ${reason}`);
     await audit(conn, ownerId, 'owner_booking_decline', 'booking', Number(b.id), { reason });
+    await notifyBooking(conn, Number(b.id), 'declined');
   });
   return getOwnerBooking(ownerId, publicId);
 }
@@ -434,8 +534,9 @@ export async function autoDeclineOverdue(): Promise<number> {
     const done = await withTransaction(async (conn) => {
       const [[b]] = await conn.query<RowDataPacket[]>('SELECT id, status, owner_respond_by FROM bookings WHERE id = ? FOR UPDATE', [row.id]);
       if (!b || b.status !== 'awaiting_owner' || !b.owner_respond_by || (b.owner_respond_by as Date).getTime() > Date.now()) return false;
-      await cancelRequest(conn, Number(b.id), 'system', 'The studio did not answer in time');
+      await cancelRequest(conn, Number(b.id), 'system', 'The space did not answer in time');
       await audit(conn, null, 'booking_auto_decline', 'booking', Number(b.id));
+      await notifyBooking(conn, Number(b.id), 'auto_declined');
       return true;
     });
     if (done) count += 1;

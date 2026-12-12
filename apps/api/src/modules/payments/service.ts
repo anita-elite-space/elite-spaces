@@ -13,6 +13,7 @@ import { customerRefund, refundPercent } from '../../utils/refundPolicy';
 import { occupiedSlots } from '../../utils/slots';
 import { ownerRespondBy } from '../owner/service';
 import { BOOKING_COLUMNS, toView } from '../bookings/service';
+import { notifyBooking } from '../notifications/service';
 
 const MAX_REFUND_ATTEMPTS = 10;
 
@@ -175,6 +176,7 @@ async function paymentCaptured(conn: PoolConnection, p: WebhookPayment): Promise
     );
   }
   await audit(conn, null, 'payment_captured', 'booking', Number(b.id), { payment: p.id, instant: Boolean(b.instant_book) });
+  await notifyBooking(conn, Number(b.id), b.instant_book ? 'instant' : 'request');
 }
 
 /** Takes the time slots again for a booking whose hold expired. False if the time was taken or blocked meanwhile. */
@@ -211,7 +213,10 @@ async function markRefundProcessed(conn: PoolConnection, row: RowDataPacket, raz
   if (row.status === 'processed') return;
   await conn.execute("UPDATE refunds SET razorpay_refund_id = ?, status = 'processed', processed_at = UTC_TIMESTAMP(), last_error = NULL WHERE id = ?", [razorpayRefundId, row.id]);
   await conn.execute("UPDATE payments SET status = 'refunded' WHERE id = ?", [row.payment_id]);
-  if (row.booking_id) await conn.execute("UPDATE bookings SET status = 'refunded' WHERE id = ? AND status = 'cancelled'", [row.booking_id]);
+  if (row.booking_id) {
+    await conn.execute("UPDATE bookings SET status = 'refunded' WHERE id = ? AND status = 'cancelled'", [row.booking_id]);
+    await notifyBooking(conn, Number(row.booking_id), 'refunded');
+  }
 }
 
 // ---------------------------------------------------------------- refunds
@@ -311,6 +316,7 @@ export async function cancelPaidBooking(userId: number, publicId: string, expect
       ? await createRefund(conn, Number(b.id), { feeChargedTo: 'customer', requestedBy: 'renter', actorId: userId, reason: `Customer cancelled (${preview.refundPercent}% under the ${preview.policy} rule)`, amountPaise: preview.refundPaise })
       : 0;
     await audit(conn, userId, 'booking_cancel_paid', 'booking', Number(b.id), { refundPaise: refunded, percent: preview.refundPercent });
+    await notifyBooking(conn, Number(b.id), 'customer_cancelled');
     return refunded;
   });
 }
@@ -337,6 +343,8 @@ export async function adminCancel(
       feeChargedTo: body.feeChargedTo, requestedBy: 'admin', actorId: adminId, reason: body.reason, amountPaise: body.refundPaise,
     });
     await audit(conn, adminId, 'booking_admin_cancel', 'booking', Number(b.id), { reason: body.reason, refundPaise: refunded, feeChargedTo: body.feeChargedTo });
+    // A hold was never paid, so nobody needs telling.
+    if (b.status !== 'held') await notifyBooking(conn, Number(b.id), 'team_cancelled');
     return refunded;
   });
 }
@@ -362,7 +370,7 @@ export async function processRefunds(): Promise<{ created: number; sent: number;
         feeChargedTo: 'owner',
         requestedBy: b.cancelled_by === 'owner' ? 'owner' : 'system',
         actorId: null,
-        reason: b.cancel_reason ?? 'Declined by the studio',
+        reason: b.cancel_reason ?? 'Declined by the space',
       }).catch((err) => (err instanceof HttpError && err.code === 'already_refunded' ? 0 : Promise.reject(err)));
     });
     if (amount > 0) created += 1;

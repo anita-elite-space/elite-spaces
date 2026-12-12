@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SPACE_TYPES, type Paginated, type SpaceSummary } from '@elite/shared';
-import { SPACE_TYPE_EMOJI, SPACE_TYPE_LABELS } from '@/lib/format';
+import { SPACE_TYPE_LABELS } from '@/lib/format';
 import { api, ApiError } from '@/lib/api';
 import { SearchForm, type SearchValues } from '@/components/SearchForm';
 import { SpaceCard } from '@/components/SpaceCard';
 
-export const metadata: Metadata = { title: 'Explore studios' };
+export const metadata: Metadata = { title: 'Explore spaces' };
 
 const KEYS = ['city', 'locality', 'type', 'date', 'startTime', 'endTime', 'minPricePaise', 'maxPricePaise', 'page'] as const;
 
@@ -33,7 +33,7 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
   try {
     result = await api<Paginated<SpaceSummary>>(`/api/spaces?${new URLSearchParams(values)}`, { auth: false });
   } catch (e) {
-    error = e instanceof ApiError && e.status === 400 ? 'Some filters are not valid. Please adjust them.' : 'Studios could not be loaded.';
+    error = e instanceof ApiError && e.status === 400 ? 'Some filters are not valid. Please adjust them.' : 'Spaces could not be loaded.';
   }
 
   return (
@@ -42,9 +42,9 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
       <div className="hero-glow g1" aria-hidden />
       <div className="hero-glow g2" aria-hidden />
       <div className="container stack" style={{ gap: 18, position: 'relative' }}>
-        <span className="eyebrow-x">🔎 Explore</span>
+        <span className="eyebrow-x">Explore</span>
         <h1 className="page-hero-title">
-          Studios in <span className="grad-text">{values.city ?? 'Pune'}</span>
+          Spaces in <span className="grad-text">{values.city ?? 'Pune'}</span>
         </h1>
         <SearchForm values={values as SearchValues} />
       </div>
@@ -54,10 +54,10 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
       {error && <p className="alert alert-bad">{error}</p>}
       <div className="row" style={{ gap: 10 }}>
         <nav className="chips" aria-label="Activity">
-          <Link href="/spaces" className={`chip chip-event ${!values.type ? 'chip-on' : ''}`}>✨ All</Link>
+          <Link href="/spaces" className={`chip chip-event ${!values.type ? 'chip-on' : ''}`}>All</Link>
           {SPACE_TYPES.filter((t) => t !== 'other').map((t) => (
             <Link key={t} href={`/spaces?${new URLSearchParams({ ...values, type: t })}`} className={`chip type-${t} ${values.type === t ? 'chip-on' : ''}`}>
-              {SPACE_TYPE_EMOJI[t]} {SPACE_TYPE_LABELS[t]}
+              {SPACE_TYPE_LABELS[t]}
             </Link>
           ))}
         </nav>
@@ -68,13 +68,12 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
         <>
           {result.items.length === 0 ? (
             <div className="empty-state">
-              <span aria-hidden>🔍</span>
-              <p>No studios match. Try another area, activity or time.</p>
+                            <p>No spaces match. Try another area, activity or time.</p>
               <Link href="/spaces" className="btn btn-ghost">Clear filters</Link>
             </div>
           ) : (
             <p className="result-count">
-              <strong>{result.items.length}</strong> studio{result.items.length === 1 ? '' : 's'}
+              <strong>{result.items.length}</strong> space{result.items.length === 1 ? '' : 's'}
               {values.date ? ' free at that time' : ''}
             </p>
           )}

@@ -3,8 +3,9 @@ import { notFound } from 'next/navigation';
 import type { Review, SpaceDetail } from '@elite/shared';
 import { Stars } from '@/components/Stars';
 import { api, ApiError, getMe } from '@/lib/api';
-import { istToday, minutesLabel, rupees, SPACE_TYPE_EMOJI, SPACE_TYPE_LABELS } from '@/lib/format';
+import { istToday, minutesLabel, rupees, SPACE_TYPE_LABELS } from '@/lib/format';
 import { BookingPicker } from '@/components/BookingPicker';
+import { PriceTable } from '@/components/PriceTable';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const POLICY_TEXT: Record<string, string> = {
@@ -40,11 +41,11 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
     <div className="container section stack" style={{ gap: 24 }}>
       <div>
         <span className={`chip type-${space.spaceType}`} style={{ marginBottom: 10 }}>
-          {SPACE_TYPE_EMOJI[space.spaceType]} {SPACE_TYPE_LABELS[space.spaceType]} studio
+          {SPACE_TYPE_LABELS[space.spaceType]} space
         </span>
         <h1 style={{ marginBottom: 4 }}>{space.name}</h1>
         <p className="muted" style={{ margin: 0 }}>
-          📍 {space.locality}, {space.city}
+          {space.locality}, {space.city}
           {space.ratingAvg !== null && <span className="rating">{` · ★ ${space.ratingAvg.toFixed(1)} (${space.ratingCount} reviews)`}</span>}
         </p>
       </div>
@@ -117,7 +118,7 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
             <ul className="list-plain">
               <li>Minimum booking: {minutesLabel(space.minBookingMinutes)}</li>
               {space.bufferMinutes > 0 && <li>{space.bufferMinutes} min cleaning gap after each booking</li>}
-              <li>{space.instantBook ? 'Instant book: confirmed as soon as you pay' : 'Request to book: the studio confirms your request'}</li>
+              <li>{space.instantBook ? 'Instant book: confirmed as soon as you pay' : 'Request to book: the space confirms your request'}</li>
               <li>Cancellation: {POLICY_TEXT[space.cancellationPolicy]}</li>
             </ul>
           </section>
@@ -145,11 +146,14 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
 
         <aside className="booking-panel card stack">
           <div className="price" style={{ fontSize: '1.4rem' }}>
-            {rupees(space.pricePerHourPaise)} <small>/ hour</small>
+            {space.fromPricePerHourPaise < space.pricePerHourPaise || Object.keys(space.prices).length > 0 ? <small>From </small> : null}
+            {rupees(space.fromPricePerHourPaise)} <small>/ hour</small>
           </div>
+          <PriceTable prices={space.prices} basePerHourPaise={space.pricePerHourPaise} />
           <BookingPicker
             spaceId={space.id}
             pricePerHourPaise={space.pricePerHourPaise}
+            prices={space.prices}
             minBookingMinutes={space.minBookingMinutes}
             initialDate={istToday(1)}
             signedIn={Boolean(me)}

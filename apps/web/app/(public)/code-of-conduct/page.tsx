@@ -13,8 +13,8 @@ export default function CodeOfConductPage() {
       </div>
       <h1>Elite Spaces – Code of Conduct</h1>
       <p className="muted">
-        Elite Spaces brings customers, talent and studios together. Everyone must feel safe. This code applies to every customer,
-        talent, studio owner and team member, on the platform and at every event. Safety comes before everything else.
+        Elite Spaces brings customers, talent and spaces together. Everyone must feel safe. This code applies to every customer,
+        talent, space owner and team member, on the platform and at every event. Safety comes before everything else.
       </p>
 
       <h2>Zero tolerance</h2>
@@ -46,7 +46,7 @@ export default function CodeOfConductPage() {
 
       <h2>Reporting a problem</h2>
       <p>
-        Use “🚩 Report a problem” on any profile, video, request or gig, or from My account. Safety reports are reviewed within
+        Use “Report a problem” on any profile, video, request or gig, or from My account. Safety reports are reviewed within
         1 hour, others within 24 hours. Your identity is kept confidential. In an emergency, call <strong>112</strong> first.
       </p>
       <p>

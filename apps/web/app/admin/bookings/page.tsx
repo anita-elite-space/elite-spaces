@@ -19,7 +19,7 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1 className="admin-title">💳 Bookings</h1>
+          <h1 className="admin-title">Bookings</h1>
           <p className="page-sub">Find a booking by its code (ES-XXXXXX) or the customer’s phone. Payments are confirmed only by Razorpay’s webhook.</p>
         </div>
       </div>

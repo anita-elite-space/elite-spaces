@@ -15,7 +15,7 @@ export default async function OwnersPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="stack">
-      <h1 className="admin-title">Studio owners</h1>
+      <h1 className="admin-title">Space owners</h1>
       <Flash ok={sp.ok} error={sp.error} />
 
       {has(perms, 'owners.manage') && (
@@ -46,7 +46,7 @@ export default async function OwnersPage({ searchParams }: { searchParams: Promi
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Name</th><th>Phone</th><th>Studios</th><th /></tr>
+              <tr><th>Name</th><th>Phone</th><th>Spaces</th><th /></tr>
             </thead>
             <tbody>
               {items.map((o) => (
@@ -55,8 +55,14 @@ export default async function OwnersPage({ searchParams }: { searchParams: Promi
                   <td>{o.phone}</td>
                   <td>{o.studioCount}</td>
                   <td>
+                    {has(perms, 'admins.manage') && (
+                      <Link href={`/admin/audit?actorId=${o.id}`} className="btn btn-ghost btn-small">View activity</Link>
+                    )}{' '}
+                    {has(perms, 'support.manage') && (
+                      <Link href={`/admin/support/new?userId=${o.id}&name=${encodeURIComponent(o.name ?? '')}`} className="btn btn-ghost btn-small">Message</Link>
+                    )}{' '}
                     {has(perms, 'studios.manage') && (
-                      <Link href={`/admin/studios/new?ownerId=${o.id}`} className="btn btn-ghost btn-small">+ Add studio</Link>
+                      <Link href={`/admin/studios/new?ownerId=${o.id}`} className="btn btn-ghost btn-small">+ Add space</Link>
                     )}
                   </td>
                 </tr>

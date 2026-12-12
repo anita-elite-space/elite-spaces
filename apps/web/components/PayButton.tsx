@@ -71,7 +71,7 @@ export function PayButton({ bookingId, amountPaise }: { bookingId: string; amoun
         name: 'Elite Spaces',
         description: order.description,
         prefill: { contact: order.contact },
-        theme: { color: '#6d28d9' },
+        theme: { color: '#fde047' },
         handler: () => setConfirming(true),
         modal: { ondismiss: () => setError(null) },
       });
@@ -94,7 +94,7 @@ export function PayButton({ bookingId, amountPaise }: { bookingId: string; amoun
     <div className="stack" style={{ gap: 8, alignItems: 'center' }}>
       {fakeOrder ? (
         <div className="dev-pay">
-          <strong>🧪 Development mode</strong>
+          <strong>Development mode</strong>
           <span className="faint">Razorpay keys are not set, so no real payment window opens. Simulate a successful UPI payment:</span>
           <button className="btn" type="button" onClick={simulate} disabled={pending}>
             {pending ? 'Paying…' : `Simulate payment of ${rupees(amountPaise)}`}
@@ -105,7 +105,7 @@ export function PayButton({ bookingId, amountPaise }: { bookingId: string; amoun
           {pending ? 'Opening…' : `Pay ${rupees(amountPaise)}`}
         </button>
       )}
-      <span className="faint">🔒 UPI, cards and net banking via Razorpay. Your slot stays held while you pay.</span>
+      <span className="faint">UPI, cards and net banking via Razorpay. Your slot stays held while you pay.</span>
       {error && <p className="alert alert-bad" role="alert" style={{ margin: 0 }}>{error}</p>}
     </div>
   );

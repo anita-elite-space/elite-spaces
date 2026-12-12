@@ -1,4 +1,7 @@
+import type { CustomerPrices } from './pricing';
 import {
+  PRICE_SLOTS,
+  SEND_BACK_REASONS,
   ADMIN_PERMISSIONS,
   CHECK_STATUSES,
   ID_TYPES,
@@ -41,7 +44,10 @@ export interface SpaceSummary {
   locality: string;
   city: string;
   spaceType: SpaceType;
+  /** Base price per hour (used for any slot without its own price). */
   pricePerHourPaise: number;
+  /** Lowest hourly price of any slot ("From Rs X / hour"). */
+  fromPricePerHourPaise: number;
   ratingAvg: number | null;
   ratingCount: number;
   instantBook: boolean;
@@ -69,6 +75,8 @@ export interface SpaceDetail extends SpaceSummary {
   equipment: { name: string; quantity: number }[];
   rules: string[];
   openingHours: OpeningHours[];
+  /** Customer prices by slot set by Elite Spaces (paise). Missing slots use pricePerHourPaise. */
+  prices: CustomerPrices;
 }
 
 export interface AvailabilitySlot {
@@ -151,8 +159,12 @@ export interface Paginated<T> {
 
 /** A space as its owner (or an admin) sees it, in any status. */
 /** A studio as its owner sees it: no price (Elite Spaces sets the price customers pay). */
-export interface OwnerSpace extends Omit<SpaceDetail, 'pricePerHourPaise'> {
+export interface OwnerSpace extends Omit<SpaceDetail, 'pricePerHourPaise' | 'fromPricePerHourPaise' | 'prices'> {
   status: SpaceStatus;
+  /** What the owner expects to earn per slot. Only the owner and admins see these; never customers. */
+  ownerRates: OwnerRate[];
+  /** Review conversation with our team, oldest first. */
+  reviewHistory: SpaceReviewEntry[];
   /** Admin's reason when a listing was sent back to draft. */
   reviewNote: string | null;
   createdAt: string;
@@ -162,6 +174,8 @@ export interface OwnerSpace extends Omit<SpaceDetail, 'pricePerHourPaise'> {
 export interface AdminSpace extends OwnerSpace {
   /** Set by Elite Spaces; 0 until an admin sets it (a studio cannot go live without a price). */
   pricePerHourPaise: number;
+  fromPricePerHourPaise: number;
+  prices: CustomerPrices;
   owner: { id: number; name: string | null; phone: string };
 }
 
@@ -588,6 +602,8 @@ export interface SupportConversation {
   status: SupportStatus;
   /** Who wrote last: "support" means the team has replied and is waiting for the customer. */
   lastSender: 'user' | 'support';
+  /** "support" when our team opened the chat (for example "Message owner" in the admin console). */
+  startedBy: 'user' | 'support';
   lastMessageAt: string;
   lastMessage: string | null;
   unread: number;
@@ -659,4 +675,39 @@ export interface AdminPayout extends OwnerPayout {
   /** Razorpay fees charged to the studio this week. */
   feesPaise: number;
   calculatedAt: string;
+}
+
+// ---------------------------------------------------------------- in-app notifications (the bell)
+/** One notification. Owner notifications never contain amounts, prices or customer contact details. */
+export interface AppNotification {
+  id: number;
+  /** Event name, e.g. "booking_request" or "space_submitted". */
+  kind: string;
+  title: string;
+  body: string;
+  /** Website path to open, e.g. "/owner/bookings?tab=requests". */
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------- owner expected rates
+export type PriceSlot = (typeof PRICE_SLOTS)[number];
+/** An owner's expected earning for one slot, in paise (per hour, or per package for half_day/full_day). */
+export interface OwnerRate {
+  slot: PriceSlot;
+  expectedPaise: number;
+  maxDiscountPercent: number;
+}
+
+// ---------------------------------------------------------------- space review history
+export type SendBackReason = (typeof SEND_BACK_REASONS)[number];
+export interface SpaceReviewEntry {
+  id: number;
+  /** "team" for admins (owners never see which staff member). */
+  by: 'owner' | 'team' | 'system';
+  kind: 'submitted' | 'sent_back' | 'approved' | 'note' | 'suspended' | 'unsuspended';
+  reasons: SendBackReason[];
+  text: string | null;
+  createdAt: string;
 }

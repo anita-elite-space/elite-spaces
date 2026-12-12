@@ -21,11 +21,11 @@ export default async function AdminPayoutsPage({ searchParams }: { searchParams:
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1 className="admin-title">🏦 Payouts</h1>
-          <p className="page-sub">Weekly payouts to studio owners (Monday–Sunday, India time). Net = paid by customers − 15% commission − Razorpay fees charged to the studio. Calculated automatically every Monday at 8 am.</p>
+          <h1 className="admin-title">Payouts</h1>
+          <p className="page-sub">Weekly payouts to space owners (Monday–Sunday, India time). Net = paid by customers − 15% commission − Razorpay fees charged to the space. Calculated automatically every Monday at 8 am.</p>
         </div>
         <div className="page-actions">
-          <a href={`/admin/payouts/export?week=${week}`} className="btn btn-ghost">⬇ CSV for bank transfers</a>
+          <a href={`/admin/payouts/export?week=${week}`} className="btn btn-ghost">CSV for bank transfers</a>
         </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />

@@ -1,5 +1,5 @@
 // Owner dashboard pages run alongside the owner layout, so each page checks the account itself
-// before calling the owner API (the layout shows sign-in or "List your studio" instead).
+// before calling the owner API (the layout shows sign-in or "List your space" instead).
 import { redirect } from 'next/navigation';
 import { getMe } from './api';
 
@@ -10,7 +10,7 @@ export async function requireOwnerPage(path: string) {
   return me;
 }
 
-/** For /owner itself: null when the layout is showing sign-in or "List your studio". */
+/** For /owner itself: null when the layout is showing sign-in or "List your space". */
 export async function ownerOrNull() {
   const me = await getMe();
   return me && me.role === 'owner' ? me : null;

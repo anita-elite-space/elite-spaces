@@ -16,21 +16,12 @@ function cityAndArea(f: FormData) {
 export function studioDetails(f: FormData, { withPrice = true }: { withPrice?: boolean } = {}) {
   const price = withPrice ? rupeesToPaise(str(f, 'price')) : undefined;
   if (price === null) throw new ApiError(400, 'bad_price', 'Enter the price in rupees, like 600 or 650.50');
-  const coord = (key: string) => {
-    const v = str(f, key);
-    if (!v) return null;
-    const n = Number(v);
-    if (!Number.isFinite(n)) throw new ApiError(400, 'bad_coord', 'Latitude and longitude must be numbers, like 18.5590');
-    return n;
-  };
   return {
     name: str(f, 'name'),
     description: str(f, 'description') || null,
     spaceType: str(f, 'spaceType'),
     ...cityAndArea(f),
     address: str(f, 'address'),
-    lat: coord('lat'),
-    lng: coord('lng'),
     ...(price === undefined ? {} : { pricePerHourPaise: price }),
     minBookingMinutes: Number(str(f, 'minBookingMinutes')),
     bufferMinutes: Number(str(f, 'bufferMinutes')),

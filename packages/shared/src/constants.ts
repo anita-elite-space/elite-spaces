@@ -121,3 +121,56 @@ export const BOOKING_WINDOW_DAYS = 60;
 export const MAX_ACTIVE_HOLDS_PER_USER = 3;
 /** Platform commission, deducted from the studio payout (renter pays the listed price). Assumption: confirm before launch. */
 export const COMMISSION_PERCENT = 15;
+
+// ---------------------------------------------------------------- owner expected rates
+/** Slots a studio owner states an expected rate for (what they want to EARN, before our commission). */
+export const PRICE_SLOTS = ['morning', 'afternoon', 'evening', 'weekend', 'half_day', 'full_day'] as const;
+/** Needed before a studio can be sent for review. */
+export const REQUIRED_PRICE_SLOTS = ['morning', 'afternoon', 'evening'] as const;
+/** Hourly slots (the rest are packages: half day = 4 hours, full day = 8 hours). */
+export const HOURLY_PRICE_SLOTS = ['morning', 'afternoon', 'evening', 'weekend'] as const;
+export const HALF_DAY_HOURS = 4;
+export const FULL_DAY_HOURS = 8;
+export const MAX_OWNER_DISCOUNT_PERCENT = 50;
+/** Local (India) hours where the day slots start: morning until 12, afternoon 12-17, evening from 17. */
+export const AFTERNOON_STARTS_HOUR = 12;
+export const EVENING_STARTS_HOUR = 17;
+
+// ---------------------------------------------------------------- space review (owner <-> our team)
+/** Tick-box reasons when our team sends a space back to its owner. */
+export const SEND_BACK_REASONS = [
+  'photo_quality',
+  'blurry_images',
+  'more_photos',
+  'address_unclear',
+  'description_short',
+  'hours_wrong',
+  'equipment_incomplete',
+  'rules_unclear',
+  'rates_unclear',
+] as const;
+export const SEND_BACK_REASON_LABELS: Record<(typeof SEND_BACK_REASONS)[number], string> = {
+  photo_quality: 'Photo quality is low',
+  blurry_images: 'Images are blurry or unclear',
+  more_photos: 'Need more photos (room, entrance, equipment)',
+  address_unclear: 'Address or location unclear',
+  description_short: 'Description too short',
+  hours_wrong: 'Opening hours look wrong',
+  equipment_incomplete: 'Equipment list incomplete',
+  rules_unclear: 'House rules missing or unclear',
+  rates_unclear: 'Expected rates missing or unclear',
+};
+/** Which part of the space page each reason points to (for "what to fix" links). */
+export const SEND_BACK_REASON_SECTIONS: Record<(typeof SEND_BACK_REASONS)[number], string> = {
+  photo_quality: 'photos',
+  blurry_images: 'photos',
+  more_photos: 'photos',
+  address_unclear: 'details',
+  description_short: 'details',
+  hours_wrong: 'hours',
+  equipment_incomplete: 'equipment',
+  rules_unclear: 'rules',
+  rates_unclear: 'rates',
+};
+export const REVIEW_NOTE_MAX = 1000;
+export const MAX_OWNER_NOTES_PER_DAY = 20;

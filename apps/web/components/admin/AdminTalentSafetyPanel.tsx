@@ -13,7 +13,7 @@ export function AdminTalentSafetyPanel({ t, contacts, permissions }: { t: AdminT
   const hidden = <input type="hidden" name="id" value={t.id} />;
   return (
     <section id="safety" className="card stack">
-      <h2 style={{ margin: 0 }}>🛡️ Safety</h2>
+      <h2 style={{ margin: 0 }}>Safety</h2>
       <div className="verify-grid">
         <div className="verify-block stack">
           <div className="row">
@@ -29,7 +29,7 @@ export function AdminTalentSafetyPanel({ t, contacts, permissions }: { t: AdminT
                 <label className="faint" htmlFor="verifiedUntil">Valid until</label>
                 <input id="verifiedUntil" name="verifiedUntil" type="date" required min={istDatePlus(1)} defaultValue={istDatePlus(POLICE_VERIFICATION_DAYS)} />
                 <input name="note" required minLength={3} maxLength={500} placeholder="What you checked (e.g. PCC no., police station, date)" />
-                <div><button className="btn btn-small" type="submit">🛡️ Mark police verified</button></div>
+                <div><button className="btn btn-small" type="submit">Mark police verified</button></div>
               </form>
               {t.policeVerifiedUntil && (
                 <form action={policeAction} className="row">
@@ -47,7 +47,7 @@ export function AdminTalentSafetyPanel({ t, contacts, permissions }: { t: AdminT
 
         <div className="verify-block stack">
           <div className="row">
-            <strong>🆘 Emergency contacts</strong>
+            <strong>Emergency contacts</strong>
             <span className={`badge ${t.emergencyContactCount > 0 ? 'badge-ok' : 'badge-warn'}`}>{t.emergencyContactCount} saved</span>
           </div>
           {t.emergencyContactCount === 0 && <p className="faint" style={{ margin: 0 }}>Required before this talent can apply to gigs or be shortlisted.</p>}

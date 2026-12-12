@@ -13,7 +13,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const me = await getMe();
   if (!me) redirect('/signin?next=/account');
   const sp = await searchParams;
-  const initial = (me.name ?? '🙂').slice(0, 1).toUpperCase();
+  const initial = (me.name ?? 'Me').slice(0, 1).toUpperCase();
 
   return (
     <div className="stack-lg">
@@ -28,7 +28,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       </div>
       <div className="stack" style={{ gap: 20, maxWidth: 760 }}>
         {sp.restored && (
-          <div className="alert alert-ok" role="status">🎉 Welcome back! Your account deletion was cancelled and everything is restored.</div>
+          <div className="alert alert-ok" role="status">Welcome back! Your account deletion was cancelled and everything is restored.</div>
         )}
         {sp.error && <div className="alert alert-bad" role="alert">{sp.error}</div>}
         {sp.ok && <div className="alert alert-ok" role="status">{sp.ok}</div>}
@@ -67,10 +67,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <section className="card stack">
           <h2 className="card-title">Rules and privacy</h2>
           <div className="account-links">
-            <Link href="/code-of-conduct">🤝 Code of Conduct</Link>
-            <Link href="/privacy">🔒 Privacy policy</Link>
-            <Link href="/talent-agreement">📝 Talent Agreement</Link>
-            <Link href="/report">🛟 Report a problem</Link>
+            <Link href="/code-of-conduct">Code of Conduct</Link>
+            <Link href="/privacy">Privacy policy</Link>
+            <Link href="/talent-agreement">Talent Agreement</Link>
+            <Link href="/report">Report a problem</Link>
           </div>
         </section>
 

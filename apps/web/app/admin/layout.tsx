@@ -2,9 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AdminNav } from '@/components/admin/AdminNav';
 import { signOutAction } from '@/lib/actions';
+import { formatPhone } from '@/lib/format';
 import type { AdminDashboard } from '@elite/shared';
 import { ADMIN_MENU, getAdmin, has } from '@/lib/admin';
 import { api } from '@/lib/api';
+import { unreadNotifications } from '@/lib/notifications';
+import { BackButton } from '@/components/BackButton';
+import { LogoMark } from '@/components/LogoMark';
+import { DashboardBack } from '@/components/DashboardBack';
 
 export const metadata: Metadata = { title: { default: 'Admin', template: '%s · Admin · Elite Spaces' }, robots: { index: false } };
 
@@ -24,7 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <div className="container section stack" style={{ alignItems: 'flex-start' }}>
         <h1>Admins only</h1>
         <p className="muted">This section is only for Elite Spaces admins. Your account ({me.phone}) is not an admin.</p>
-        <Link href="/" className="btn">Back to the website</Link>
+        <BackButton href="/" label="Back to home" home />
       </div>
     );
   }
@@ -34,33 +39,37 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const counts = has(permissions, 'talent.manage', 'safety.manage', 'support.manage')
     ? await api<AdminDashboard>('/api/admin/dashboard').catch(() => null)
     : null;
-  const badges: Record<string, number | undefined> = { '/admin/enquiries': counts?.newEnquiries, '/admin/matches': counts?.openMatches, '/admin/gigs': counts?.gigApplications, '/admin/safety': counts?.openIncidents, '/admin/support': counts?.supportWaiting };
+  const bell = await unreadNotifications();
+  const badges: Record<string, number | undefined> = { '/admin/notifications': bell, '/admin/enquiries': counts?.newEnquiries, '/admin/matches': counts?.openMatches, '/admin/gigs': counts?.gigApplications, '/admin/safety': counts?.openIncidents, '/admin/support': counts?.supportWaiting };
 
   return (
     <div className="admin-shell">
       <aside className="admin-side">
         <Link href="/admin" className="brand">
-          <span className="logo-mark" aria-hidden>E</span>
+          <LogoMark />
           Elite <span>Spaces</span>
         </Link>
         <span className="admin-tag">Admin console</span>
-        <AdminNav items={menu.map(({ href, label, icon }) => ({ href, label, icon, badge: badges[href] }))} />
+        <AdminNav items={menu.map(({ href, label }) => ({ href, label, badge: badges[href] }))} />
         <div className="spacer" />
         <div className="admin-me">
           <div className="row" style={{ gap: 10 }}>
             <span className="avatar" aria-hidden>{initials(me.name ?? 'Admin')}</span>
             <div style={{ minWidth: 0 }}>
               <div className="admin-me-name">{me.name ?? 'Admin'}</div>
-              <div className="admin-me-phone">{me.phone}</div>
+              <div className="admin-me-phone">{formatPhone(me.phone)}</div>
             </div>
           </div>
-          <Link href="/" className="faint">← View website</Link>
+          <BackButton href="/" label="Back to website" home />
           <form action={signOutAction}>
-            <button className="linklike" type="submit">Sign out</button>
+            <button className="btn btn-ghost btn-small btn-block" type="submit">Sign out</button>
           </form>
         </div>
       </aside>
-      <main className="admin-main">{children}</main>
+      <main className="admin-main">
+        <DashboardBack root="/admin" />
+        {children}
+      </main>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { ACCOUNT_DELETION_GRACE_DAYS } from '@elite/shared';
 import { getMe } from '@/lib/api';
 import { deleteAccountAction } from '@/lib/actions';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata: Metadata = { title: 'Delete my account', robots: { index: false } };
 
@@ -14,7 +15,7 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
 
   return (
     <div className="container section stack" style={{ gap: 20, maxWidth: 720 }}>
-      <Link href="/account" className="back">← Profile and settings</Link>
+      <BackButton href="/account" label="Back to profile and settings" />
       <div className="page-head">
         <div>
           <h1 className="page-title">Delete my account</h1>
@@ -34,12 +35,12 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
           <div className="card stack">
             <h2 style={{ margin: 0 }}>What happens</h2>
             <ul className="delete-list">
-              <li>🚪 You are <strong>signed out everywhere</strong> straight away.</li>
-              <li>🙈 Your talent profile and any studios you own are <strong>hidden</strong> straight away.</li>
-              <li>⏳ After <strong>{ACCOUNT_DELETION_GRACE_DAYS} days</strong> we permanently delete your name, email, mobile number, talent profile and
+              <li>You are <strong>signed out everywhere</strong> straight away.</li>
+              <li>Your talent profile and any spaces you own are <strong>hidden</strong> straight away.</li>
+              <li>After <strong>{ACCOUNT_DELETION_GRACE_DAYS} days</strong> we permanently delete your name, email, mobile number, talent profile and
                 every file you uploaded (ID, selfie, audition, photos and videos).</li>
               <li>↩️ Changed your mind? <strong>Just sign in again within {ACCOUNT_DELETION_GRACE_DAYS} days</strong> and everything comes back.</li>
-              <li>🧾 We keep past booking and payment records without your name or number, because the law requires them.</li>
+              <li>We keep past booking and payment records without your name or number, because the law requires them.</li>
             </ul>
             <p className="faint" style={{ margin: 0 }}>Upcoming bookings must be cancelled before you can delete your account.</p>
           </div>

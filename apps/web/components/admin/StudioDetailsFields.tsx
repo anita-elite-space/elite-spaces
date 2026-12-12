@@ -22,7 +22,7 @@ export function StudioDetailsFields({ space, areas, showPrice = true }: { space?
   return (
     <div className="form-grid">
       <div className="field span-2">
-        <label htmlFor="name">Studio name</label>
+        <label htmlFor="name">Space name</label>
         <input id="name" name="name" required minLength={3} maxLength={160} defaultValue={space?.name} placeholder="Elite Motion Studio" />
       </div>
       <div className="field">
@@ -38,7 +38,7 @@ export function StudioDetailsFields({ space, areas, showPrice = true }: { space?
           {CITIES.map((city) => {
             const inCity = options.filter((a) => a.city === city);
             return (
-              <optgroup key={city} label={inCity.length ? `📍 ${city}` : `📍 ${city} (add areas first)`}>
+              <optgroup key={city} label={inCity.length ? `${city}` : `${city} (add areas first)`}>
                 {inCity.map((a) => (
                   <option key={`${a.city}::${a.name}`} value={`${a.city}::${a.name}`}>
                     {a.name}, {a.city}
@@ -61,7 +61,7 @@ export function StudioDetailsFields({ space, areas, showPrice = true }: { space?
         <div className="field">
           <label htmlFor="price">Price per hour (₹, what customers pay)</label>
           <input id="price" name="price" required inputMode="decimal" pattern="\d{1,7}(\.\d{1,2})?" defaultValue={price > 0 ? paiseToRupeesInput(price) : ''} placeholder="600" />
-          {space && price === 0 && <p className="faint" style={{ margin: '4px 0 0' }}>⚠️ Not set yet: the studio cannot go live without a price.</p>}
+          {space && price === 0 && <p className="faint" style={{ margin: '4px 0 0' }}>Not set yet: the space cannot go live without a price.</p>}
         </div>
       )}
       <div className="field">
@@ -81,14 +81,6 @@ export function StudioDetailsFields({ space, areas, showPrice = true }: { space?
         <select id="cancellationPolicy" name="cancellationPolicy" defaultValue={space?.cancellationPolicy ?? 'moderate'}>
           {CANCELLATION_POLICIES.map((p) => <option key={p} value={p}>{POLICY_LABELS[p] ?? p}</option>)}
         </select>
-      </div>
-      <div className="field">
-        <label htmlFor="lat">Latitude (optional)</label>
-        <input id="lat" name="lat" inputMode="decimal" defaultValue={space?.lat ?? ''} placeholder="18.5590" />
-      </div>
-      <div className="field">
-        <label htmlFor="lng">Longitude (optional)</label>
-        <input id="lng" name="lng" inputMode="decimal" defaultValue={space?.lng ?? ''} placeholder="73.7868" />
       </div>
       <label className="check span-2">
         <input type="checkbox" name="instantBook" defaultChecked={space?.instantBook ?? true} /> Instant booking (no owner approval needed)

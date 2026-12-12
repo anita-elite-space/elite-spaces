@@ -16,7 +16,7 @@ export function AdminPortfolioPanel({ talentId, items }: { talentId: number; ite
   return (
     <section id="portfolio" className="card stack">
       <div className="row">
-        <h2 style={{ margin: 0 }}>📸 Portfolio</h2>
+        <h2 style={{ margin: 0 }}>Portfolio</h2>
         {waiting > 0 && <span className="badge badge-warn">{waiting} waiting for review</span>}
       </div>
       <p className="faint" style={{ margin: 0 }}>
@@ -34,7 +34,7 @@ export function AdminPortfolioPanel({ talentId, items }: { talentId: number; ite
               <figure key={m.id} className="pf-tile">
                 <div className="pf-media">
                   {m.status === 'processing' || m.status === 'failed' ? (
-                    <div className="pf-placeholder">{m.status === 'processing' ? '⏳' : '⚠️'}</div>
+                    <div className="pf-placeholder">{m.status === 'processing' ? 'Processing…' : 'Failed'}</div>
                   ) : m.kind === 'photo' ? (
                     <a href={src} target="_blank" rel="noopener noreferrer">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -64,7 +64,7 @@ export function AdminPortfolioPanel({ talentId, items }: { talentId: number; ite
                         <input type="hidden" name="id" value={talentId} />
                         <input type="hidden" name="mediaId" value={m.id} />
                         <input type="hidden" name="show" value={String(m.showcaseHidden)} />
-                        <button className="linklike" type="submit">{m.showcaseHidden ? '▶ Show in Showcase' : '⏸ Keep out of Showcase'}</button>
+                        <button className="linklike" type="submit">{m.showcaseHidden ? '▶ Show in Showcase' : 'Keep out of Showcase'}</button>
                       </form>
                     ) : (
                       <span className="faint">Over {SHOWCASE_MAX_SECONDS}s: not in Showcase</span>

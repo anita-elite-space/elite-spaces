@@ -4,6 +4,7 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import {
   BOOKING_WINDOW_DAYS,
   COMMISSION_PERCENT,
+  quoteBooking,
   HOLD_MINUTES,
   REVIEW_WINDOW_DAYS,
   MAX_ACTIVE_HOLDS_PER_USER,
@@ -12,7 +13,9 @@ import {
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import type { AuthUser } from '../../middleware/auth';
-import { bookingAmounts, isSlotAligned, occupiedSlots } from '../../utils/slots';
+import { isSlotAligned, occupiedSlots } from '../../utils/slots';
+import { commissionPaise as commissionOf } from '../../utils/money';
+import { customerPrices } from '../spaces/service';
 import { addMinutes, utcToIst } from '../../utils/time';
 
 export interface HoldInput {
@@ -83,7 +86,10 @@ export async function createHold(input: HoldInput): Promise<BookingView> {
     // Free expired holds overlapping this time, so their slots do not block for up to a minute until the job runs.
     await releaseExpiredHolds(conn, { spaceId, from: slots[0], to: addMinutes(slots[slots.length - 1], 1) });
 
-    const { amountPaise, commissionPaise } = bookingAmounts(Number(space.price_per_hour_paise), durationMinutes, COMMISSION_PERCENT);
+    // Time-of-day prices (shared rules, also shown to the customer before paying); our commission is a share of it.
+    const quote = quoteBooking(await customerPrices(conn, spaceId), Number(space.price_per_hour_paise), local.weekday, startMin, durationMinutes);
+    const amountPaise = quote.amountPaise;
+    const commissionPaise = commissionOf(amountPaise, COMMISSION_PERCENT);
     const id = crypto.randomUUID();
     const [res] = await conn.execute<ResultSetHeader>(
       `INSERT INTO bookings (public_id, renter_id, space_id, starts_at, ends_at, duration_minutes,

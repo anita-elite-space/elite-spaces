@@ -3,6 +3,7 @@ import { Flash } from '@/components/admin/Flash';
 import { TalentFields } from '@/components/admin/TalentFields';
 import { createTalentAction } from '@/lib/admin-actions';
 import { requirePagePermission, type Flash as FlashMessage } from '@/lib/admin';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata = { title: 'Add talent' };
 
@@ -11,7 +12,7 @@ export default async function NewTalentPage({ searchParams }: { searchParams: Pr
   const flash = await searchParams;
   return (
     <div className="stack">
-      <Link href="/admin/talent" className="faint">← All talent</Link>
+      <BackButton href="/admin/talent" label="Back to all talent" />
       <h1 className="admin-title">Add talent</h1>
       <Flash {...flash} />
       <form action={createTalentAction} className="card stack">

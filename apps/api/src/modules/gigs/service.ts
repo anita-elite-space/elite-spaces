@@ -108,7 +108,7 @@ async function lockOpenGigForTalent(conn: PoolConnection, gigId: number, t: Elig
 export async function apply(userId: number, gigId: number, body: ApplyBody): Promise<TalentGig> {
   assertNoContact(body.message, 'your message');
   const t = await eligibleTalent(userId);
-  if (!t) throw new HttpError(403, 'Only verified talent with the ✅ ID Verified badge can apply to gigs.', 'not_eligible');
+  if (!t) throw new HttpError(403, 'Only verified talent with the ID Verified badge can apply to gigs.', 'not_eligible');
   if (t.contacts === 0) throw new HttpError(409, 'Add at least one emergency contact on your talent profile before applying (safety rule).', 'emergency_contact_required');
   await withTransaction(async (conn) => {
     await assertConductAccepted(conn, userId);

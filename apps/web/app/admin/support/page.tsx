@@ -15,7 +15,7 @@ export default async function SupportInboxPage({ searchParams }: { searchParams:
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1 className="admin-title">💬 Support chats</h1>
+          <h1 className="admin-title">Support chats</h1>
           <p className="page-sub">Oldest waiting chat first. Customers see your replies as “Elite Spaces support”.</p>
         </div>
       </div>
@@ -24,8 +24,7 @@ export default async function SupportInboxPage({ searchParams }: { searchParams:
         <SupportInboxList items={items} filter={filter} />
         <div className="inbox-pane-empty">
           <div>
-            <span aria-hidden>💬</span>
-            <p>Choose a chat on the left to read and reply.</p>
+                        <p>Choose a chat on the left to read and reply.</p>
             <p className="faint">Safety problems belong in Safety: ask the person to use Report a problem.</p>
           </div>
         </div>

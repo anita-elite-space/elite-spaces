@@ -5,8 +5,9 @@ import { StudioDetailsFields } from '@/components/admin/StudioDetailsFields';
 import { api } from '@/lib/api';
 import { createOwnerStudioAction } from '@/lib/owner-actions';
 import { requireOwnerPage } from '@/lib/owner';
+import { BackButton } from '@/components/BackButton';
 
-export const metadata = { title: 'Add a studio' };
+export const metadata = { title: 'Add a space' };
 
 export default async function OwnerNewStudioPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireOwnerPage('/owner/studios/new');
@@ -14,10 +15,10 @@ export default async function OwnerNewStudioPage({ searchParams }: { searchParam
   const { items: areas } = await api<{ items: Locality[] }>('/api/localities', { auth: false });
   return (
     <div className="stack">
-      <Link href="/owner/studios" className="back">← My studios</Link>
+      <BackButton href="/owner/studios" label="Back to my spaces" />
       <div className="page-head">
         <div>
-          <h1 className="admin-title">Add a studio</h1>
+          <h1 className="admin-title">Add a space</h1>
           <p className="page-sub">Step 1 of 3: the main details. Next you add opening hours and photos, then send it to us for review. Elite Spaces sets the price customers pay and your payout.</p>
         </div>
       </div>

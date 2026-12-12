@@ -7,6 +7,7 @@ import { SpaceStatusBadge } from '@/components/admin/SpaceStatusBadge';
 import { StudioDetailsFields } from '@/components/admin/StudioDetailsFields';
 import { StudioPhotoManager } from '@/components/StudioPhotoManager';
 import {
+  saveCustomerPricesAction,
   saveEquipmentAction,
   saveHoursAction,
   deleteStudioPhotoAction,
@@ -17,8 +18,17 @@ import {
 } from '@/lib/admin-actions';
 import { api, ApiError } from '@/lib/api';
 import { has, requirePagePermission, type Flash as FlashMessage } from '@/lib/admin';
+import { BackButton } from '@/components/BackButton';
+import { ListEditor } from '@/components/admin/ListEditor';
+import { MAX_EQUIPMENT_ITEMS, MAX_SPACE_RULES } from '@elite/shared';
+import { OwnerRatesTable } from '@/components/admin/OwnerRatesTable';
+import { CustomerPricesFields } from '@/components/admin/CustomerPricesFields';
+import { ReviewTimeline } from '@/components/ReviewTimeline';
+import { SendBackForm } from '@/components/admin/SendBackForm';
+import { SpaceActivity } from '@/components/admin/SpaceActivity';
+import type { AdminAuditEntry } from '@elite/shared';
 
-export const metadata = { title: 'Studio' };
+export const metadata = { title: 'Space' };
 
 export default async function StudioPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<FlashMessage> }) {
   const { id } = await params;
@@ -34,6 +44,9 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
     throw err;
   }
   const canManage = has(perms, 'studios.manage');
+  const { items: activity } = await api<{ items: AdminAuditEntry[] }>(`/api/admin/spaces/${space.id}/activity`).catch(() => ({ items: [] as AdminAuditEntry[] }));
+  const lastSubmit = [...space.reviewHistory].reverse().find((e) => e.kind === 'submitted');
+  const ownerNote = lastSubmit?.text ?? null;
   const canReview = has(perms, 'studios.review');
   const areas = canManage
     ? (await api<{ items: AdminLocality[] }>('/api/admin/localities')).items.filter((a) => a.isActive)
@@ -50,18 +63,24 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="stack">
-      <Link href="/admin/studios" className="faint">← All studios</Link>
+      <BackButton href="/admin/studios" label="Back to all spaces" />
       <div className="row">
         <h1 className="admin-title">{space.name}</h1>
         <SpaceStatusBadge status={space.status} />
         <div className="spacer" />
+        {has(perms, 'support.manage') && (
+          <Link href={`/admin/support/new?userId=${space.owner.id}&name=${encodeURIComponent(space.owner.name ?? '')}&topic=studio`} className="btn btn-ghost btn-small">Message owner</Link>
+        )}
         {space.status === 'verified' && <Link href={`/spaces/${space.slug}`} className="btn btn-ghost btn-small" target="_blank">View live page ↗</Link>}
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        📍 {space.locality}, {space.city} · Owner: {space.owner.name ?? 'No name'} · {space.owner.phone}
+        {space.locality}, {space.city} · Owner: {space.owner.name ?? 'No name'} · {space.owner.phone}
       </p>
       <Flash {...flash} />
-      {space.reviewNote && <div className="alert alert-warn">Note to owner: {space.reviewNote}</div>}
+      {ownerNote && space.status === 'pending_review' && (
+        <div className="fix-box fix-box-info"><strong>Owner&apos;s note with this review</strong><p>“{ownerNote}”</p></div>
+      )}
+      {space.reviewNote && space.status === 'draft' && <div className="alert alert-warn">Sent back to the owner: {space.reviewNote}</div>}
 
       {/* ---------------------------------------------------------- status */}
       <section className="card stack">
@@ -94,14 +113,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
             </form>
           )}
         </div>
-        {canReview && space.status === 'pending_review' && (
-          <form action={studioStatusAction} className="row">
-            {hidden}
-            <input type="hidden" name="action" value="reject" />
-            <input name="reason" required minLength={3} maxLength={500} placeholder="What should the owner fix?" style={{ flex: 1, minWidth: 220 }} />
-            <button className="btn btn-danger" type="submit">Send back to owner</button>
-          </form>
-        )}
+        {canReview && space.status === 'pending_review' && <SendBackForm spaceId={space.id} />}
         {canManage && space.status === 'verified' && (
           <form action={studioStatusAction} className="row">
             {hidden}
@@ -112,8 +124,23 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
         )}
       </section>
 
+      <OwnerRatesTable rates={space.ownerRates} pricePerHourPaise={space.pricePerHourPaise} />
+
+      <form id="prices" action={saveCustomerPricesAction} className="card stack">
+        <h2 style={{ margin: 0 }}>Customer prices by time</h2>
+        <p className="faint" style={{ margin: 0 }}>
+          What customers pay for each slot. Weekdays: morning before 12 pm, afternoon 12–5 pm, evening from 5 pm; weekend all day Sat and Sun.
+          Packages apply automatically when cheaper. Owners never see these prices.
+        </p>
+        <fieldset disabled={!canManage} className="plain-fieldset stack">
+          {hidden}
+          <CustomerPricesFields prices={space.prices} ownerRates={space.ownerRates} basePerHourPaise={space.pricePerHourPaise} />
+          <div><button className="btn" type="submit">Save customer prices</button></div>
+        </fieldset>
+      </form>
+
       <fieldset disabled={!canManage} className="plain-fieldset stack">
-        {!canManage && <div className="alert alert-warn">You can view this studio but not edit it.</div>}
+        {!canManage && <div className="alert alert-warn">You can view this space but not edit it.</div>}
 
         {/* ---------------------------------------------------------- details */}
         <form action={updateStudioAction} className="card stack">
@@ -126,7 +153,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
         {/* ---------------------------------------------------------- hours */}
         <form action={saveHoursAction} className="card stack">
           <h2 style={{ margin: 0 }}>Opening hours</h2>
-          <p className="faint" style={{ margin: 0 }}>India time. Choose “Closed” for days the studio is shut.</p>
+          <p className="faint" style={{ margin: 0 }}>India time. Choose “Closed” for days the space is shut.</p>
           {hidden}
           <HoursFields hours={space.openingHours} />
           <div><button className="btn" type="submit">Save hours</button></div>
@@ -148,22 +175,27 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
           {/* ---------------------------------------------------------- equipment */}
           <form action={saveEquipmentAction} className="card stack">
             <h2 style={{ margin: 0 }}>Equipment</h2>
-            <p className="faint" style={{ margin: 0 }}>One item per line. Add “x 2” for a quantity, e.g. “Speaker x 2”.</p>
+            <p className="faint" style={{ margin: 0 }}>Tap what the space has, or add your own. Use − and + for quantities.</p>
             {hidden}
-            <textarea name="equipment" rows={6} defaultValue={space.equipment.map((e) => (e.quantity > 1 ? `${e.name} x ${e.quantity}` : e.name)).join('\n')} />
+            <ListEditor kind="equipment" initial={space.equipment.map((e) => ({ name: e.name, quantity: e.quantity }))} spaceType={space.spaceType} max={MAX_EQUIPMENT_ITEMS} />
             <div><button className="btn" type="submit">Save equipment</button></div>
           </form>
 
           {/* ---------------------------------------------------------- rules */}
           <form action={saveRulesAction} className="card stack">
             <h2 style={{ margin: 0 }}>House rules</h2>
-            <p className="faint" style={{ margin: 0 }}>One rule per line, e.g. “No outside shoes on the floor”.</p>
+            <p className="faint" style={{ margin: 0 }}>Tap common rules, or add your own.</p>
             {hidden}
-            <textarea name="rules" rows={6} defaultValue={space.rules.join('\n')} />
+            <ListEditor kind="rules" initial={space.rules.map((r) => ({ name: r, quantity: 1 }))} max={MAX_SPACE_RULES} />
             <div><button className="btn" type="submit">Save rules</button></div>
           </form>
         </div>
       </fieldset>
+      <section id="review-history" className="card stack">
+        <h2 style={{ margin: 0 }}>Review history and notes</h2>
+        <ReviewTimeline entries={space.reviewHistory} viewer="admin" />
+      </section>
+      <SpaceActivity items={activity} spaceId={space.id} canSeeFullLog={has(perms, 'admins.manage')} />
     </div>
   );
 }

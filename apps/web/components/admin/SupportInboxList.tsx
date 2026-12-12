@@ -27,7 +27,7 @@ export function SupportInboxList({ items, filter, activeId }: { items: AdminSupp
       </nav>
       <div className="inbox-items">
         {items.length === 0 ? (
-          <p className="inbox-empty">Nothing here. 🎉</p>
+          <p className="inbox-empty">Nothing here.</p>
         ) : (
           items.map((c) => (
             <Link key={c.id} href={`/admin/support/${c.id}?filter=${filter}`} className={`inbox-item ${c.id === activeId ? 'on' : ''}`}>
@@ -39,7 +39,7 @@ export function SupportInboxList({ items, filter, activeId }: { items: AdminSupp
                 </div>
                 <span className="faint" style={{ fontSize: '0.8rem' }}>
                   #{c.id} · {SUPPORT_TOPIC_LABELS[c.topic]}
-                  {c.status === 'closed' ? ' · Closed' : c.isNew ? ' · 🆕 New' : c.waitingForUs ? ' · ⏳ Waiting' : ''}
+                  {c.status === 'closed' ? ' · Closed' : c.isNew ? ' · New' : c.waitingForUs ? ' · Waiting' : ''}
                 </span>
                 <p className="chat-snippet">{c.lastMessage ?? ''}</p>
               </div>

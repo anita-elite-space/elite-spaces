@@ -33,11 +33,10 @@ export default async function OwnerCalendarPage({ searchParams }: { searchParams
   if (spaces.length === 0) {
     return (
       <div className="stack">
-        <h1 className="admin-title">🗓️ Calendar</h1>
+        <h1 className="admin-title">Calendar</h1>
         <div className="empty-state">
-          <span aria-hidden>🗓️</span>
-          <p>Add a studio first; its bookings and blocked times show here.</p>
-          <Link href="/owner/studios/new" className="btn btn-gradient">+ Add a studio</Link>
+                    <p>Add a space first; its bookings and blocked times show here.</p>
+          <Link href="/owner/studios/new" className="btn btn-gradient">+ Add a space</Link>
         </div>
       </div>
     );
@@ -65,7 +64,7 @@ export default async function OwnerCalendarPage({ searchParams }: { searchParams
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1 className="admin-title">🗓️ Calendar</h1>
+          <h1 className="admin-title">Calendar</h1>
           <p className="page-sub">Bookings and blocked times for one week. Block time for private use or maintenance so nobody can book it.</p>
         </div>
       </div>
@@ -73,7 +72,7 @@ export default async function OwnerCalendarPage({ searchParams }: { searchParams
 
       <div className="row">
         {spaces.length > 1 && (
-          <nav className="tabs" aria-label="Studio">
+          <nav className="tabs" aria-label="Space">
             {spaces.map((s) => (
               <Link key={s.id} href={`/owner/calendar?space=${s.id}&week=${week}`} className={`tab ${s.id === space.id ? 'on' : ''}`}>{s.name}</Link>
             ))}
@@ -104,12 +103,12 @@ export default async function OwnerCalendarPage({ searchParams }: { searchParams
                   <div key={e.b.id} className={`week-item booking-${e.b.status}`}>
                     <strong>{istTime(e.b.startsAt)}–{istTime(e.b.endsAt)}</strong>
                     <span>{e.b.renter.firstName ?? 'Customer'} · {e.b.code}</span>
-                    <span className="faint">{e.b.status === 'awaiting_owner' ? '⏳ Request' : STATUS_LABELS[e.b.status]}</span>
+                    <span className="faint">{e.b.status === 'awaiting_owner' ? 'Request' : STATUS_LABELS[e.b.status]}</span>
                   </div>
                 ) : (
                   <div key={`k${e.k.id}`} className="week-item is-block">
                     <strong>{istTime(e.k.startsAt)}–{istTime(e.k.endsAt)}</strong>
-                    <span>🚫 {e.k.reason ?? 'Blocked'}</span>
+                    <span>{e.k.reason ?? 'Blocked'}</span>
                     <form action={removeBlockAction}>
                       <input type="hidden" name="spaceId" value={space.id} />
                       <input type="hidden" name="blockId" value={e.k.id} />
@@ -125,7 +124,7 @@ export default async function OwnerCalendarPage({ searchParams }: { searchParams
       </div>
 
       <form action={addBlockAction} className="card stack">
-        <h2 className="card-title">🚫 Block time</h2>
+        <h2 className="card-title">Block time</h2>
         <input type="hidden" name="spaceId" value={space.id} />
         <input type="hidden" name="back" value={here} />
         <div className="block-form">

@@ -38,7 +38,7 @@ function MediaPreview({ m, canOpen }: { m: TalentMediaItem; canOpen: boolean }) 
         {m.durationSeconds !== null && <span className="faint"> · {m.durationSeconds}s</span>}
       </figcaption>
       {!canOpen ? (
-        <div className="kyc-locked">🔒 Needs “View talent documents”</div>
+        <div className="kyc-locked">Needs “View talent documents”</div>
       ) : m.mimeType.startsWith('image/') ? (
         <a href={src} target="_blank" rel="noopener noreferrer">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -47,7 +47,7 @@ function MediaPreview({ m, canOpen }: { m: TalentMediaItem; canOpen: boolean }) 
       ) : m.mimeType.startsWith('video/') ? (
         <video src={src} controls preload="metadata" />
       ) : (
-        <a href={src} target="_blank" rel="noopener noreferrer" className="video-link">📄 Open PDF</a>
+        <a href={src} target="_blank" rel="noopener noreferrer" className="video-link">Open PDF</a>
       )}
     </figure>
   );
@@ -61,13 +61,13 @@ export function AdminVerificationPanel({ talentId, v, permissions }: { talentId:
   const auditionMedia = v.media.filter((m) => m.kind === 'audition');
   return (
     <section id="verification" className="card stack">
-      <h2 style={{ margin: 0 }}>🔐 Verification</h2>
+      <h2 style={{ margin: 0 }}>Verification</h2>
       <p className="faint" style={{ margin: 0 }}>Private. Opening an ID or selfie is recorded in the audit log.</p>
 
       <div className="verify-grid">
         {/* ID */}
         <div className="verify-block stack">
-          <div className="row"><strong>🪪 ID + selfie</strong><Status status={v.kyc.status} /></div>
+          <div className="row"><strong>ID + selfie</strong><Status status={v.kyc.status} /></div>
           {v.kyc.idType && <span className="faint">{ID_TYPE_LABELS[v.kyc.idType]} ••••{v.kyc.idLast4}</span>}
           {v.kyc.note && <span className="faint">Note: {v.kyc.note}</span>}
           <div className="kyc-media-row">{idMedia.map((m) => <MediaPreview key={m.id} m={m} canOpen={canKyc} />)}</div>
@@ -91,7 +91,7 @@ export function AdminVerificationPanel({ talentId, v, permissions }: { talentId:
 
         {/* Audition */}
         <div className="verify-block stack">
-          <div className="row"><strong>🎬 Audition</strong><Status status={v.audition.status} /></div>
+          <div className="row"><strong>Audition</strong><Status status={v.audition.status} /></div>
           {v.audition.note && <span className="faint">Note: {v.audition.note}</span>}
           <div className="kyc-media-row">{auditionMedia.map((m) => <MediaPreview key={m.id} m={m} canOpen={canManage} />)}</div>
           {canManage && v.audition.status === 'pending' && <Decide talentId={talentId} check="audition" />}
@@ -99,7 +99,7 @@ export function AdminVerificationPanel({ talentId, v, permissions }: { talentId:
 
         {/* Social */}
         <div className="verify-block stack">
-          <div className="row"><strong>📱 Social ownership</strong><Status status={v.social.status} /></div>
+          <div className="row"><strong>Social ownership</strong><Status status={v.social.status} /></div>
           {v.social.code && <span className="faint">Code: <strong>{v.social.code}</strong></span>}
           {v.social.handle && v.social.platform && (
             <a

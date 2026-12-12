@@ -5,7 +5,8 @@ import { Flash } from '@/components/admin/Flash';
 import { createGigAction } from '@/lib/admin-actions';
 import { api } from '@/lib/api';
 import { requirePagePermission, type Flash as FlashMessage } from '@/lib/admin';
-import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, minutesLabel, paiseToRupeesInput, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { EVENT_TYPE_LABELS, minutesLabel, paiseToRupeesInput, TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata = { title: 'Post a gig' };
 
@@ -26,7 +27,7 @@ export default async function NewGigPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="stack">
-      <Link href="/admin/gigs" className="faint">← All gigs</Link>
+      <BackButton href="/admin/gigs" label="Back to all gigs" />
       <h1 className="admin-title">Post a gig</h1>
       {match && <div className="alert alert-ok">Filled in from match request #{match.id}. Selected talent will go straight into that customer’s shortlist.</div>}
       <Flash {...sp} />
@@ -43,7 +44,7 @@ export default async function NewGigPage({ searchParams }: { searchParams: Promi
             {TALENT_CATEGORIES.filter((c) => c !== 'other').map((c) => (
               <label key={c} className="check">
                 <input type="checkbox" name="categories" value={c} defaultChecked={match ? match.categories.includes(c) : c === 'choreographer'} />
-                <span>{TALENT_CATEGORY_EMOJI[c]} {TALENT_CATEGORY_LABELS[c]}</span>
+                <span>{TALENT_CATEGORY_LABELS[c]}</span>
               </label>
             ))}
           </div>
@@ -52,7 +53,7 @@ export default async function NewGigPage({ searchParams }: { searchParams: Promi
           <div className="field">
             <label htmlFor="eventType">Event</label>
             <select id="eventType" name="eventType" defaultValue={match?.eventType ?? 'wedding'}>
-              {ENQUIRY_EVENT_TYPES.map((e) => <option key={e} value={e}>{EVENT_TYPE_EMOJI[e]} {EVENT_TYPE_LABELS[e]}</option>)}
+              {ENQUIRY_EVENT_TYPES.map((e) => <option key={e} value={e}>{EVENT_TYPE_LABELS[e]}</option>)}
             </select>
           </div>
           <div className="field">
@@ -84,11 +85,11 @@ export default async function NewGigPage({ searchParams }: { searchParams: Promi
             <input id="applyBy" name="applyBy" type="datetime-local" required defaultValue={istLocal(24)} />
           </div>
           <div className="field">
-            <label htmlFor="budgetMin">Budget from (₹) 🔒 admin only</label>
+            <label htmlFor="budgetMin">Budget from (₹) admin only</label>
             <input id="budgetMin" name="budgetMin" inputMode="decimal" defaultValue={money(match?.budgetMinPaise)} />
           </div>
           <div className="field">
-            <label htmlFor="budgetMax">Budget up to (₹) 🔒 admin only</label>
+            <label htmlFor="budgetMax">Budget up to (₹) admin only</label>
             <input id="budgetMax" name="budgetMax" inputMode="decimal" defaultValue={money(match?.budgetMaxPaise)} />
           </div>
           <div className="field span-2">
@@ -103,7 +104,7 @@ export default async function NewGigPage({ searchParams }: { searchParams: Promi
             />
           </div>
         </div>
-        <label className="check"><input type="checkbox" name="involvesMinors" defaultChecked={match?.involvesMinors} /> <span>This event involves children (under 18): only 🛡️ police-verified talent will see it</span></label>
+        <label className="check"><input type="checkbox" name="involvesMinors" defaultChecked={match?.involvesMinors} /> <span>This event involves children (under 18): only police-verified talent will see it</span></label>
         <p className="faint" style={{ margin: 0 }}>Talent never see the budget or who the customer is.</p>
         <label className="check"><input type="checkbox" name="publish" defaultChecked /> Post now to matching verified talent (untick to save as a draft)</label>
         <div><button className="btn btn-gradient" type="submit">Save gig</button></div>

@@ -1,13 +1,13 @@
 import { CityField } from '@/components/CityField';
 import { CITIES, EVENT_TYPES, MAX_TEAM_SIZE, TALENT_CATEGORIES, TALENT_CITIES, type AdminTalent } from '@elite/shared';
-import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, paiseToRupeesInput, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { EVENT_TYPE_LABELS, paiseToRupeesInput, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
 /** Talent profile fields, used by "Add talent" and the edit page. */
 export function TalentFields({ talent }: { talent?: AdminTalent }) {
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div className="public-box stack">
-        <strong>👀 Public: customers see only these names</strong>
+        <strong>Public: customers see only these names</strong>
         <div className="form-grid">
           <div className="field">
             <label htmlFor="stageName">Stage name (optional)</label>
@@ -25,7 +25,7 @@ export function TalentFields({ talent }: { talent?: AdminTalent }) {
           <label htmlFor="category">Category</label>
           <select id="category" name="category" defaultValue={talent?.category ?? 'choreographer'}>
             {TALENT_CATEGORIES.map((c) => (
-              <option key={c} value={c}>{TALENT_CATEGORY_EMOJI[c]} {TALENT_CATEGORY_LABELS[c]}</option>
+              <option key={c} value={c}>{TALENT_CATEGORY_LABELS[c]}</option>
             ))}
           </select>
         </div>
@@ -90,14 +90,14 @@ export function TalentFields({ talent }: { talent?: AdminTalent }) {
           {EVENT_TYPES.map((e) => (
             <label key={e} className="check">
               <input type="checkbox" name="eventTypes" value={e} defaultChecked={talent?.eventTypes.includes(e)} />
-              <span>{EVENT_TYPE_EMOJI[e]} {EVENT_TYPE_LABELS[e]}</span>
+              <span>{EVENT_TYPE_LABELS[e]}</span>
             </label>
           ))}
         </div>
       </fieldset>
 
       <div className="private-box stack">
-        <strong>🔒 Private: only admins see this. Never shown to customers.</strong>
+        <strong>Private: only admins see this. Never shown to customers.</strong>
         <div className="form-grid">
           <div className="field span-2">
             <label htmlFor="legalName">Full legal name</label>

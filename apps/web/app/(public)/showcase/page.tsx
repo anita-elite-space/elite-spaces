@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SHOWCASE_ENABLED, TALENT_CATEGORIES, type ShowcaseItem } from '@elite/shared';
 import { api, getMe } from '@/lib/api';
-import { TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE } from '@/lib/format';
+import { TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE } from '@/lib/format';
 import { ShowcaseFeed } from '@/components/ShowcaseFeed';
 
 export const metadata: Metadata = {
@@ -30,14 +30,14 @@ export default async function ShowcasePage({ searchParams }: { searchParams: Pro
           <p className="muted" style={{ margin: 0 }}>Short performances by verified talent. Tap a video for sound.</p>
         </div>
         <div className="chips">
-          <Link href="/showcase" className={`chip ${!category ? 'chip-on' : ''}`}>✨ All</Link>
+          <Link href="/showcase" className={`chip ${!category ? 'chip-on' : ''}`}>All</Link>
           {TALENT_CATEGORIES.filter((c) => c !== 'other').map((c) => (
             <Link key={c} href={`/showcase?category=${c}`} className={`chip ${TALENT_CATEGORY_TONE[c]} ${category === c ? 'chip-on' : ''}`}>
-              {TALENT_CATEGORY_EMOJI[c]} {TALENT_CATEGORY_LABELS[c]}
+              {TALENT_CATEGORY_LABELS[c]}
             </Link>
           ))}
         </div>
-        {me && <Link href="/me/saved" className="faint">🔖 My saved videos →</Link>}
+        {me && <Link href="/me/saved" className="faint">My saved videos →</Link>}
       </div>
       <ShowcaseFeed key={category ?? 'all'} initial={feed.items} hasMore={feed.hasMore} signedIn={Boolean(me)} category={category} returnTo={here} />
     </div>

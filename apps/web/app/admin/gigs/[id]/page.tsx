@@ -5,7 +5,8 @@ import { Flash } from '@/components/admin/Flash';
 import { gigStatusAction, selectGigAction } from '@/lib/admin-actions';
 import { api, ApiError } from '@/lib/api';
 import { requirePagePermission, type Flash as FlashMessage } from '@/lib/admin';
-import { BADGE_ICONS, BADGE_LABELS, EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, GIG_STATUS_LABELS, istDayTime, minutesLabel, rupees, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { BADGE_LABELS, EVENT_TYPE_LABELS, GIG_STATUS_LABELS, istDayTime, minutesLabel, rupees, TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata = { title: 'Gig' };
 
@@ -42,7 +43,7 @@ export default async function GigPage({ params, searchParams }: { params: Promis
 
   return (
     <div className="stack">
-      <Link href="/admin/gigs" className="faint">← All gigs</Link>
+      <BackButton href="/admin/gigs" label="Back to all gigs" />
       <div className="row">
         <h1 className="admin-title">{g.title}</h1>
         <span className={`badge ${GIG_STATUS_LABELS[g.status].tone}`}>{GIG_STATUS_LABELS[g.status].text}</span>
@@ -51,21 +52,21 @@ export default async function GigPage({ params, searchParams }: { params: Promis
 
       <section className="card stack">
         <div className="row" style={{ gap: 6 }}>
-          {g.categories.map((c) => <span key={c} className="city-pill">{TALENT_CATEGORY_EMOJI[c]} {TALENT_CATEGORY_LABELS[c]}</span>)}
-          <span className="city-pill">{EVENT_TYPE_EMOJI[g.eventType]} {EVENT_TYPE_LABELS[g.eventType]}</span>
-          <span className="city-pill">📅 {g.eventDate}{g.eventTime ? `, ${g.eventTime}` : ''}</span>
-          {g.durationMinutes && <span className="city-pill">⏱️ {minutesLabel(g.durationMinutes)}</span>}
-          <span className="city-pill">📍 {g.area ? `${g.area}, ` : ''}{g.city}</span>
-          {g.guests && <span className="city-pill">👥 {g.guests}</span>}
-          {g.involvesMinors && <span className="city-pill">👶 With children · 🛡️ police-verified only</span>}
+          {g.categories.map((c) => <span key={c} className="city-pill">{TALENT_CATEGORY_LABELS[c]}</span>)}
+          <span className="city-pill">{EVENT_TYPE_LABELS[g.eventType]}</span>
+          <span className="city-pill">{g.eventDate}{g.eventTime ? `, ${g.eventTime}` : ''}</span>
+          {g.durationMinutes && <span className="city-pill">{minutesLabel(g.durationMinutes)}</span>}
+          <span className="city-pill">{g.area ? `${g.area}, ` : ''}{g.city}</span>
+          {g.guests && <span className="city-pill">{g.guests}</span>}
+          {g.involvesMinors && <span className="city-pill">With children · police-verified only</span>}
           {(g.budgetMinPaise != null || g.budgetMaxPaise != null) && (
-            <span className="city-pill">🔒 Budget {g.budgetMinPaise != null ? rupees(g.budgetMinPaise) : '…'} – {g.budgetMaxPaise != null ? rupees(g.budgetMaxPaise) : '…'}</span>
+            <span className="city-pill">Budget {g.budgetMinPaise != null ? rupees(g.budgetMinPaise) : '…'} – {g.budgetMaxPaise != null ? rupees(g.budgetMaxPaise) : '…'}</span>
           )}
         </div>
         {g.requirements && <p className="muted pre-line" style={{ margin: 0 }}>{g.requirements}</p>}
         <p className="faint" style={{ margin: 0 }}>
           Apply by {istDayTime(g.applyBy)}
-          {g.matchRequestId && <> · 🎯 From <Link href={`/admin/matches/${g.matchRequestId}`}>match request #{g.matchRequestId}</Link>: selected talent go into that shortlist</>}
+          {g.matchRequestId && <> · From <Link href={`/admin/matches/${g.matchRequestId}`}>match request #{g.matchRequestId}</Link>: selected talent go into that shortlist</>}
         </p>
         <div className="row">
           {(g.status === 'draft' || g.status === 'closed') && statusButton('open', g.status === 'draft' ? 'Post to talent' : 'Re-open applications', 'btn')}
@@ -90,7 +91,7 @@ export default async function GigPage({ params, searchParams }: { params: Promis
                   <label className="check">
                     <input type="checkbox" name="pick" value={a.id} disabled={!pickable} />
                     <span>
-                      <strong>{a.talent.displayName}</strong> <span className={`tier tier-${a.talent.badge}`}>{BADGE_ICONS[a.talent.badge]} {BADGE_LABELS[a.talent.badge]}</span>{' '}
+                      <strong>{a.talent.displayName}</strong> <span className={`tier tier-${a.talent.badge}`}>{BADGE_LABELS[a.talent.badge]}</span>{' '}
                       <strong className="price">{rupees(a.pricePaise)}</strong> <span className={`badge ${l.tone}`}>{l.text}</span>
                       <span className="faint perm-help">
                         {a.available ? '✓ Available on the date' : 'Availability not confirmed'}

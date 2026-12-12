@@ -2,7 +2,7 @@
 // Admin console form actions. Each one calls the API (which checks the admin's permission on
 // every request) and then returns to the page with ?ok=... or ?error=... for the message.
 import { redirect } from 'next/navigation';
-import { ADMIN_PERMISSIONS, CITIES, EVENT_TYPES, TALENT_CATEGORIES, type AdminPermission, type AdminSpace, type AdminTalent } from '@elite/shared';
+import { ADMIN_PERMISSIONS, CITIES, EVENT_TYPES, PRICE_SLOTS, TALENT_CATEGORIES, type AdminPermission, type AdminSpace, type AdminTalent } from '@elite/shared';
 import { api, ApiError } from './api';
 import { rupeesToPaise } from './format';
 import { equipmentList, lines, openingHours, studioDetails } from './studio-form';
@@ -42,7 +42,7 @@ async function finish<T>(back: string, okMessage: string, fn: () => Promise<T>, 
 export async function createStudioAction(f: FormData) {
   await finish(
     '/admin/studios/new',
-    'Studio created as a draft. Now add opening hours and photos, then publish.',
+    'Space created as a draft. Now add opening hours and photos, then publish.',
     async () => api<AdminSpace>('/api/admin/spaces', { method: 'POST', body: { ...studioDetails(f), ownerId: id(f, 'ownerId') } }),
     (space) => `/admin/studios/${space.id}`,
   );
@@ -77,11 +77,11 @@ export async function saveRulesAction(f: FormData) {
 }
 
 const STATUS_ACTIONS = {
-  publish: 'Studio published. It is now live in search.',
-  verify: 'Studio approved. It is now live in search.',
-  reject: 'Studio sent back to the owner as a draft',
-  suspend: 'Studio suspended. It is hidden from search.',
-  unsuspend: 'Studio is live again',
+  publish: 'Space published. It is now live in search.',
+  verify: 'Space approved. It is now live in search.',
+  reject: 'Space sent back to the owner as a draft',
+  suspend: 'Space suspended. It is hidden from search.',
+  unsuspend: 'Space is live again',
 } as const;
 
 export async function studioStatusAction(f: FormData) {
@@ -89,10 +89,13 @@ export async function studioStatusAction(f: FormData) {
   const action = str(f, 'action') as keyof typeof STATUS_ACTIONS;
   if (!(action in STATUS_ACTIONS)) throw new ApiError(400, 'bad_action', 'Unknown action');
   const back = str(f, 'from') === 'review' ? '/admin/review' : `/admin/studios/${spaceId}`;
-  const needsReason = action === 'reject' || action === 'suspend';
-  await finish(back, STATUS_ACTIONS[action], () =>
-    api(`/api/admin/spaces/${spaceId}/${action}`, { method: 'POST', body: needsReason ? { reason: str(f, 'reason') } : {} }),
-  );
+  const body =
+    action === 'reject'
+      ? { reasons: f.getAll('reasons').map(String), ...(str(f, 'reason') ? { reason: str(f, 'reason') } : {}) }
+      : action === 'suspend'
+        ? { reason: str(f, 'reason') }
+        : {};
+  await finish(back, STATUS_ACTIONS[action], () => api(`/api/admin/spaces/${spaceId}/${action}`, { method: 'POST', body }));
 }
 
 // ---------------------------------------------------------------- areas
@@ -214,7 +217,7 @@ export async function updateTalentAction(f: FormData) {
 const TALENT_STATUS_MESSAGES = {
   submit: 'Profile submitted for review',
   start_review: 'Review started',
-  verify: 'Profile verified. Set at least the ✅ ID Verified badge to show it in search.',
+  verify: 'Profile verified. Set at least the ID Verified badge to show it in search.',
   request_changes: 'Changes requested',
   reject: 'Profile rejected',
   suspend: 'Profile suspended and hidden from search',
@@ -453,8 +456,10 @@ export async function adminSupportReplyAction(conversationId: number, message: s
 
 export async function adminSupportAction(f: FormData) {
   const chatId = id(f);
-  const action = str(f, 'action') === 'close' ? 'close' : 'assign';
-  await finish(`/admin/support/${chatId}`, action === 'close' ? 'Chat closed' : 'Chat assigned to you', () =>
+  const picked = str(f, 'action');
+  const action = picked === 'close' || picked === 'reopen' ? picked : 'assign';
+  const done = { close: 'Chat closed', reopen: 'Chat reopened', assign: 'Chat assigned to you' }[action];
+  await finish(`/admin/support/${chatId}`, done, () =>
     api(`/api/admin/support/${chatId}/${action}`, { method: 'POST' }),
   );
 }
@@ -521,5 +526,30 @@ export async function reviewVisibilityAction(f: FormData) {
   const back = str(f, 'back').startsWith('/admin/reviews') ? str(f, 'back') : '/admin/reviews';
   await finish(back, hide ? 'Review hidden' : 'Review shown again', () =>
     api(`/api/admin/reviews/${reviewId}/${hide ? 'hide' : 'unhide'}`, { method: 'POST', body: hide ? { reason: str(f, 'reason') } : undefined }),
+  );
+}
+
+/** "Message owner": our team starts a chat with a user; it opens in Admin → Support chats. */
+export async function adminStartChatAction(f: FormData) {
+  const userId = id(f, 'userId');
+  const back = `/admin/support/new?userId=${userId}&name=${encodeURIComponent(str(f, 'name').slice(0, 120))}`;
+  await finish(back, 'Message sent. The owner sees it in Help & support and gets a notification.', () =>
+    api<{ id: number }>('/api/admin/support/start', { method: 'POST', body: { userId, topic: str(f, 'topic'), message: str(f, 'message') } }),
+    (r) => `/admin/support/${r.id}`,
+  );
+}
+
+/** Customer prices by slot (price_<slot> in rupees; empty = use the base price / no package). */
+export async function saveCustomerPricesAction(f: FormData) {
+  const spaceId = id(f);
+  const prices = PRICE_SLOTS.flatMap((slot) => {
+    const raw = str(f, `price_${slot}`);
+    if (!raw) return [];
+    const paise = rupeesToPaise(raw);
+    if (paise === null) throw new ApiError(400, 'bad_price', `Check the ${slot.replace('_', ' ')} price`);
+    return [{ slot, pricePaise: paise }];
+  });
+  await finish(`/admin/studios/${spaceId}#prices`, 'Customer prices saved', () =>
+    api(`/api/admin/spaces/${spaceId}/prices`, { method: 'PUT', body: { prices } }),
   );
 }

@@ -1,7 +1,7 @@
 import { CityField } from '@/components/CityField';
 import { CITIES, EVENT_TYPES, MAX_TEAM_SIZE, TALENT_CATEGORIES, TALENT_CITIES, type MyTalentProfile } from '@elite/shared';
 import { saveMyTalentAction } from '@/lib/actions';
-import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, paiseToRupeesInput, TALENT_CATEGORY_EMOJI, TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { EVENT_TYPE_LABELS, paiseToRupeesInput, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
 const rupeesValue = (p: number | null | undefined) => (p == null ? '' : paiseToRupeesInput(p));
 
@@ -20,7 +20,6 @@ export function TalentSelfForm({ profile }: { profile: MyTalentProfile | null })
               <label key={c} className="category-option">
                 <input type="radio" name="category" value={c} defaultChecked={(p?.category ?? 'dancer') === c} />
                 <span className="category-face">
-                  <span className="category-emoji" aria-hidden>{TALENT_CATEGORY_EMOJI[c]}</span>
                   {TALENT_CATEGORY_LABELS[c]}
                 </span>
               </label>
@@ -31,7 +30,7 @@ export function TalentSelfForm({ profile }: { profile: MyTalentProfile | null })
         <section className="card stack">
           <h2 className="form-step"><span>2</span> Your name</h2>
           <div className="public-box stack">
-            <strong>👀 Customers see only these</strong>
+            <strong>Customers see only these</strong>
             <div className="form-grid">
               <div className="field">
                 <label htmlFor="stageName">Stage name (optional)</label>
@@ -44,7 +43,7 @@ export function TalentSelfForm({ profile }: { profile: MyTalentProfile | null })
             </div>
           </div>
           <div className="private-box stack">
-            <strong>🔒 Private: only the Elite Spaces team sees this</strong>
+            <strong>Private: only the Elite Spaces team sees this</strong>
             <div className="form-grid">
               <div className="field span-2">
                 <label htmlFor="legalName">Full legal name (as on your ID)</label>
@@ -66,7 +65,7 @@ export function TalentSelfForm({ profile }: { profile: MyTalentProfile | null })
         <section className="card stack">
           <h2 className="form-step"><span>3</span> Your profile</h2>
           <div className="alert alert-warn">
-            🚫 Don’t add phone numbers, emails, links, Instagram/YouTube handles or “WhatsApp me”. All contact and payments go through Elite Spaces, and such text is refused.
+            Don’t add phone numbers, emails, links, Instagram/YouTube handles or “WhatsApp me”. All contact and payments go through Elite Spaces, and such text is refused.
           </div>
           <div className="form-grid">
             <div className="field span-2">
@@ -104,7 +103,7 @@ export function TalentSelfForm({ profile }: { profile: MyTalentProfile | null })
               {EVENT_TYPES.map((e) => (
                 <label key={e} className="check">
                   <input type="checkbox" name="eventTypes" value={e} defaultChecked={p?.eventTypes.includes(e)} />
-                  <span>{EVENT_TYPE_EMOJI[e]} {EVENT_TYPE_LABELS[e]}</span>
+                  <span>{EVENT_TYPE_LABELS[e]}</span>
                 </label>
               ))}
             </div>

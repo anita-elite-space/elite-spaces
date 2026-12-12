@@ -1,6 +1,7 @@
 // Studio photos: upload several at once, make one the cover, move them, delete. Used by the owner
 // dashboard and the admin console (each passes its own upload address and actions).
 import { MAX_IMAGE_BYTES, MAX_SPACE_PHOTOS } from '@elite/shared';
+import { Icon } from './Icon';
 
 type Action = (f: FormData) => Promise<void>;
 
@@ -30,8 +31,7 @@ export function StudioPhotoManager({
     <div className="stack">
       {photos.length === 0 ? (
         <div className="photo-empty-box">
-          <span aria-hidden>📷</span>
-          <p>No photos yet. Add at least one: the first photo is the cover customers see in search.</p>
+                    <p>No photos yet. Add at least one: the first photo is the cover customers see in search.</p>
         </div>
       ) : (
         <div className="photo-grid">
@@ -39,13 +39,13 @@ export function StudioPhotoManager({
             <figure key={p.id} className={`photo-tile ${i === 0 ? 'is-cover' : ''}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.url} alt={`Photo ${i + 1}`} loading="lazy" />
-              {i === 0 && <span className="photo-cover-tag">⭐ Cover</span>}
+              {i === 0 && <span className="photo-cover-tag">Cover</span>}
               <figcaption className="photo-tools">
                 {i > 0 && (
                   <form action={orderAction}>
                     <input type="hidden" name="id" value={spaceId} />
                     <input type="hidden" name="ids" value={moved(i, 0)} />
-                    <button className="photo-tool" type="submit" title="Make this the cover">⭐ Cover</button>
+                    <button className="photo-tool" type="submit" title="Make this the cover">Cover</button>
                   </form>
                 )}
                 {i > 0 && (
@@ -65,7 +65,7 @@ export function StudioPhotoManager({
                 <form action={deleteAction} className="photo-tool-delete">
                   <input type="hidden" name="id" value={spaceId} />
                   <input type="hidden" name="photoId" value={p.id} />
-                  <button className="photo-tool is-danger" type="submit" aria-label="Delete photo" title="Delete">🗑</button>
+                  <button className="photo-tool is-danger" type="submit" aria-label="Delete photo" title="Delete"><Icon name="close" size={16} /></button>
                 </form>
               </figcaption>
             </figure>
@@ -76,8 +76,7 @@ export function StudioPhotoManager({
       {room > 0 ? (
         <form action={uploadUrl} method="post" encType="multipart/form-data" className="photo-upload">
           <label htmlFor={`photos-${spaceId}`} className="photo-drop">
-            <span aria-hidden>⬆️</span>
-            <strong>Choose photos to upload</strong>
+                        <strong>Choose photos to upload</strong>
             <span className="faint">JPG, PNG or WebP · up to {MAX_IMAGE_BYTES / 1024 / 1024} MB each · {room} more allowed</span>
           </label>
           <input id={`photos-${spaceId}`} name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required />
@@ -87,7 +86,7 @@ export function StudioPhotoManager({
         <p className="faint" style={{ margin: 0 }}>You have the maximum of {MAX_SPACE_PHOTOS} photos. Delete one to add another.</p>
       )}
       <p className="faint" style={{ margin: 0 }}>
-        🔒 We remove hidden location and camera data from every photo. Changes show on a live studio straight away.
+        We remove hidden location and camera data from every photo. Changes show on a live space straight away.
       </p>
     </div>
   );

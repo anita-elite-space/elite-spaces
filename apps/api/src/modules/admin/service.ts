@@ -1,17 +1,19 @@
 // Business logic for admins. Keep SQL here, not in routes. Every change is written to audit_log.
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AdminDashboard, AdminPermission, AdminSpace, AdminUser, OwnerSummary, Paginated, SpaceStatus } from '@elite/shared';
+import { SEND_BACK_REASON_LABELS, type SendBackReason } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { buildSpaceDetail, DETAIL_COLUMNS } from '../spaces/service';
-import { assertComplete, createSpace, type SpaceScope } from '../owner/service';
+import { addReviewEntry, assertComplete, createSpace, ownerRates, reviewHistory, type SpaceScope } from '../owner/service';
 import { counts as talentCounts } from '../talent/service';
 import { counts as matchCounts } from '../matches/service';
 import { counts as gigCounts } from '../gigs/service';
 import { counts as incidentCounts } from '../safety/service';
 import { counts as supportCounts } from '../support/service';
-import type { AdminCreateBody, AdminSpaceCreateBody, AdminSpacesQuery, OwnerCreateBody } from './schema';
+import { notifySpace } from '../notifications/service';
+import type { AdminCreateBody, AdminSpaceCreateBody, AdminSpacesQuery, CustomerPricesBody, OwnerCreateBody } from './schema';
 
 export const adminScope = (adminId: number): SpaceScope => ({ actorId: adminId, ownerId: null });
 
@@ -58,6 +60,8 @@ const ADMIN_COLUMNS = `${DETAIL_COLUMNS}, u.name AS owner_name, u.phone AS owner
 async function toAdminSpace(r: RowDataPacket): Promise<AdminSpace> {
   return {
     ...(await buildSpaceDetail(r)),
+    ownerRates: await ownerRates(pool, Number(r.id)),
+    reviewHistory: await reviewHistory(pool, Number(r.id)),
     status: r.status,
     reviewNote: r.review_note,
     createdAt: (r.created_at as Date).toISOString(),
@@ -100,7 +104,7 @@ export async function getSpace(spaceId: number): Promise<AdminSpace> {
 export async function createSpaceForOwner(adminId: number, body: AdminSpaceCreateBody): Promise<AdminSpace> {
   const { ownerId, ...input } = body;
   const [rows] = await pool.query<RowDataPacket[]>("SELECT 1 FROM users WHERE id = ? AND role = 'owner' AND deleted_at IS NULL", [ownerId]);
-  if (!rows[0]) throw new HttpError(400, 'Choose an owner for this studio', 'owner_not_found');
+  if (!rows[0]) throw new HttpError(400, 'Choose an owner for this space', 'owner_not_found');
   const id = await createSpace(ownerId, input, adminId);
   return getSpace(id);
 }
@@ -119,7 +123,7 @@ const TRANSITIONS = {
 
 export type SpaceAction = keyof typeof TRANSITIONS;
 
-export async function changeStatus(adminId: number, spaceId: number, action: SpaceAction, reason?: string): Promise<AdminSpace> {
+export async function changeStatus(adminId: number, spaceId: number, action: SpaceAction, reason?: string, reasons: SendBackReason[] = []): Promise<AdminSpace> {
   const t = TRANSITIONS[action];
   await withTransaction(async (conn) => {
     const [rows] = await conn.query<RowDataPacket[]>(`SELECT ${DETAIL_COLUMNS} FROM spaces s WHERE s.id = ? FOR UPDATE`, [spaceId]);
@@ -129,10 +133,30 @@ export async function changeStatus(adminId: number, spaceId: number, action: Spa
       throw new HttpError(409, `This cannot be done while the listing is ${String(space.status).replace('_', ' ')}`, 'invalid_status');
     }
     if (t.needsComplete) await assertComplete(conn, space);
-    await conn.execute('UPDATE spaces SET status = ?, review_note = ? WHERE id = ?', [t.to, t.keepNote ? reason ?? null : null, spaceId]);
-    await audit(conn, adminId, `space_${action}`, 'space', spaceId, { from: space.status, to: t.to, ...(reason ? { reason } : {}) });
+    // What the owner reads: the ticked reasons, then the note.
+    const summary = [...reasons.map((r) => SEND_BACK_REASON_LABELS[r]), ...(reason ? [reason] : [])].join('. ') || undefined;
+    await conn.execute('UPDATE spaces SET status = ?, review_note = ? WHERE id = ?', [t.to, t.keepNote ? summary ?? null : null, spaceId]);
+    await audit(conn, adminId, `space_${action}`, 'space', spaceId, { from: space.status, to: t.to, ...(reason ? { reason } : {}), ...(reasons.length ? { reasons } : {}) });
+    const kind = { publish: 'approved', verify: 'approved', reject: 'sent_back', suspend: 'suspended', unsuspend: 'unsuspended' } as const;
+    await addReviewEntry(conn, { spaceId, authorId: adminId, role: 'admin', kind: kind[action], reasons, text: reason ?? null });
+    await notifySpace(conn, spaceId, action, summary);
   });
   return getSpace(spaceId);
+}
+
+// ---------------------------------------------------------------- customer prices
+
+/** Admin sets what customers pay per slot (replaces the list; slots left out use the base price). Audited. */
+export async function replaceCustomerPrices(scope: SpaceScope, spaceId: number, { prices }: CustomerPricesBody): Promise<void> {
+  await withTransaction(async (conn) => {
+    const [rows] = await conn.query<RowDataPacket[]>('SELECT id FROM spaces WHERE id = ? FOR UPDATE', [spaceId]);
+    if (!rows[0]) throw new HttpError(404, 'Space not found', 'space_not_found');
+    await conn.execute('DELETE FROM space_prices WHERE space_id = ?', [spaceId]);
+    if (prices.length) {
+      await conn.query('INSERT INTO space_prices (space_id, slot, price_paise) VALUES ?', [prices.map((p) => [spaceId, p.slot, p.pricePaise])]);
+    }
+    await audit(conn, scope.actorId, 'space_prices', 'space', spaceId, { prices: Object.fromEntries(prices.map((p) => [p.slot, p.pricePaise])) });
+  });
 }
 
 // ---------------------------------------------------------------- owners
@@ -225,7 +249,7 @@ export async function createAdmin(actorId: number, body: AdminCreateBody): Promi
     if (existing) {
       id = Number(existing.id);
       const [[owns]] = await conn.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM spaces WHERE owner_id = ?', [id]);
-      if (Number(owns.n) > 0) throw new HttpError(409, 'This person owns studios. Use a different number for their admin account.', 'owns_studios');
+      if (Number(owns.n) > 0) throw new HttpError(409, 'This person owns spaces. Use a different number for their admin account.', 'owns_studios');
       await conn.execute("UPDATE users SET role = 'admin', name = COALESCE(?, name) WHERE id = ?", [body.name ?? null, id]);
     } else {
       const [res] = await conn.execute<ResultSetHeader>("INSERT INTO users (phone, name, role) VALUES (?, ?, 'admin')", [body.phone, body.name ?? null]);

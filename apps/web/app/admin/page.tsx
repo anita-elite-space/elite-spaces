@@ -14,23 +14,23 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
 
   const tiles = [
     ...(d.supportWaiting > 0
-      ? [{ label: d.supportNew > 0 ? `Support chats waiting (${d.supportNew} new)` : 'Support chats waiting', value: d.supportWaiting, href: '/admin/support', tone: 'type-podcast', icon: '💬' }]
+      ? [{ label: d.supportNew > 0 ? `Support chats waiting (${d.supportNew} new)` : 'Support chats waiting', value: d.supportWaiting, href: '/admin/support', tone: 'type-podcast' }]
       : []),
     ...(d.openIncidents > 0
-      ? [{ label: d.overdueIncidents > 0 ? `Safety reports (${d.overdueIncidents} overdue)` : 'Safety reports open', value: d.openIncidents, href: '/admin/safety', tone: 'type-dance', icon: '🛡️' }]
+      ? [{ label: d.overdueIncidents > 0 ? `Safety reports (${d.overdueIncidents} overdue)` : 'Safety reports open', value: d.openIncidents, href: '/admin/safety', tone: 'type-dance' }]
       : []),
-    { label: 'Live studios', value: d.studios.verified, href: '/admin/studios?status=verified', tone: 'type-fitness', icon: '🟢' },
-    { label: 'Waiting for review', value: d.studios.pending_review, href: '/admin/review', tone: 'type-podcast', icon: '⏳' },
-    { label: 'Drafts', value: d.studios.draft, href: '/admin/studios?status=draft', tone: 'type-other', icon: '📝' },
-    { label: 'Suspended', value: d.studios.suspended, href: '/admin/studios?status=suspended', tone: 'type-dance', icon: '⛔' },
-    { label: 'Active areas', value: d.areas, href: '/admin/areas', tone: 'type-music', icon: '📍' },
-    { label: 'Studio owners', value: d.owners, href: '/admin/owners', tone: 'type-photo', icon: '👤' },
-    { label: 'Upcoming bookings', value: d.upcomingBookings, href: null, tone: 'type-workshop', icon: '📅' },
-    { label: 'Talent to review', value: d.talentToReview, href: '/admin/talent?status=submitted', tone: 'type-podcast', icon: '🧐' },
-    { label: 'Live talent', value: d.publishedTalent, href: '/admin/talent?status=verified', tone: 'type-other', icon: '🌟' },
-    { label: 'New enquiries', value: d.newEnquiries, href: '/admin/enquiries?status=new', tone: 'type-dance', icon: '📩' },
-    { label: 'Gig applications to review', value: d.gigApplications, href: '/admin/gigs?status=open', tone: 'type-music', icon: '📋' },
-    { label: d.overdueMatches > 0 ? `Match requests (${d.overdueMatches} overdue)` : 'Match requests waiting', value: d.openMatches, href: '/admin/matches', tone: 'type-podcast', icon: '🎯' },
+    { label: 'Live spaces', value: d.studios.verified, href: '/admin/studios?status=verified', tone: 'type-fitness' },
+    { label: 'Waiting for review', value: d.studios.pending_review, href: '/admin/review', tone: 'type-podcast' },
+    { label: 'Drafts', value: d.studios.draft, href: '/admin/studios?status=draft', tone: 'type-other' },
+    { label: 'Suspended', value: d.studios.suspended, href: '/admin/studios?status=suspended', tone: 'type-dance' },
+    { label: 'Active areas', value: d.areas, href: '/admin/areas', tone: 'type-music' },
+    { label: 'Space owners', value: d.owners, href: '/admin/owners', tone: 'type-photo' },
+    { label: 'Upcoming bookings', value: d.upcomingBookings, href: null, tone: 'type-workshop' },
+    { label: 'Talent to review', value: d.talentToReview, href: '/admin/talent?status=submitted', tone: 'type-podcast' },
+    { label: 'Live talent', value: d.publishedTalent, href: '/admin/talent?status=verified', tone: 'type-other' },
+    { label: 'New enquiries', value: d.newEnquiries, href: '/admin/enquiries?status=new', tone: 'type-dance' },
+    { label: 'Gig applications to review', value: d.gigApplications, href: '/admin/gigs?status=open', tone: 'type-music' },
+    { label: d.overdueMatches > 0 ? `Match requests (${d.overdueMatches} overdue)` : 'Match requests waiting', value: d.openMatches, href: '/admin/matches', tone: 'type-podcast' },
   ];
 
   // Greeting by the hour in India.
@@ -44,15 +44,15 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       <section className="admin-hero">
         <div className="stack" style={{ gap: 6 }}>
           <span className="admin-hero-date">{today}</span>
-          <h1 className="admin-hero-title">{greeting}, {firstName} 👋</h1>
+          <h1 className="admin-hero-title">{greeting}, {firstName}</h1>
           <p className="admin-hero-sub">
             {d.studios.pending_review > 0
-              ? `${d.studios.pending_review} studio${d.studios.pending_review === 1 ? ' is' : 's are'} waiting for review.`
+              ? `${d.studios.pending_review} space${d.studios.pending_review === 1 ? ' is' : 's are'} waiting for review.`
               : 'Everything is up to date. Find your space. Unleash your talent.'}
           </p>
         </div>
         <div className="row">
-          {has(perms, 'studios.manage') && <Link href="/admin/studios/new" className="btn btn-white">+ Add a studio</Link>}
+          {has(perms, 'studios.manage') && <Link href="/admin/studios/new" className="btn btn-white">+ Add a space</Link>}
           {has(perms, 'studios.review') && d.studios.pending_review > 0 && (
             <Link href="/admin/review" className="btn btn-glass">Review now →</Link>
           )}
@@ -63,7 +63,6 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         {tiles.map((t) => {
           const body = (
             <>
-              <span className="stat-icon" aria-hidden>{t.icon}</span>
               <div className="stat-value">{t.value}</div>
               <div className="stat-label">{t.label}</div>
             </>
@@ -78,7 +77,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
 
 
       <div className="card stack">
-        <h2 className="card-title">🔑 Your permissions</h2>
+        <h2 className="card-title">Your permissions</h2>
         {perms.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>You have no admin permissions yet. Ask a super admin to give you some.</p>
         ) : (

@@ -4,7 +4,7 @@ import { Flash } from '@/components/admin/Flash';
 import { updateEnquiryAction } from '@/lib/admin-actions';
 import { api } from '@/lib/api';
 import { requirePagePermission } from '@/lib/admin';
-import { ENQUIRY_STATUS_LABELS, EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS, istDateTime, minutesLabel, rupees, TALENT_CATEGORY_EMOJI } from '@/lib/format';
+import { ENQUIRY_STATUS_LABELS, EVENT_TYPE_LABELS, istDateTime, minutesLabel, rupees } from '@/lib/format';
 
 export const metadata = { title: 'Enquiries' };
 
@@ -44,22 +44,22 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
             <div className="row">
               <span className={`badge ${TONE[e.status] ?? ''}`}>{ENQUIRY_STATUS_LABELS[e.status]}</span>
               <strong>{e.user.name ?? 'Someone'}</strong>
-              <a href={`tel:${e.user.phone}`} className="strong-link">📞 {e.user.phone}</a>
+              <a href={`tel:${e.user.phone}`} className="strong-link">{e.user.phone}</a>
               <span className="faint">is interested in</span>
               <Link href={`/admin/talent/${e.talent.id}`} className="strong-link">
-                {TALENT_CATEGORY_EMOJI[e.talent.category]} {e.talent.displayName}
+                {e.talent.displayName}
               </Link>
               <div className="spacer" />
               <span className="faint">{istDateTime(e.createdAt)}</span>
             </div>
             <div className="row" style={{ gap: 8 }}>
-              <span className="city-pill">{EVENT_TYPE_EMOJI[e.eventType]} {EVENT_TYPE_LABELS[e.eventType]}</span>
-              {e.eventDate && <span className="city-pill">📅 {eventDateLabel(e.eventDate)}{e.eventTime ? `, ${e.eventTime}` : ''}</span>}
-              {e.durationMinutes && <span className="city-pill">⏱️ {minutesLabel(e.durationMinutes)}</span>}
-              {e.city && <span className="city-pill">📍 {e.venue ? `${e.venue}, ` : ''}{e.city}</span>}
-              {e.guests && <span className="city-pill">👥 {e.guests} guests</span>}
-              {e.involvesMinors && <span className="city-pill">👶 With children</span>}
-              {e.budgetPaise != null && <span className="city-pill">💰 Budget {rupees(e.budgetPaise)}</span>}
+              <span className="city-pill">{EVENT_TYPE_LABELS[e.eventType]}</span>
+              {e.eventDate && <span className="city-pill">{eventDateLabel(e.eventDate)}{e.eventTime ? `, ${e.eventTime}` : ''}</span>}
+              {e.durationMinutes && <span className="city-pill">{minutesLabel(e.durationMinutes)}</span>}
+              {e.city && <span className="city-pill">{e.venue ? `${e.venue}, ` : ''}{e.city}</span>}
+              {e.guests && <span className="city-pill">{e.guests} guests</span>}
+              {e.involvesMinors && <span className="city-pill">With children</span>}
+              {e.budgetPaise != null && <span className="city-pill">Budget {rupees(e.budgetPaise)}</span>}
             </div>
             {e.message && <blockquote className="enquiry-message">“{e.message}”</blockquote>}
             <form action={updateEnquiryAction} className="row">

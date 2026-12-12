@@ -7,10 +7,11 @@ import { api, ApiError } from '@/lib/api';
 import { requirePagePermission } from '@/lib/admin';
 import { adminCancelBookingAction } from '@/lib/admin-actions';
 import { istDate, istDateTime, istTime, minutesLabel, rupees } from '@/lib/format';
+import { BackButton } from '@/components/BackButton';
 
 export const metadata = { title: 'Booking' };
 
-const FEE_TO: Record<string, string> = { customer: 'taken off the refund', owner: 'charged to the studio’s payout' };
+const FEE_TO: Record<string, string> = { customer: 'taken off the refund', owner: 'charged to the space’s payout' };
 
 export default async function AdminBookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { id } = await params;
@@ -30,7 +31,7 @@ export default async function AdminBookingPage({ params, searchParams }: { param
 
   return (
     <div className="stack">
-      <Link href="/admin/bookings" className="back">← Bookings</Link>
+      <BackButton href="/admin/bookings" label="Back to bookings" />
       <div className="page-head">
         <div>
           <div className="row" style={{ gap: 10 }}>
@@ -43,9 +44,9 @@ export default async function AdminBookingPage({ params, searchParams }: { param
       <Flash ok={sp.ok} error={sp.error} />
       <div className="two-col">
         <section className="card stack">
-          <h2 className="card-title">Customer and studio</h2>
-          <div>👤 {b.customer.name ?? 'No name'} · <a href={`tel:${b.customer.phone}`}>{b.customer.phone}</a></div>
-          <div>🏢 <Link href={`/spaces/${b.spaceSlug}`} target="_blank">{b.spaceName}</Link> · owner {b.ownerName ?? '—'}</div>
+          <h2 className="card-title">Customer and space</h2>
+          <div>{b.customer.name ?? 'No name'} · <a href={`tel:${b.customer.phone}`}>{b.customer.phone}</a></div>
+          <div><Link href={`/spaces/${b.spaceSlug}`} target="_blank">{b.spaceName}</Link> · owner {b.ownerName ?? '—'}</div>
           {b.cancelReason && <div className="faint">Cancelled{b.cancelledBy ? ` by ${b.cancelledBy}` : ''}: {b.cancelReason}</div>}
         </section>
         <section className="card stack">
@@ -74,13 +75,13 @@ export default async function AdminBookingPage({ params, searchParams }: { param
           <input type="hidden" name="bookingId" value={b.id} />
           <div className="field">
             <label htmlFor="reason">Reason (the customer sees it)</label>
-            <input id="reason" name="reason" required minLength={3} maxLength={200} placeholder="Studio flooded; we are sorry for the trouble" />
+            <input id="reason" name="reason" required minLength={3} maxLength={200} placeholder="Space flooded; we are sorry for the trouble" />
           </div>
           {paid && (
             <div className="form-grid">
               <fieldset className="plain-fieldset stack-sm">
                 <label>Razorpay fee ({rupees(fee)}) is paid by</label>
-                <label className="check"><input type="radio" name="feeChargedTo" value="owner" defaultChecked /> The studio (not the customer’s fault): full refund</label>
+                <label className="check"><input type="radio" name="feeChargedTo" value="owner" defaultChecked /> The space (not the customer’s fault): full refund</label>
                 <label className="check"><input type="radio" name="feeChargedTo" value="customer" /> The customer (their request): taken off the refund</label>
               </fieldset>
               <div className="field">

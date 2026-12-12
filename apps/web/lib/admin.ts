@@ -5,10 +5,10 @@ import type { AdminPermission } from '@elite/shared';
 import { api, getMe } from './api';
 
 export const PERMISSION_LABELS: Record<AdminPermission, { title: string; help: string }> = {
-  'studios.manage': { title: 'Manage studios', help: 'Add and edit studios, publish and suspend them' },
-  'studios.review': { title: 'Review studios', help: 'Approve or reject studios that owners submit' },
+  'studios.manage': { title: 'Manage spaces', help: 'Add and edit spaces, publish and suspend them' },
+  'studios.review': { title: 'Review spaces', help: 'Approve or reject spaces that owners submit' },
   'areas.manage': { title: 'Manage areas', help: 'Add, rename and switch off areas' },
-  'owners.manage': { title: 'Manage owners', help: 'Add studio owners by phone number' },
+  'owners.manage': { title: 'Manage owners', help: 'Add space owners by phone number' },
   'talent.manage': { title: 'Manage talent', help: 'Add talent profiles and handle “I’m interested” enquiries' },
   'talent.kyc': { title: 'View talent documents', help: 'Open ID documents and selfies, and approve ID checks (every view is logged)' },
   'safety.manage': { title: 'Safety team', help: 'Review reports, open investigations (suspends the accused) and decide outcomes; sees who reported' },
@@ -20,27 +20,28 @@ export const PERMISSION_LABELS: Record<AdminPermission, { title: string; help: s
 export interface MenuItem {
   href: string;
   label: string;
-  icon: string;
   /** Shown if the admin has any of these; empty = every admin. */
   anyOf: AdminPermission[];
 }
 
 export const ADMIN_MENU: MenuItem[] = [
-  { href: '/admin', label: 'Dashboard', icon: '📊', anyOf: [] },
-  { href: '/admin/studios', label: 'Studios', icon: '🏢', anyOf: ['studios.manage', 'studios.review'] },
-  { href: '/admin/review', label: 'Review queue', icon: '✅', anyOf: ['studios.review'] },
-  { href: '/admin/areas', label: 'Areas', icon: '📍', anyOf: ['areas.manage'] },
-  { href: '/admin/owners', label: 'Owners', icon: '👤', anyOf: ['owners.manage', 'studios.manage'] },
-  { href: '/admin/bookings', label: 'Bookings', icon: '💳', anyOf: ['payments.manage'] },
-  { href: '/admin/payouts', label: 'Payouts', icon: '🏦', anyOf: ['payments.manage'] },
-  { href: '/admin/reviews', label: 'Reviews', icon: '⭐', anyOf: ['studios.review', 'studios.manage'] },
-  { href: '/admin/talent', label: 'Talent', icon: '🌟', anyOf: ['talent.manage'] },
-  { href: '/admin/matches', label: 'Match requests', icon: '🎯', anyOf: ['talent.manage'] },
-  { href: '/admin/gigs', label: 'Gigs', icon: '📋', anyOf: ['talent.manage'] },
-  { href: '/admin/enquiries', label: 'Enquiries', icon: '📩', anyOf: ['talent.manage'] },
-  { href: '/admin/safety', label: 'Safety', icon: '🛡️', anyOf: ['safety.manage'] },
-  { href: '/admin/support', label: 'Support chats', icon: '💬', anyOf: ['support.manage'] },
-  { href: '/admin/admins', label: 'Admins', icon: '🔐', anyOf: ['admins.manage'] },
+  { href: '/admin', label: 'Dashboard', anyOf: [] },
+  { href: '/admin/notifications', label: 'Notifications', anyOf: [] },
+  { href: '/admin/studios', label: 'Spaces', anyOf: ['studios.manage', 'studios.review'] },
+  { href: '/admin/review', label: 'Review queue', anyOf: ['studios.review'] },
+  { href: '/admin/areas', label: 'Areas', anyOf: ['areas.manage'] },
+  { href: '/admin/owners', label: 'Owners', anyOf: ['owners.manage', 'studios.manage'] },
+  { href: '/admin/bookings', label: 'Bookings', anyOf: ['payments.manage'] },
+  { href: '/admin/payouts', label: 'Payouts', anyOf: ['payments.manage'] },
+  { href: '/admin/reviews', label: 'Reviews', anyOf: ['studios.review', 'studios.manage'] },
+  { href: '/admin/talent', label: 'Talent', anyOf: ['talent.manage'] },
+  { href: '/admin/matches', label: 'Match requests', anyOf: ['talent.manage'] },
+  { href: '/admin/gigs', label: 'Gigs', anyOf: ['talent.manage'] },
+  { href: '/admin/enquiries', label: 'Enquiries', anyOf: ['talent.manage'] },
+  { href: '/admin/safety', label: 'Safety', anyOf: ['safety.manage'] },
+  { href: '/admin/support', label: 'Support chats', anyOf: ['support.manage'] },
+  { href: '/admin/admins', label: 'Admins', anyOf: ['admins.manage'] },
+  { href: '/admin/audit', label: 'Audit log', anyOf: ['admins.manage'] },
 ];
 
 export const has = (perms: AdminPermission[], ...anyOf: AdminPermission[]) =>

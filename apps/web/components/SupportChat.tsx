@@ -1,4 +1,5 @@
 'use client';
+import { useRouter } from 'next/navigation';
 // Chat window for the customer care chat (customers and the support team).
 // New messages arrive by asking the feed route every few seconds while the tab is visible,
 // so no websocket server or extra library is needed.
@@ -69,6 +70,8 @@ export function SupportChat({
   const bodyRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastId = useRef(initial.at(-1)?.id ?? 0);
+  const statusRef = useRef(initialStatus);
+  const router = useRouter();
 
   // Worked out in the browser (not on the server) so the page never shows a stale status.
   useEffect(() => {
@@ -86,7 +89,12 @@ export function SupportChat({
       const res = await fetch(`${feedUrl}?after=${lastId.current}`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = (await res.json()) as { conversation: { status: 'open' | 'closed' }; messages: SupportMessage[] };
+      // Status changed (closed/reopened elsewhere) or new messages: refresh the rest of the page too
+      // (side panel, Close/Reopen buttons, inbox lists). Our own state here is kept.
+      const changed = data.conversation.status !== statusRef.current || (mode === 'admin' && data.messages.some((m) => m.sender !== 'support'));
+      statusRef.current = data.conversation.status;
       setStatus(data.conversation.status);
+      if (changed) router.refresh();
       if (data.messages.length) {
         lastId.current = data.messages.at(-1)!.id;
         setMessages((old) => {
@@ -98,7 +106,7 @@ export function SupportChat({
     } catch {
       // Offline for a moment: try again on the next tick.
     }
-  }, [feedUrl]);
+  }, [feedUrl, mode, router]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -241,7 +249,7 @@ export function SupportChat({
         </button>
       </form>
       <p className="chatbox-hint">
-        {mode === 'user' ? '🔒 Never share OTPs, PINs, card numbers or your full Aadhaar number.' : 'Customers see your reply as “Elite Spaces support”.'}
+        {mode === 'user' ? 'Never share OTPs, PINs, card numbers or your full Aadhaar number.' : 'Customers see your reply as “Elite Spaces support”.'}
         {text.length > SUPPORT_MESSAGE_MAX - 200 && <span> · {text.length}/{SUPPORT_MESSAGE_MAX}</span>}
       </p>
     </section>
