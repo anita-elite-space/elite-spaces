@@ -49,9 +49,19 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           <span className="spacer" />
           <StatusBadge status={b.status} />
         </div>
-        <div className="muted">
-          {istDate(b.startsAt)} · {istTime(b.startsAt)} to {istTime(b.endsAt)} ({minutesLabel(b.durationMinutes)})
+        <div className="row booking-when-row">
+          <span className="muted">
+            {istDate(b.startsAt)} · {istTime(b.startsAt)} to {istTime(b.endsAt)} ({minutesLabel(b.durationMinutes)})
+          </span>
+          {b.reschedule.canReschedule && (
+            <Link href={`/bookings/${b.id}/reschedule`} className="btn btn-ghost btn-small">Reschedule ({b.reschedule.remaining} left)</Link>
+          )}
         </div>
+        {b.status === 'confirmed' && !b.reschedule.canReschedule && !b.reschedule.pending && new Date(b.startsAt).getTime() > Date.now() && (
+          <p className="faint" style={{ margin: 0 }}>
+            {b.reschedule.remaining === 0 ? 'This booking has been rescheduled the maximum number of times.' : 'Rescheduling closes 24 hours before the start.'}
+          </p>
+        )}
         <div className="row">
           <span>Booking code</span>
           <span className="spacer" />
@@ -113,13 +123,10 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             </form>
           </div>
         )}
-        {(canCancel || b.reschedule.canReschedule) && (
+        {canCancel && (
           <div className="row">
-            {b.reschedule.canReschedule && (
-              <Link href={`/bookings/${b.id}/reschedule`} className="btn btn-ghost btn-small">Reschedule ({b.reschedule.remaining} left)</Link>
-            )}
             <span className="spacer" />
-            {canCancel && <Link href={`/bookings/${b.id}/cancel`} className="btn btn-danger btn-small">Cancel booking…</Link>}
+            <Link href={`/bookings/${b.id}/cancel`} className="btn btn-danger btn-small">Cancel booking…</Link>
           </div>
         )}
 

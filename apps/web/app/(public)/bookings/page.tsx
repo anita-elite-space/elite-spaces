@@ -28,6 +28,14 @@ export default async function BookingsPage() {
             <div className="muted">
               {istDate(b.startsAt)} · {istTime(b.startsAt)}–{istTime(b.endsAt)} ({minutesLabel(b.durationMinutes)})
             </div>
+            {b.reschedule.canReschedule && (
+              <Link href={`/bookings/${b.id}/reschedule`} className="btn btn-ghost btn-small booking-reschedule">Reschedule ({b.reschedule.remaining} left)</Link>
+            )}
+            {b.reschedule.pending && (
+              <Link href={`/bookings/${b.id}`} className="badge badge-warn booking-reschedule">
+                Reschedule requested: {istDate(b.reschedule.pending.newStartsAt)}, {istTime(b.reschedule.pending.newStartsAt)}
+              </Link>
+            )}
           </div>
           <div className="row">
             <span className="booking-code">{b.code}</span>
