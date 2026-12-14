@@ -38,7 +38,7 @@ describe('audit history', () => {
 
     // A customer books and pays (system step), then the owner's booking shows up with its code only.
     const renter = await createUser(ctx);
-    const held = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(futureDate(6), '10:00'), durationMinutes: 60 }, renter.auth);
+    const held = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: istIso(futureDate(6), '10:00'), durationMinutes: 60 }, renter.auth);
     assert.equal(held.status, 201, JSON.stringify(held.body));
     assert.equal((await post(ctx, '/api/payments/simulate', { bookingId: held.body.id }, renter.auth)).status, 200);
 

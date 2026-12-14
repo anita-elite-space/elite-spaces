@@ -75,6 +75,8 @@ import * as disputes from '../disputes/service';
 import { decideSchema, disputeListSchema } from '../disputes/schema';
 import * as propertyVerification from '../propertyVerification/service';
 import { decideSchema as pvDecideSchema, listSchema as pvListSchema, reviewSchema as pvReviewSchema } from '../propertyVerification/schema';
+import * as damageClaims from '../damageClaims/service';
+import { decideSchema as damageDecideSchema, forwardSchema as damageForwardSchema, listSchema as damageListSchema, rejectSchema as damageRejectSchema } from '../damageClaims/schema';
 
 export const adminRoutes = Router();
 // Admin role first; then each route checks a specific permission, read fresh from the database.
@@ -509,6 +511,27 @@ adminRoutes.get('/disputes/:id', can('payments.manage'), asyncHandler(async (req
 }));
 adminRoutes.post('/disputes/:id/decide', can('payments.manage'), validateBody(decideSchema), asyncHandler(async (req, res) => {
   res.json(await disputes.decide(me(req), parseId(req.params.id, 'Report'), req.body));
+}));
+
+// ---------------------------------------------------------------- damage claims (payments.manage)
+
+adminRoutes.get('/damage', can('payments.manage'), asyncHandler(async (req, res) => {
+  res.json({ items: await damageClaims.adminList(damageListSchema.parse(req.query).status) });
+}));
+adminRoutes.get('/damage/checkin-files/:fileId', can('payments.manage'), asyncHandler(async (req, res) => {
+  await sendStoredFile(req, res, await damageClaims.checkinFile(parseId(req.params.fileId, 'File')), 'private, no-store');
+}));
+adminRoutes.get('/damage/:id', can('payments.manage'), asyncHandler(async (req, res) => {
+  res.json(await damageClaims.adminGet(parseId(req.params.id, 'Damage claim')));
+}));
+adminRoutes.post('/damage/:id/forward', can('payments.manage'), validateBody(damageForwardSchema), asyncHandler(async (req, res) => {
+  res.json(await damageClaims.forward(me(req), parseId(req.params.id, 'Damage claim'), req.body));
+}));
+adminRoutes.post('/damage/:id/reject', can('payments.manage'), validateBody(damageRejectSchema), asyncHandler(async (req, res) => {
+  res.json(await damageClaims.reject(me(req), parseId(req.params.id, 'Damage claim'), req.body.note));
+}));
+adminRoutes.post('/damage/:id/decide', can('payments.manage'), validateBody(damageDecideSchema), asyncHandler(async (req, res) => {
+  res.json(await damageClaims.decide(me(req), parseId(req.params.id, 'Damage claim'), req.body));
 }));
 
 // ---------------------------------------------------------------- audit log (read-only)

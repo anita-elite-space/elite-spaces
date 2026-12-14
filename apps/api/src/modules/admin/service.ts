@@ -6,7 +6,7 @@ import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { buildSpaceDetail, DETAIL_COLUMNS } from '../spaces/service';
-import { addReviewEntry, assertComplete, createSpace, ownerRates, reviewHistory, type SpaceScope } from '../owner/service';
+import { addReviewEntry, assertComplete, assertNotClosed, createSpace, ownerRates, reviewHistory, type SpaceScope } from '../owner/service';
 import { upcomingBookingCount } from '../owner/closing';
 import { counts as talentCounts } from '../talent/service';
 import { counts as matchCounts } from '../matches/service';
@@ -72,6 +72,7 @@ async function toAdminSpace(r: RowDataPacket): Promise<AdminSpace> {
       : null,
     upcomingBookings: await upcomingBookingCount(pool, Number(r.id)),
     status: r.status,
+    accessNote: r.access_note ?? null,
     reviewNote: r.review_note,
     createdAt: (r.created_at as Date).toISOString(),
     updatedAt: (r.updated_at as Date).toISOString(),
@@ -138,6 +139,7 @@ export async function changeStatus(adminId: number, spaceId: number, action: Spa
     const [rows] = await conn.query<RowDataPacket[]>(`SELECT ${DETAIL_COLUMNS} FROM spaces s WHERE s.id = ? FOR UPDATE`, [spaceId]);
     const space = rows[0];
     if (!space) throw new HttpError(404, 'Space not found', 'space_not_found');
+    assertNotClosed(space);
     if (!(t.from as readonly string[]).includes(space.status)) {
       throw new HttpError(409, `This cannot be done while the listing is ${String(space.status).replace('_', ' ')}`, 'invalid_status');
     }
@@ -159,10 +161,11 @@ export async function changeStatus(adminId: number, spaceId: number, action: Spa
 // ---------------------------------------------------------------- customer prices
 
 /** Admin sets what customers pay per slot (replaces the list; slots left out use the base price). Audited. */
-export async function replaceCustomerPrices(scope: SpaceScope, spaceId: number, { prices }: CustomerPricesBody): Promise<void> {
+export async function replaceCustomerPrices(scope: SpaceScope, spaceId: number, { prices, depositPaise }: CustomerPricesBody): Promise<void> {
   await withTransaction(async (conn) => {
-    const [rows] = await conn.query<RowDataPacket[]>('SELECT id FROM spaces WHERE id = ? FOR UPDATE', [spaceId]);
+    const [rows] = await conn.query<RowDataPacket[]>('SELECT id, status FROM spaces WHERE id = ? FOR UPDATE', [spaceId]);
     if (!rows[0]) throw new HttpError(404, 'Space not found', 'space_not_found');
+    assertNotClosed(rows[0]);
     await conn.execute('DELETE FROM space_prices WHERE space_id = ?', [spaceId]);
     if (prices.length) {
       await conn.query('INSERT INTO space_prices (space_id, slot, price_paise) VALUES ?', [prices.map((p) => [spaceId, p.slot, p.pricePaise])]);
@@ -170,7 +173,8 @@ export async function replaceCustomerPrices(scope: SpaceScope, spaceId: number, 
     // The base price (search, "From Rs X", and any hourly slot left empty) is the lowest hourly price set.
     const hourly = prices.filter((p) => ['morning', 'afternoon', 'evening', 'weekend'].includes(p.slot)).map((p) => p.pricePaise);
     if (hourly.length) await conn.execute('UPDATE spaces SET price_per_hour_paise = ? WHERE id = ?', [Math.min(...hourly), spaceId]);
-    await audit(conn, scope.actorId, 'space_prices', 'space', spaceId, { prices: Object.fromEntries(prices.map((p) => [p.slot, p.pricePaise])) });
+    if (depositPaise !== undefined) await conn.execute('UPDATE spaces SET deposit_paise = ? WHERE id = ?', [depositPaise, spaceId]);
+    await audit(conn, scope.actorId, 'space_prices', 'space', spaceId, { prices: Object.fromEntries(prices.map((p) => [p.slot, p.pricePaise])), ...(depositPaise !== undefined ? { depositPaise } : {}) });
   });
 }
 

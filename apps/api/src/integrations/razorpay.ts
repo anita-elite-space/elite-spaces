@@ -32,6 +32,8 @@ export interface PaymentGateway {
   fetchPayment(paymentId: string): Promise<GatewayPayment>;
   createRefund(paymentId: string, r: { amountPaise: number; notes: Record<string, string> }): Promise<GatewayRefund>;
   listRefunds(paymentId: string): Promise<GatewayRefund[]>;
+  /** A payment link (damage claims): the customer pays it on Razorpay's page; a payment_link.paid webhook follows. */
+  createPaymentLink(l: { amountPaise: number; description: string; referenceId: string; notes: Record<string, string> }): Promise<{ id: string; url: string }>;
 }
 
 const asRefund = (r: { id: string; amount?: number | string; status?: string; notes?: unknown }): GatewayRefund => ({
@@ -68,6 +70,15 @@ class RealGateway implements PaymentGateway {
   async listRefunds(paymentId: string) {
     const res = await this.client.payments.fetchMultipleRefund(paymentId, {});
     return (res.items ?? []).map(asRefund);
+  }
+  async createPaymentLink(l: { amountPaise: number; description: string; referenceId: string; notes: Record<string, string> }) {
+    // Razorpay sends no SMS/email itself: we tell the customer in the app (no contact details leave our system).
+    // No personal details go to Razorpay with the link: the customer pays on Razorpay's page from the app.
+    const link = await this.client.paymentLink.create({
+      amount: l.amountPaise, currency: 'INR', description: l.description, reference_id: l.referenceId, notes: l.notes,
+      customer: { name: 'Elite Spaces customer' }, notify: { sms: false, email: false }, reminder_enable: false,
+    });
+    return { id: link.id, url: link.short_url };
   }
 }
 
@@ -119,6 +130,20 @@ export class FakeGateway implements PaymentGateway {
   }
   async listRefunds(paymentId: string) {
     return this.refunds.get(paymentId) ?? [];
+  }
+  readonly links = new Map<string, { amountPaise: number; referenceId: string; notes: Record<string, string> }>();
+  async createPaymentLink(l: { amountPaise: number; description: string; referenceId: string; notes: Record<string, string> }) {
+    const id = `plink_FAKE${crypto.randomBytes(7).toString('hex')}`;
+    this.links.set(id, l);
+    return { id, url: `fake-razorpay://pay/${id}` };
+  }
+  /** A customer "pays" a payment link (Simulate payment in development, and tests). */
+  payLink(linkId: string): GatewayPayment {
+    const link = this.links.get(linkId);
+    const amountPaise = link?.amountPaise ?? 0;
+    const payment: GatewayPayment = { id: `pay_FAKE${crypto.randomBytes(7).toString('hex')}`, orderId: null, amountPaise, feePaise: fakeFee(amountPaise), method: 'upi', status: 'captured' };
+    this.payments.set(payment.id, payment);
+    return payment;
   }
 }
 

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { MAX_REPORT_FILES, REPORT_SUBJECTS } from '@elite/shared';
 import { getMe } from '@/lib/api';
 import { REPORT_CATEGORY_LABELS } from '@/lib/format';
+import PhotoInput from '@/components/PhotoInput';
 
 export const metadata: Metadata = { title: 'Report a problem', robots: { index: false } };
 
@@ -49,7 +50,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </div>
         <div className="field">
           <label htmlFor="evidence">Screenshots or photos (optional, up to {MAX_REPORT_FILES})</label>
-          <input id="evidence" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+          <PhotoInput id="evidence" name="evidence" accept="image/jpeg,image/png,image/webp" multiple />
         </div>
         <p className="faint" style={{ margin: 0 }}>
           Your identity is kept confidential: the person you report is never told who reported them. Safety reports are reviewed

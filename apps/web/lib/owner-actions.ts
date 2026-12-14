@@ -121,8 +121,9 @@ export async function saveOwnerRulesAction(f: FormData) {
 export async function submitOwnerStudioAction(f: FormData) {
   const spaceId = numericId(f);
   const note = str(f, 'note');
+  const body = { ...(note ? { note } : {}), ...(f.get('declaration') === 'yes' ? { declaration: true } : {}) };
   await finish(`/owner/studios/${spaceId}`, 'Sent for review. Our team checks new spaces within 2 working days.', () =>
-    api(`/api/owner/spaces/${spaceId}/submit`, { method: 'POST', body: note ? { note } : {} }),
+    api(`/api/owner/spaces/${spaceId}/submit`, { method: 'POST', body }),
   );
 }
 
@@ -231,6 +232,6 @@ export async function deleteOwnerSpaceAction(f: FormData) {
 export async function submitPropertyVerificationAction(f: FormData) {
   const spaceId = numericId(f);
   await finish(`/owner/studios/${spaceId}#verification`, 'Sent to our verification team. We will contact you to plan the site visit.', () =>
-    api(`/api/owner/spaces/${spaceId}/verification/submit`, { method: 'POST' }),
+    api(`/api/owner/spaces/${spaceId}/verification/submit`, { method: 'POST', body: f.get('declaration') === 'yes' ? { declaration: true } : {} }),
   );
 }

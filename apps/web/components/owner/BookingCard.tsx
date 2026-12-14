@@ -40,6 +40,8 @@ export function BookingCard({ b, back }: { b: OwnerBooking; back: string }) {
       </div>
       <div className="booking-side">
         <a href="/me/support" className="faint">Need to reach the customer? Ask our team</a>
+        {b.canReportDamage && <a href={`/owner/damage/new?booking=${b.id}`} className="btn btn-ghost btn-small">Report damage</a>}
+        {b.ownerDamageClaimId && <a href={`/owner/damage/${b.ownerDamageClaimId}`} className="badge badge-warn">Damage claim</a>}
         {request && (
           <div className="booking-actions">
             <form action={approveBookingAction}>

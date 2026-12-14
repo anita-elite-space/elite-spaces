@@ -16,6 +16,7 @@ import { api, ApiError } from '@/lib/api';
 import { requirePagePermission } from '@/lib/admin';
 import { decidePropertyAction } from '@/lib/admin-actions';
 import { istDate, istDateTime } from '@/lib/format';
+import PhotoInput from '@/components/PhotoInput';
 
 export const metadata = { title: 'Verify owner & property' };
 
@@ -33,6 +34,7 @@ export default async function PropertyReviewPage({ params, searchParams }: { par
   }
   const docs = v.files.filter((f) => f.kind !== 'visit_photo');
   const visitPhotos = v.files.filter((f) => f.kind === 'visit_photo');
+  const hasVideo = v.files.some((f) => f.kind === 'walkthrough');
   const fileUrl = (id: number) => `/admin/properties/files/${id}`;
   return (
     <div className="stack">
@@ -54,6 +56,7 @@ export default async function PropertyReviewPage({ params, searchParams }: { par
         <p style={{ margin: 0 }}>
           ID: <strong>{v.idType ? PROPERTY_ID_TYPE_LABELS[v.idType] : '—'}</strong>, ending <strong>{v.idLast4 ?? '—'}</strong> ·
           {' '}{v.ownership ? OWNERSHIP_LABELS[v.ownership] : 'Ownership not chosen'} · Sent {v.submittedAt ? istDateTime(v.submittedAt) : '—'}
+          {v.declaredAt && <> · <strong>Owner declared all documents correct</strong> ({istDateTime(v.declaredAt)})</>}
         </p>
         {docs.length === 0 ? <p className="faint" style={{ margin: 0 }}>No documents yet.</p> : (
           <div className="verif-docs">
@@ -79,7 +82,8 @@ export default async function PropertyReviewPage({ params, searchParams }: { par
 
       <form id="review" action={`/admin/properties/${v.spaceId}/review`} method="post" encType="multipart/form-data" className="card stack">
         <h2 style={{ margin: 0 }}>Checklist and site visit</h2>
-        {PROPERTY_CHECKLIST.map((c) => (
+        {!hasVideo && <p className="faint" style={{ margin: 0 }}>No walkthrough video (optional).</p>}
+        {PROPERTY_CHECKLIST.filter((c) => hasVideo || c !== 'video_matches_photos').map((c) => (
           <label key={c} className="check"><input type="checkbox" name="checklist" value={c} defaultChecked={v.checklist.includes(c)} /> {PROPERTY_CHECKLIST_LABELS[c]}</label>
         ))}
         <div className="form-grid">
@@ -98,7 +102,7 @@ export default async function PropertyReviewPage({ params, searchParams }: { par
         </div>
         <div className="field">
           <label htmlFor="photos">Site visit photos (optional)</label>
-          <input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+          <PhotoInput id="photos" name="photos" accept="image/jpeg,image/png,image/webp" multiple />
         </div>
         {visitPhotos.length > 0 && (
           <div className="dispute-photos">

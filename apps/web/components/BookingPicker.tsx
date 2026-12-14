@@ -9,13 +9,15 @@ interface Props {
   spaceId: number;
   pricePerHourPaise: number;
   prices: CustomerPrices;
+  /** Refundable security deposit added to the payment (0 = none). */
+  depositPaise: number;
   minBookingMinutes: number;
   initialDate: string;
   signedIn: boolean;
   returnTo: string;
 }
 
-export function BookingPicker({ spaceId, pricePerHourPaise, prices, minBookingMinutes, initialDate, signedIn, returnTo }: Props) {
+export function BookingPicker({ spaceId, pricePerHourPaise, prices, depositPaise, minBookingMinutes, initialDate, signedIn, returnTo }: Props) {
   const router = useRouter();
   const [date, setDate] = useState(initialDate);
   const [slots, setSlots] = useState<AvailabilitySlot[] | null>(null);
@@ -24,6 +26,7 @@ export function BookingPicker({ spaceId, pricePerHourPaise, prices, minBookingMi
   const [error, setError] = useState<string | null>(null);
   const [loading, startLoading] = useTransition();
   const [holding, startHolding] = useTransition();
+  const [acceptDamage, setAcceptDamage] = useState(false);
 
   const load = useCallback(
     (d: string) =>
@@ -82,7 +85,7 @@ export function BookingPicker({ spaceId, pricePerHourPaise, prices, minBookingMi
       return;
     }
     startHolding(async () => {
-      const res = await createHoldAction(spaceId, chosen.startsAt, duration);
+      const res = await createHoldAction(spaceId, chosen.startsAt, duration, acceptDamage);
       if (res.ok) {
         router.push(`/bookings/${res.data.id}`);
       } else if (res.code === 'unauthorized') {
@@ -152,15 +155,28 @@ export function BookingPicker({ spaceId, pricePerHourPaise, prices, minBookingMi
               <span>{rupees(l.amountPaise)}</span>
             </div>
           ))}
+          {depositPaise > 0 && (
+            <div className="quote-line">
+              <span className="muted">Refundable security deposit</span>
+              <span>{rupees(depositPaise)}</span>
+            </div>
+          )}
           <div className="quote-total">
-            <span>Total for {minutesLabel(duration)}</span>
-            <span className="price">{rupees(quote.amountPaise)}</span>
+            <span>{depositPaise > 0 ? 'You pay now' : `Total for ${minutesLabel(duration)}`}</span>
+            <span className="price">{rupees(quote.amountPaise + depositPaise)}</span>
           </div>
+          {depositPaise > 0 && <p className="quote-note-faint">The deposit comes back 48 hours after your booking if there is no damage (minus Razorpay’s small payment fee on it), or at once if you cancel.</p>}
           {quote.plan !== 'hourly' && <p className="quote-note">Package price applied: cheaper than paying by the hour.</p>}
         </div>
       )}
 
-      <button className="btn" type="button" onClick={hold} disabled={!chosen || !fits || holding}>
+      {chosen && fits && signedIn && (
+        <label className="check">
+          <input type="checkbox" checked={acceptDamage} onChange={(e) => setAcceptDamage(e.target.checked)} />
+          <span>I’m responsible for any damage to the space or equipment during my booking.</span>
+        </label>
+      )}
+      <button className="btn" type="button" onClick={hold} disabled={!chosen || !fits || holding || (signedIn && !acceptDamage)}>
         {holding ? 'Holding…' : signedIn ? 'Hold this slot' : 'Sign in to book'}
       </button>
       <p className="faint" style={{ margin: 0 }}>

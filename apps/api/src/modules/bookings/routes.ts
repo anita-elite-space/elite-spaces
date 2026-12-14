@@ -8,12 +8,15 @@ import { cancelHold, createHold, getBookingForUser, listMyBookings } from './ser
 import * as payments from '../payments/service';
 import { cancelPaidSchema } from '../payments/schema';
 import { reportHandlers } from '../disputes/routes';
+import { checkinHandlers } from '../damageClaims/routes';
 
 export const bookingRoutes = Router();
 bookingRoutes.use(requireAuth);
 
 // "Space not ready / not clean" report (multipart: issue, note, 1-3 photos).
 bookingRoutes.post('/:id/dispute', ...reportHandlers);
+// Optional check-in photos of the space's condition (only our team sees them).
+bookingRoutes.post('/:id/checkin', ...checkinHandlers);
 
 const parseId = (value: string) => {
   const id = bookingIdSchema.safeParse(value);

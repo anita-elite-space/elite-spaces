@@ -129,10 +129,10 @@ export async function deleteDraft(scope: SpaceScope, spaceId: number): Promise<v
     if (s.status !== 'draft') throw new HttpError(409, 'Only a draft can be deleted. To stop renting a live space, close it instead.', 'not_draft');
     const [[b]] = await conn.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM bookings WHERE space_id = ?', [spaceId]);
     if (Number(b.n) > 0) throw new HttpError(409, 'This space has bookings, so it cannot be deleted. Close it instead.', 'has_bookings');
-    const [photos] = await conn.query<RowDataPacket[]>('SELECT storage_key FROM space_photos WHERE space_id = ? AND storage_key IS NOT NULL', [spaceId]);
+    const [photos] = await conn.query<RowDataPacket[]>('SELECT storage_key, thumb_key FROM space_photos WHERE space_id = ? AND storage_key IS NOT NULL', [spaceId]);
     await audit(conn, scope.actorId, 'space_delete', 'space', spaceId, { name: s.name });
     await conn.execute('DELETE FROM spaces WHERE id = ?', [spaceId]);
-    return photos.map((p) => String(p.storage_key));
+    return photos.flatMap((p) => [p.storage_key, p.thumb_key].filter(Boolean).map(String));
   });
   await Promise.all(keys.map((k) => storage.remove(k).catch((err) => console.error('[spaces] could not remove photo file', k, err))));
 }

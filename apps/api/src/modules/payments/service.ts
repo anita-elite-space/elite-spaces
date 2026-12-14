@@ -4,16 +4,18 @@
 //   when they cancel, or charged to the studio's payout when the refund is not the customer's fault.
 // - Refunds are sent by a job that retries safely and never refunds twice (one refund per payment).
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { type AdminBooking, type CancelPreview, type CancellationPolicy, type PaymentOrder } from '@elite/shared';
+import { DEPOSIT_RELEASE_HOURS, type AdminBooking, type CancelPreview, type CancellationPolicy, type PaymentOrder } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { fakeFee, gateway, verifyWebhookSignature, type FakeGateway } from '../../integrations/razorpay';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { customerRefund, refundPercent } from '../../utils/refundPolicy';
+import { feeSplit } from '../../utils/fees';
 import { occupiedSlots } from '../../utils/slots';
 import { ownerRespondBy } from '../owner/service';
 import { BOOKING_COLUMNS, toView } from '../bookings/service';
 import { notifyBooking } from '../notifications/service';
+import { linkPaid as damageLinkPaid } from '../damageClaims/service';
 
 const MAX_REFUND_ATTEMPTS = 10;
 
@@ -22,7 +24,7 @@ const MAX_REFUND_ATTEMPTS = 10;
 /** Creates (or reuses) the Razorpay order for one of my held bookings. */
 export async function createOrder(userId: number, publicId: string): Promise<PaymentOrder> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT b.id, b.public_id, b.renter_id, b.status, b.hold_expires_at, b.amount_paise, s.name AS space_name, u.phone
+    `SELECT b.id, b.public_id, b.renter_id, b.status, b.hold_expires_at, b.amount_paise, b.deposit_paise, s.name AS space_name, u.phone
        FROM bookings b JOIN spaces s ON s.id = b.space_id JOIN users u ON u.id = b.renter_id
       WHERE b.public_id = ?`,
     [publicId],
@@ -32,8 +34,10 @@ export async function createOrder(userId: number, publicId: string): Promise<Pay
   if (b.status !== 'held' || (b.hold_expires_at as Date).getTime() <= Date.now()) {
     throw new HttpError(409, 'This booking is no longer waiting for payment. Please pick the slot again.', 'not_payable');
   }
+  // One payment: the booking price plus the refundable deposit.
+  const total = Number(b.amount_paise) + Number(b.deposit_paise ?? 0);
   const base = {
-    amountPaise: Number(b.amount_paise),
+    amountPaise: total,
     currency: 'INR' as const,
     keyId: gateway.keyId,
     isFake: gateway.isFake,
@@ -44,13 +48,13 @@ export async function createOrder(userId: number, publicId: string): Promise<Pay
   // Pressing Pay twice reuses the same order.
   const [existing] = await pool.query<RowDataPacket[]>(
     "SELECT razorpay_order_id FROM payments WHERE booking_id = ? AND status = 'created' AND amount_paise = ? ORDER BY id DESC LIMIT 1",
-    [b.id, b.amount_paise],
+    [b.id, total],
   );
   if (existing[0]) return { ...base, orderId: existing[0].razorpay_order_id };
 
-  const order = await gateway.createOrder({ amountPaise: Number(b.amount_paise), receipt: b.public_id, notes: { booking: b.public_id } });
-  await pool.execute('INSERT INTO payments (booking_id, razorpay_order_id, amount_paise, status) VALUES (?, ?, ?, ?)', [
-    b.id, order.id, b.amount_paise, 'created',
+  const order = await gateway.createOrder({ amountPaise: total, receipt: b.public_id, notes: { booking: b.public_id } });
+  await pool.execute('INSERT INTO payments (booking_id, razorpay_order_id, amount_paise, deposit_paise, status) VALUES (?, ?, ?, ?, ?)', [
+    b.id, order.id, total, Number(b.deposit_paise ?? 0), 'created',
   ]);
   return { ...base, orderId: order.id };
 }
@@ -73,7 +77,7 @@ interface WebhookRefund {
 }
 interface WebhookEvent {
   event: string;
-  payload: { payment?: { entity: WebhookPayment }; refund?: { entity: WebhookRefund } };
+  payload: { payment?: { entity: WebhookPayment }; refund?: { entity: WebhookRefund }; payment_link?: { entity: { id: string; status?: string } } };
 }
 
 /**
@@ -90,7 +94,7 @@ export async function handleWebhook(rawBody: Buffer, signature: string, eventId:
   }
   const paymentEntity = event.payload?.payment?.entity;
   // Razorpay sends an event id header; fall back to a stable id built from the event and payment.
-  const id = (eventId && eventId.slice(0, 64)) || `${event.event}:${paymentEntity?.id ?? event.payload?.refund?.entity?.id ?? 'none'}`.slice(0, 64);
+  const id = (eventId && eventId.slice(0, 64)) || `${event.event}:${paymentEntity?.id ?? event.payload?.refund?.entity?.id ?? event.payload?.payment_link?.entity?.id ?? 'none'}`.slice(0, 64);
 
   // The payment fee may be missing from the event; ask Razorpay before opening the transaction.
   if (event.event === 'payment.captured' && paymentEntity && (paymentEntity.fee === undefined || paymentEntity.fee === null)) {
@@ -112,6 +116,11 @@ export async function handleWebhook(rawBody: Buffer, signature: string, eventId:
           await conn.execute("UPDATE payments SET status = 'failed' WHERE razorpay_order_id = ? AND status = 'created'", [paymentEntity.order_id]);
         }
         break;
+      case 'payment_link.paid': {
+        const link = event.payload?.payment_link?.entity;
+        if (link?.id) await damageLinkPaid(conn, String(link.id), paymentEntity?.id ?? null);
+        break;
+      }
       case 'refund.processed':
       case 'refund.failed':
         if (event.payload.refund?.entity) await refundUpdate(conn, event.payload.refund.entity, event.event === 'refund.processed');
@@ -212,6 +221,10 @@ async function refundUpdate(conn: PoolConnection, r: WebhookRefund, processed: b
 async function markRefundProcessed(conn: PoolConnection, row: RowDataPacket, razorpayRefundId: string): Promise<void> {
   if (row.status === 'processed') return;
   await conn.execute("UPDATE refunds SET razorpay_refund_id = ?, status = 'processed', processed_at = UTC_TIMESTAMP(), last_error = NULL WHERE id = ?", [razorpayRefundId, row.id]);
+  if (row.purpose === 'deposit') {
+    if (row.booking_id) await notifyBooking(conn, Number(row.booking_id), 'refunded');
+    return; // the deposit coming back changes neither the payment nor the booking status
+  }
   await conn.execute("UPDATE payments SET status = 'refunded' WHERE id = ?", [row.payment_id]);
   if (row.booking_id) {
     await conn.execute("UPDATE bookings SET status = 'refunded' WHERE id = ? AND status = 'cancelled'", [row.booking_id]);
@@ -233,13 +246,15 @@ interface RefundRequest {
 /** Records a refund for a booking's paid payment (sent to Razorpay by the refund job). Returns the amount, or 0. */
 async function createRefund(conn: PoolConnection, bookingId: number, req: RefundRequest): Promise<number> {
   const [pays] = await conn.query<RowDataPacket[]>(
-    "SELECT id, amount_paise, fee_paise FROM payments WHERE booking_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 1 FOR UPDATE",
+    "SELECT id, amount_paise, deposit_paise, fee_paise FROM payments WHERE booking_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 1 FOR UPDATE",
     [bookingId],
   );
   const pay = pays[0];
   if (!pay) return 0;
-  const fee = Number(pay.fee_paise ?? 0);
-  const max = req.feeChargedTo === 'customer' ? Math.max(0, Number(pay.amount_paise) - fee) : Number(pay.amount_paise);
+  // Refunds here are for the booking price only; the deposit has its own refund (releaseDeposits).
+  const { priceFee: fee } = feeSplit(pay);
+  const price = Number(pay.amount_paise) - Number(pay.deposit_paise ?? 0);
+  const max = req.feeChargedTo === 'customer' ? Math.max(0, price - fee) : price;
   const amount = Math.min(req.amountPaise ?? max, max);
   if (amount <= 0) return 0;
   const [ins] = await conn.execute<ResultSetHeader>(
@@ -271,7 +286,7 @@ async function lockRenterBooking(conn: PoolConnection, publicId: string, userId:
 
 async function paidPayment(db: PoolConnection | typeof pool, bookingId: number): Promise<RowDataPacket | null> {
   const [rows] = await db.query<RowDataPacket[]>(
-    "SELECT id, amount_paise, fee_paise FROM payments WHERE booking_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 1",
+    "SELECT id, amount_paise, deposit_paise, fee_paise FROM payments WHERE booking_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 1",
     [bookingId],
   );
   return rows[0] ?? null;
@@ -281,8 +296,9 @@ async function paidPayment(db: PoolConnection | typeof pool, bookingId: number):
 function previewFor(b: RowDataPacket, pay: RowDataPacket | null, now = new Date()): CancelPreview {
   const policy = b.cancellation_policy as CancellationPolicy;
   const amount = Number(b.amount_paise);
-  const fee = Number(pay?.fee_paise ?? 0);
-  const base = { policy, amountPaise: amount, feePaise: fee };
+  const { priceFee: fee, depositFee } = pay ? feeSplit(pay) : { priceFee: 0, depositFee: 0 };
+  const deposit = pay ? Number(pay.deposit_paise ?? 0) : 0;
+  const base = { policy, amountPaise: amount, feePaise: fee, depositRefundPaise: Math.max(0, deposit - depositFee) };
   if (!['confirmed', 'awaiting_owner'].includes(b.status)) {
     return { ...base, canCancel: false, reason: 'Only paid, upcoming bookings can be cancelled here.', refundPercent: 0, refundPaise: 0 };
   }
@@ -365,7 +381,7 @@ export async function adminCancel(
  *    (refund_ref note), so a refund is never paid twice.
  */
 export async function processRefunds(): Promise<{ created: number; sent: number; failed: number }> {
-  let created = 0;
+  let created = await releaseDeposits();
   let sent = 0;
   let failed = 0;
   const [due] = await pool.query<RowDataPacket[]>('SELECT id FROM bookings WHERE refund_due = 1 LIMIT 200');
@@ -411,6 +427,59 @@ export async function processRefunds(): Promise<{ created: number; sent: number;
     }
   }
   return { created, sent, failed };
+}
+
+/**
+ * Refundable deposits (part of processRefunds, every 5 minutes): refunded at once for cancelled bookings and after
+ * a damage decision, and 48 h after the end for others, unless a damage claim is still open. What a damage decision kept for the owner
+ * stays back. Razorpay's fee on the deposit part comes off the refund (decision 2a); when the booking price was
+ * refunded with the fee charged to the owner (not the customer's fault), the owner pays the deposit fee too.
+ */
+export async function releaseDeposits(): Promise<number> {
+  const [due] = await pool.query<RowDataPacket[]>(
+    `SELECT b.id FROM bookings b
+      WHERE b.deposit_paise > 0 AND b.deposit_settled_at IS NULL
+        AND EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.status IN ('paid', 'refunded') AND p.deposit_paise > 0)
+        AND (b.status IN ('cancelled', 'refunded')
+             OR (b.status IN ('confirmed', 'completed', 'no_show') AND b.ends_at <= UTC_TIMESTAMP() - INTERVAL ? HOUR)
+             -- a damage decision settles the deposit straight away
+             OR EXISTS (SELECT 1 FROM damage_claims d2 WHERE d2.booking_id = b.id AND d2.status IN ('liable', 'paid', 'not_liable')))
+        AND NOT EXISTS (SELECT 1 FROM damage_claims d WHERE d.booking_id = b.id AND d.status IN ('with_team', 'with_customer', 'accepted', 'disputed'))
+      LIMIT 200`,
+    [DEPOSIT_RELEASE_HOURS],
+  );
+  let created = 0;
+  for (const row of due) {
+    const made = await withTransaction(async (conn) => {
+      const [[b]] = await conn.query<RowDataPacket[]>('SELECT id, deposit_paise, deposit_settled_at FROM bookings WHERE id = ? FOR UPDATE', [row.id]);
+      if (!b || b.deposit_settled_at) return false;
+      const [pays] = await conn.query<RowDataPacket[]>(
+        "SELECT id, amount_paise, deposit_paise, fee_paise FROM payments WHERE booking_id = ? AND status IN ('paid', 'refunded') AND deposit_paise > 0 ORDER BY id DESC LIMIT 1",
+        [b.id],
+      );
+      const pay = pays[0];
+      await conn.execute('UPDATE bookings SET deposit_settled_at = UTC_TIMESTAMP() WHERE id = ?', [b.id]);
+      if (!pay) return false;
+      const [[claim]] = await conn.query<RowDataPacket[]>('SELECT COALESCE(SUM(deposit_used_paise), 0) AS kept FROM damage_claims WHERE booking_id = ?', [b.id]);
+      const [[priceRefund]] = await conn.query<RowDataPacket[]>("SELECT fee_charged_to FROM refunds WHERE payment_id = ? AND purpose = 'booking' LIMIT 1", [pay.id]);
+      const feeTo: 'customer' | 'owner' = priceRefund?.fee_charged_to === 'owner' ? 'owner' : 'customer';
+      const { depositFee } = feeSplit(pay);
+      const deposit = Number(pay.deposit_paise);
+      const kept = Math.min(deposit, Number(claim.kept));
+      const amount = Math.max(0, deposit - kept - (feeTo === 'customer' ? depositFee : 0));
+      if (amount > 0) {
+        await conn.execute(
+          `INSERT IGNORE INTO refunds (payment_id, booking_id, purpose, amount_paise, fee_paise, fee_charged_to, requested_by, actor_id, reason)
+           VALUES (?, ?, 'deposit', ?, ?, ?, 'system', NULL, ?)`,
+          [pay.id, b.id, amount, depositFee, feeTo, kept > 0 ? 'Deposit back, minus the damage amount kept' : 'Refundable deposit'],
+        );
+      }
+      await audit(conn, null, 'deposit_release', 'booking', Number(b.id), { refundPaise: amount, keptPaise: kept, feeTo });
+      return amount > 0;
+    });
+    if (made) created += 1;
+  }
+  return created;
 }
 
 // ---------------------------------------------------------------- development: simulate a payment
@@ -489,3 +558,5 @@ export async function adminGetBooking(publicId: string): Promise<AdminBooking> {
   if (!rows[0]) throw new HttpError(404, 'Booking not found', 'booking_not_found');
   return toAdminBooking(rows[0]);
 }
+
+export { feeSplit };

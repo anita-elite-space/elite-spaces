@@ -43,6 +43,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   property_docs_upload: 'Uploaded verification documents',
   property_submit: 'Sent documents for verification',
   property_doc_view: 'Opened a verification document',
+  property_doc_view_owner: 'Owner opened their own verification document',
   property_visit: 'Recorded a site visit',
   property_checklist: 'Updated the verification checklist',
   property_verify: 'Verified the owner and property',
@@ -56,6 +57,14 @@ export const AUDIT_LABELS: Record<string, string> = {
   dispute_partial: 'Report partly upheld: partial refund',
   dispute_reject: 'Report rejected: booking stands',
   space_auto_suspend: 'Space suspended automatically (3 upheld reports)',
+  // damage claims
+  damage_report: 'Owner reported damage (to our team)',
+  damage_forward: 'Forwarded a damage claim to the customer',
+  damage_reject: 'Rejected a damage claim',
+  damage_response: 'Customer replied to a damage claim',
+  damage_decide: 'Decided a damage claim',
+  damage_paid: 'Customer paid for damage',
+  checkin_photos: 'Customer added check-in photos',
   // payouts
   payout_calculate: 'Calculated weekly payouts',
   payout_paid: 'Payout marked as paid',

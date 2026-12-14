@@ -24,7 +24,7 @@ let day = 1;
 /** A different future date for each call, so tests never collide on the same slot. */
 const nextDate = () => futureDate((day++ % 50) + 1);
 
-const hold = (auth: Record<string, string>, body: Record<string, unknown>) => post(ctx, '/api/bookings/hold', body, auth);
+const hold = (auth: Record<string, string>, body: Record<string, unknown>) => post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, ...body }, auth);
 const slotCount = async (bookingPublicId: string) => {
   const [[row]] = (await ctx.db.query(
     'SELECT COUNT(*) AS n FROM booking_slots bs JOIN bookings b ON b.id = bs.booking_id WHERE b.public_id = ?',
@@ -143,7 +143,7 @@ describe('POST /api/bookings/hold', () => {
   });
 
   test('requires sign-in', async () => {
-    const res = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(nextDate(), '10:00'), durationMinutes: 60 });
+    const res = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: istIso(nextDate(), '10:00'), durationMinutes: 60 });
     assert.equal(res.status, 401);
   });
 });

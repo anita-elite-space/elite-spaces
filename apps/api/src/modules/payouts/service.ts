@@ -45,7 +45,7 @@ export async function calculateWeek(monday: string, actorId: number | null): Pro
       // Disputes: an open report holds the booking back; a decided one is paid in the week it was decided (if later),
       // so a booking is never paid and then clawed back. Partial refunds come off the gross (commission was recalculated).
       `SELECT s.owner_id, COUNT(*) AS n,
-              SUM(b.amount_paise - COALESCE((SELECT SUM(r.amount_paise) FROM refunds r WHERE r.booking_id = b.id), 0)) AS gross,
+              SUM(b.amount_paise - COALESCE((SELECT SUM(r.amount_paise) FROM refunds r WHERE r.booking_id = b.id AND r.purpose = 'booking'), 0)) AS gross,
               SUM(b.commission_paise) AS commission
          FROM bookings b JOIN spaces s ON s.id = b.space_id
          LEFT JOIN booking_disputes d ON d.booking_id = b.id
@@ -62,12 +62,26 @@ export async function calculateWeek(monday: string, actorId: number | null): Pro
         GROUP BY s.owner_id`,
       [from, to],
     );
-    const byOwner = new Map<number, { n: number; gross: number; commission: number; fees: number }>();
-    for (const e of earned) byOwner.set(Number(e.owner_id), { n: Number(e.n), gross: Number(e.gross), commission: Number(e.commission), fees: 0 });
+    // Damage compensation: kept from a deposit (week of the decision) or paid by link (week it was paid).
+    const [damage] = await conn.query<RowDataPacket[]>(
+      `SELECT owner_id, SUM(amount) AS damage FROM (
+         SELECT owner_id, deposit_used_paise AS amount FROM damage_claims WHERE deposit_used_paise > 0 AND decided_at >= ? AND decided_at < ?
+         UNION ALL
+         SELECT owner_id, link_amount_paise AS amount FROM damage_claims WHERE status = 'paid' AND link_amount_paise > 0 AND paid_at >= ? AND paid_at < ?
+       ) x GROUP BY owner_id`,
+      [from, to, from, to],
+    );
+    const byOwner = new Map<number, { n: number; gross: number; commission: number; fees: number; damage: number }>();
+    for (const e of earned) byOwner.set(Number(e.owner_id), { n: Number(e.n), gross: Number(e.gross), commission: Number(e.commission), fees: 0, damage: 0 });
     for (const f of fees) {
-      const row = byOwner.get(Number(f.owner_id)) ?? { n: 0, gross: 0, commission: 0, fees: 0 };
+      const row = byOwner.get(Number(f.owner_id)) ?? { n: 0, gross: 0, commission: 0, fees: 0, damage: 0 };
       row.fees = Number(f.fees);
       byOwner.set(Number(f.owner_id), row);
+    }
+    for (const d of damage) {
+      const row = byOwner.get(Number(d.owner_id)) ?? { n: 0, gross: 0, commission: 0, fees: 0, damage: 0 };
+      row.damage = Number(d.damage);
+      byOwner.set(Number(d.owner_id), row);
     }
 
     const [existing] = await conn.query<RowDataPacket[]>(
@@ -81,14 +95,14 @@ export async function calculateWeek(monday: string, actorId: number | null): Pro
     }
     for (const [ownerId, v] of byOwner) {
       if (paid.has(ownerId)) continue; // a paid week never changes
-      const net = v.gross - v.commission - v.fees;
+      const net = v.gross - v.commission - v.fees + v.damage;
       await conn.execute(
-        `INSERT INTO payouts (owner_id, period_start, period_end, booking_count, gross_paise, commission_paise, fees_paise, net_paise, status, calculated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', UTC_TIMESTAMP())
+        `INSERT INTO payouts (owner_id, period_start, period_end, booking_count, gross_paise, commission_paise, fees_paise, damage_paise, net_paise, status, calculated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', UTC_TIMESTAMP())
          ON DUPLICATE KEY UPDATE booking_count = VALUES(booking_count), gross_paise = VALUES(gross_paise),
-           commission_paise = VALUES(commission_paise), fees_paise = VALUES(fees_paise), net_paise = VALUES(net_paise),
+           commission_paise = VALUES(commission_paise), fees_paise = VALUES(fees_paise), damage_paise = VALUES(damage_paise), net_paise = VALUES(net_paise),
            calculated_at = UTC_TIMESTAMP()`,
-        [ownerId, monday, sunday, v.n, v.gross, v.commission, v.fees, net],
+        [ownerId, monday, sunday, v.n, v.gross, v.commission, v.fees, v.damage, net],
       );
     }
     await audit(conn, actorId, 'payout_calculate', 'payout_week', null, { week: monday, owners: byOwner.size });
@@ -122,6 +136,7 @@ function toAdminPayout(r: RowDataPacket): AdminPayout {
     grossPaise: Number(r.gross_paise),
     commissionPaise: Number(r.commission_paise),
     feesPaise: Number(r.fees_paise),
+    damagePaise: Number(r.damage_paise ?? 0),
     calculatedAt: (r.calculated_at as Date).toISOString(),
   };
 }
@@ -166,10 +181,10 @@ export async function payoutsCsv(monday: string): Promise<string> {
     // Quote, and stop spreadsheet formulas (=, +, -, @ at the start).
     return `"${(/^[=+\-@]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   };
-  const lines = [['Week start', 'Week end', 'Owner', 'Phone', 'Bookings', 'Gross (Rs)', 'Commission (Rs)', 'Razorpay fees (Rs)', 'Net payout (Rs)', 'Status', 'Bank reference']];
+  const lines = [['Week start', 'Week end', 'Owner', 'Phone', 'Bookings', 'Gross (Rs)', 'Commission (Rs)', 'Razorpay fees (Rs)', 'Damage compensation (Rs)', 'Net payout (Rs)', 'Status', 'Bank reference']];
   for (const p of items) {
     lines.push([p.periodStart, p.periodEnd, p.owner.name ?? '', p.owner.phone, String(p.bookingCount), paiseToRupeesText(p.grossPaise),
-      paiseToRupeesText(p.commissionPaise), paiseToRupeesText(p.feesPaise), paiseToRupeesText(p.netPaise), p.status, p.bankReference ?? '']);
+      paiseToRupeesText(p.commissionPaise), paiseToRupeesText(p.feesPaise), paiseToRupeesText(p.damagePaise), paiseToRupeesText(p.netPaise), p.status, p.bankReference ?? '']);
   }
   return lines.map((l) => l.map(cell).join(',')).join('\r\n') + '\r\n';
 }

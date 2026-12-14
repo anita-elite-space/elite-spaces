@@ -8,7 +8,7 @@ import { SpaceCard } from '@/components/SpaceCard';
 
 export const metadata: Metadata = { title: 'Explore spaces' };
 
-const KEYS = ['city', 'locality', 'type', 'date', 'startTime', 'endTime', 'minPricePaise', 'maxPricePaise', 'page'] as const;
+const KEYS = ['city', 'locality', 'type', 'guests', 'date', 'startTime', 'endTime', 'minPricePaise', 'maxPricePaise', 'page'] as const;
 
 export default async function SpacesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams;
@@ -68,7 +68,7 @@ export default async function SpacesPage({ searchParams }: { searchParams: Promi
         <>
           {result.items.length === 0 ? (
             <div className="empty-state">
-                            <p>No spaces match. Try another area, activity or time.</p>
+                            <p>No spaces match. Try another area, activity, number of guests or time.</p>
               <Link href="/spaces" className="btn btn-ghost">Clear filters</Link>
             </div>
           ) : (

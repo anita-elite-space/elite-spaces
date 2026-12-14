@@ -26,9 +26,9 @@ async function newOwner() {
 }
 
 /** GET a photo through the API and return status and bytes. */
-async function fetchPhoto(url: string, headers: Record<string, string> = {}) {
-  const id = url.split('/').pop();
-  const res = await fetch(`${ctx.baseUrl}/api/spaces/photos/${id}`, { headers });
+async function fetchPhoto(url: string, headers: Record<string, string> = {}, size?: 'thumb') {
+  const id = url.split('?')[0].split('/').pop();
+  const res = await fetch(`${ctx.baseUrl}/api/spaces/photos/${id}${size ? `?size=${size}` : ''}`, { headers });
   return { status: res.status, cache: res.headers.get('cache-control'), body: Buffer.from(await res.arrayBuffer()) };
 }
 
@@ -45,8 +45,18 @@ describe('studio photo uploads', () => {
     assert.equal(mine.status, 200);
     assert.equal(mine.cache, 'private, no-store');
     const meta = await sharp(mine.body).metadata();
-    assert.equal(meta.format, 'jpeg');
+    assert.equal(meta.format, 'webp', 'stored as WebP (smaller)');
     assert.equal(meta.exif, undefined, 'EXIF (with GPS) removed');
+
+    // The card-size copy: WebP, at most 480 px, smaller than the full photo, no EXIF, same privacy.
+    const thumb = await fetchPhoto(uploaded[0].url, owner.auth, 'thumb');
+    assert.equal(thumb.status, 200);
+    const tmeta = await sharp(thumb.body).metadata();
+    assert.equal(tmeta.format, 'webp');
+    assert.ok(Math.max(tmeta.width ?? 0, tmeta.height ?? 0) <= 480, 'thumbnail is at most 480 px');
+    assert.ok(thumb.body.length < mine.body.length, 'thumbnail is smaller than the full photo');
+    assert.equal(tmeta.exif, undefined);
+    assert.equal((await fetchPhoto(uploaded[0].url, {}, 'thumb')).status, 404, 'thumbnail of a draft is private too');
 
     assert.equal((await fetchPhoto(uploaded[0].url)).status, 404, 'not public while the studio is a draft');
     const stranger = await createUser(ctx);
@@ -57,8 +67,36 @@ describe('studio photo uploads', () => {
     const live = await fetchPhoto(uploaded[0].url);
     assert.equal(live.status, 200, 'public once the studio is live');
     assert.match(String(live.cache), /^public/);
+    assert.equal((await fetchPhoto(uploaded[0].url, {}, 'thumb')).status, 200, 'thumbnail public once live');
+    const card = (await get(ctx, `/api/owner/spaces/${space.id}`, owner.auth)).body.photoUrl;
+    assert.match(card, /\?size=thumb$/, 'cards use the small copy');
     const [log] = (await ctx.db.query("SELECT 1 FROM audit_log WHERE action = 'space_photos_upload' AND entity_id = ?", [space.id])) as any;
     assert.equal(log.length, 1);
+  });
+
+  test('older JPEG photos get their thumbnail made the first time it is asked for', async () => {
+    const owner = await newOwner();
+    const space = await createSpace(ctx, owner.id);
+    const key = `spaces/${space.id}/old-photo.jpg`;
+    const file = path.resolve('storage-test', key);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, await sharp({ create: { width: 1600, height: 1200, channels: 3, background: '#887766' } }).jpeg().toBuffer());
+    const [res] = (await ctx.db.execute(
+      "INSERT INTO space_photos (space_id, url, storage_key, size_bytes, sort_order) VALUES (?, '', ?, 1000, 0)", [space.id, key],
+    )) as any;
+    const id = Number(res.insertId);
+    await ctx.db.execute('UPDATE space_photos SET url = ? WHERE id = ?', [`/spaces/photos/${id}`, id]);
+
+    const full = await fetchPhoto(`/spaces/photos/${id}`);
+    assert.equal((await sharp(full.body).metadata()).format, 'jpeg', 'older photos still work as JPEG');
+    const thumb = await fetchPhoto(`/spaces/photos/${id}`, {}, 'thumb');
+    assert.equal(thumb.status, 200);
+    const meta = await sharp(thumb.body).metadata();
+    assert.deepEqual([meta.format, meta.width], ['webp', 480]);
+    const [[row]] = (await ctx.db.query('SELECT thumb_key, thumb_size_bytes FROM space_photos WHERE id = ?', [id])) as any;
+    assert.ok(row.thumb_key, 'stored for next time');
+    assert.equal(Number(row.thumb_size_bytes), thumb.body.length);
+    await fs.access(path.resolve('storage-test', row.thumb_key));
   });
 
   test('refuses fake images, too many photos and other owners', async () => {
@@ -93,17 +131,20 @@ describe('studio photo uploads', () => {
     const reordered = await send(ctx, 'PUT', `/api/owner/spaces/${space.id}/photos/order`, { ids: [b.id, a.id] }, owner.auth);
     assert.equal(reordered.status, 200);
     assert.deepEqual(reordered.body.photos.map((p: { id: number }) => p.id), [b.id, a.id]);
-    assert.equal(reordered.body.photoUrl, b.url, 'the first photo is the cover');
+    assert.equal(reordered.body.photoUrl, `${b.url}?size=thumb`, 'the first photo is the cover (small copy on cards)');
 
-    const [[row]] = (await ctx.db.query('SELECT storage_key FROM space_photos WHERE id = ?', [a.id])) as any;
+    const [[row]] = (await ctx.db.query('SELECT storage_key, thumb_key FROM space_photos WHERE id = ?', [a.id])) as any;
     const file = path.resolve('storage-test', row.storage_key);
+    const thumbFile = path.resolve('storage-test', row.thumb_key);
     await fs.access(file);
+    await fs.access(thumbFile);
     const other = await newOwner();
     assert.equal((await send(ctx, 'DELETE', `/api/owner/spaces/${space.id}/photos/${a.id}`, undefined, other.auth)).status, 404);
     const del = await send(ctx, 'DELETE', `/api/owner/spaces/${space.id}/photos/${a.id}`, undefined, owner.auth);
     assert.equal(del.status, 200);
     assert.deepEqual(del.body.photos.map((p: { id: number }) => p.id), [b.id]);
     await assert.rejects(fs.access(file), 'the file is deleted too');
+    await assert.rejects(fs.access(thumbFile), 'and its thumbnail');
   });
 
   test('admins can upload to and delete photos of any studio', async () => {

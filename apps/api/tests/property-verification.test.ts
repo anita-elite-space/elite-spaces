@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { PROPERTY_CHECKLIST } from '@elite/shared';
-import { createSpace, createUser, get, post, startTestApp, testJpeg, type TestContext } from './helpers';
+import { createSpace, createUser, get, post, setOwnerRates, startTestApp, testJpeg, type TestContext } from './helpers';
 
 let ctx: TestContext;
 let pv: typeof import('../src/modules/propertyVerification/service');
@@ -66,11 +66,18 @@ describe('owner & property verification', () => {
     assert.equal(rented.status, 200, JSON.stringify(rented.body));
     assert.deepEqual(rented.body.propertyVerification.missing, ['noc'], 'renters also need the owner NOC');
     assert.equal(rented.body.propertyVerification.idLast4, '4321');
-    assert.equal((await post(ctx, `/api/owner/spaces/${space.id}/verification/submit`, {}, owner.auth)).body.error, 'documents_missing');
-    assert.equal((await upload(space.id, owner.auth, {}, { noc: { data: pdf, type: 'application/pdf', name: 'noc.pdf' } })).status, 200);
-    const sent = await post(ctx, `/api/owner/spaces/${space.id}/verification/submit`, {}, owner.auth);
+    assert.equal((await post(ctx, `/api/owner/spaces/${space.id}/verification/submit`, {}, owner.auth)).status, 400, 'the declaration is required');
+    assert.equal((await post(ctx, `/api/owner/spaces/${space.id}/verification/submit`, { declaration: true }, owner.auth)).body.error, 'documents_missing');
+    // The website's dropdown: one "file" plus the chosen "kind".
+    assert.equal((await upload(space.id, owner.auth, {}, { file: { data: pdf, type: 'application/pdf', name: 'noc.pdf' } })).body.error, 'kind_required');
+    const viaDropdown = await upload(space.id, owner.auth, { kind: 'noc' }, { file: { data: pdf, type: 'application/pdf', name: 'noc.pdf' } });
+    assert.equal(viaDropdown.status, 200, JSON.stringify(viaDropdown.body));
+    assert.deepEqual(viaDropdown.body.propertyVerification.missing, []);
+    const sent = await post(ctx, `/api/owner/spaces/${space.id}/verification/submit`, { declaration: true }, owner.auth);
     assert.equal(sent.status, 200, JSON.stringify(sent.body));
     assert.equal(sent.body.propertyVerification.status, 'submitted');
+    const [[decl]] = (await ctx.db.query('SELECT declared_at FROM space_verifications WHERE space_id = ?', [space.id])) as any;
+    assert.ok(decl.declared_at, 'the declaration is recorded');
     assert.equal((await upload(space.id, owner.auth, {}, { id_back: await jpg() })).body.error, 'verification_locked');
     assert.ok(!JSON.stringify(sent.body).includes('storage'), 'owners never get file locations');
 
@@ -112,14 +119,78 @@ describe('owner & property verification', () => {
     assert.ok((await get(ctx, '/api/notifications', owner.auth)).body.items.some((n: { title: string }) => n.title === 'Owner & property verified'));
   });
 
+  test('a new space sends its documents with Send for review; changeable until then, locked after; owner can view own files', async () => {
+    const owner = await createUser(ctx, 'owner');
+    const other = await createUser(ctx, 'owner');
+    const space = await createSpace(ctx, owner.id, { status: 'draft' });
+    await ctx.db.execute("UPDATE spaces SET description = 'Big hall' WHERE id = ?", [space.id]);
+    await ctx.db.execute("INSERT INTO space_photos (space_id, url, sort_order) VALUES (?, 'https://example.com/p.jpg', 0)", [space.id]);
+    assert.equal((await setOwnerRates(ctx, space.id, owner.auth)).status, 200);
+    const submit = (body: object) => post(ctx, `/api/owner/spaces/${space.id}/submit`, { acceptTerms: true, ...body }, owner.auth);
+
+    // Uploading does not send anything to our team, and the card's own Send is not used for a draft.
+    const up = await upload(space.id, owner.auth, { idType: 'pan', idLast4: 'EF56', ownership: 'owns' }, { id_front: await jpg(), index_ii: await jpg() });
+    assert.equal(up.body.propertyVerification.status, 'not_started');
+    assert.equal(up.body.propertyVerification.editable, true);
+    assert.equal(up.body.propertyVerification.sendSeparately, false);
+    assert.equal((await post(ctx, `/api/owner/spaces/${space.id}/verification/submit`, { declaration: true }, owner.auth)).body.error, 'send_with_space');
+
+    // Send for review needs every document and the declaration.
+    const missing = await submit({ declaration: true });
+    assert.equal(missing.body.error, 'documents_missing');
+    assert.match(missing.body.message, /Electricity bill/);
+    // Still changeable: replace the ID and add the bill.
+    await upload(space.id, owner.auth, {}, { id_front: await jpg(), electricity_bill: await jpg() });
+    assert.equal((await submit({})).body.error, 'declaration_required');
+    const [[still]] = (await ctx.db.query('SELECT status FROM spaces WHERE id = ?', [space.id])) as any;
+    assert.equal(still.status, 'draft', 'a refused send changes nothing');
+
+    const sent = await submit({ declaration: true });
+    assert.equal(sent.status, 200, JSON.stringify(sent.body));
+    const mine = (await get(ctx, `/api/owner/spaces/${space.id}`, owner.auth)).body;
+    assert.equal(mine.status, 'pending_review');
+    assert.equal(mine.propertyVerification.status, 'submitted', 'documents went with the space');
+    assert.equal(mine.propertyVerification.editable, false);
+    assert.equal((await upload(space.id, owner.auth, {}, { id_back: await jpg() })).body.error, 'verification_locked', 'locked after sending');
+
+    // The owner can open their own current files (audited); nobody else through this route.
+    const fileId = mine.propertyVerification.uploaded.find((u: { kind: string }) => u.kind === 'id_front').fileId;
+    const view = await fetch(`${ctx.baseUrl}/api/owner/spaces/${space.id}/verification/files/${fileId}`, { headers: owner.auth });
+    assert.equal(view.status, 200);
+    assert.equal(view.headers.get('cache-control'), 'private, no-store');
+    assert.equal((await fetch(`${ctx.baseUrl}/api/owner/spaces/${space.id}/verification/files/${fileId}`, { headers: other.auth })).status, 404);
+    const [[logged]] = (await ctx.db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'property_doc_view_owner' AND entity_id = ?", [space.id])) as any;
+    assert.equal(Number(logged.n), 1);
+  });
+
+  test('the walkthrough video is optional: send and verify without it', async () => {
+    const owner = await createUser(ctx, 'owner');
+    const verifier = await createUser(ctx, 'admin', ['properties.verify']);
+    const space = await createSpace(ctx, owner.id, { status: 'pending_review' });
+    const up = await upload(space.id, owner.auth, { idType: 'pan', idLast4: 'CD34', ownership: 'owns' }, {
+      id_front: await jpg(), index_ii: await jpg(), electricity_bill: await jpg(),
+    });
+    assert.deepEqual(up.body.propertyVerification.missing, [], 'nothing missing without a video');
+    assert.equal((await post(ctx, `/api/owner/spaces/${space.id}/verification/submit`, { declaration: true }, owner.auth)).status, 200);
+
+    const form = new FormData();
+    for (const c of PROPERTY_CHECKLIST.filter((c) => c !== 'video_matches_photos')) form.append('checklist', c);
+    form.append('visitDate', '2026-12-12');
+    const saved = await fetch(`${ctx.baseUrl}/api/admin/properties/${space.id}/review`, { method: 'POST', body: form, headers: verifier.auth });
+    assert.equal(saved.status, 200);
+    const ok = await post(ctx, `/api/admin/properties/${space.id}/decide`, { decision: 'verify' }, verifier.auth);
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.status, 'verified');
+  });
+
   test('send back with reasons; owner can change documents again', async () => {
     const owner = await createUser(ctx, 'owner');
     const verifier = await createUser(ctx, 'admin', ['properties.verify']);
-    const space = await createSpace(ctx, owner.id, { status: 'draft' });
+    const space = await createSpace(ctx, owner.id, { status: 'pending_review' });
     await upload(space.id, owner.auth, { idType: 'pan', idLast4: 'AB12', ownership: 'owns' }, {
       id_front: await jpg(), index_ii: await jpg(), electricity_bill: await jpg(), walkthrough: { data: video40, type: 'video/mp4', name: 'w.mp4' },
     });
-    assert.equal((await post(ctx, `/api/owner/spaces/${space.id}/verification/submit`, {}, owner.auth)).status, 200);
+    assert.equal((await post(ctx, `/api/owner/spaces/${space.id}/verification/submit`, { declaration: true }, owner.auth)).status, 200);
     assert.equal((await post(ctx, `/api/admin/properties/${space.id}/decide`, { decision: 'send_back' }, verifier.auth)).body.error, 'reason_required');
     const back = await post(ctx, `/api/admin/properties/${space.id}/decide`, { decision: 'send_back', reasons: ['bill_old'], note: 'Please upload this month’s bill' }, verifier.auth);
     assert.equal(back.body.status, 'changes_requested');

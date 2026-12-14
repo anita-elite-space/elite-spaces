@@ -52,15 +52,19 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
   const checklist = [
     { done: Boolean(space.description), label: 'Description', href: '#details' },
     { done: Boolean(space.address), label: 'Address', href: '#details' },
-    { done: space.openingHours.length > 0, label: 'Opening hours', href: '#hours' },
-    { done: space.photos.length > 0, label: 'At least one photo', href: '#photos' },
-    { done: REQUIRED_PRICE_SLOTS.every((s) => space.ownerRates.some((r) => r.slot === s)) && space.pricingTermsAccepted, label: 'Expected rates', href: '#rates' },
+    { done: Boolean(space.areaSqft && space.capacity), label: 'Area and seating', href: '#details' },
+    { done: Boolean(space.accessNote?.trim()), label: 'Key and entry', href: '#details' },
     { done: space.ownerTermsAccepted, label: 'Owner terms accepted', href: '#details' },
-    { done: space.propertyVerification.status === 'submitted' || space.propertyVerification.status === 'verified', label: 'Verification documents sent', href: '#verification' },
+    { done: space.propertyVerification.missing.length === 0, label: 'Verification documents uploaded', href: '#verification' },
+    { done: space.openingHours.length > 0, label: 'Opening hours', href: '#hours' },
+    { done: REQUIRED_PRICE_SLOTS.every((s) => space.ownerRates.some((r) => r.slot === s)) && space.pricingTermsAccepted, label: 'Expected rates', href: '#rates' },
+    { done: space.photos.length > 0, label: 'At least one photo', href: '#photos' },
   ];
   const ready = checklist.every((c) => c.done);
   const fixes = openSendBack(space.reviewHistory);
   const hidden = <input type="hidden" name="id" value={space.id} />;
+  // A closed space is frozen: everything stays visible for the owner's records, but nothing can be changed.
+  const closed = space.status === 'closed';
 
   return (
     <div className="stack">
@@ -108,12 +112,16 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
         </section>
       )}
 
+      {closed && <div className="alert alert-info">This space is closed. Its details are kept for your records and can&apos;t be changed.</div>}
+      <fieldset disabled={closed} className="plain-fieldset stack frozen-able">
       <form id="details" action={updateOwnerStudioAction} className="card stack">
         <h2>Details</h2>
         {hidden}
         <StudioDetailsFields space={space} areas={areas} />
         <div><button className="btn" type="submit">Save details</button></div>
       </form>
+
+      <PropertyVerificationCard spaceId={space.id} v={space.propertyVerification} />
 
       <form id="hours" action={saveOwnerHoursAction} className="card stack">
         <h2>Opening hours</h2>
@@ -161,7 +169,8 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
           <div><button className="btn" type="submit">Save rules</button></div>
         </form>
       </div>
-      <PropertyVerificationCard spaceId={space.id} v={space.propertyVerification} />
+
+      </fieldset>
 
       {/* ---------------------------------------------------------- status */}
       <section id="submit" className="card stack">
@@ -175,6 +184,11 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
               <label htmlFor="submit-note">Note for our team <span className="faint">(optional)</span></label>
               <textarea id="submit-note" name="note" rows={3} maxLength={REVIEW_NOTE_MAX} placeholder={fixes ? 'e.g. New, brighter photos uploaded and the address is fixed.' : 'Anything our team should know, e.g. parking details or when the space is newly renovated.'} />
             </div>
+            {space.propertyVerification.editable && (
+              <label className="check">
+                <input type="checkbox" name="declaration" value="yes" required /> I agree that all the provided verification documents are correct, genuine and belong to me and this property. They are sent with this space and locked after sending. <span className="req">*</span>
+              </label>
+            )}
             <div className="row">
               <button className="btn btn-gradient" type="submit" disabled={!ready}>{fixes ? 'Send for review again' : 'Send for review'}</button>
               <span className="faint">{ready ? 'Our team checks new spaces within 2 working days.' : 'Complete the checklist first.'}</span>
@@ -256,12 +270,12 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
         <h2>Messages with our team</h2>
         <p className="faint" style={{ margin: 0 }}>Every review step and note about this space. Questions about bookings or payments? Use Help &amp; support.</p>
         <ReviewTimeline entries={space.reviewHistory} viewer="owner" />
-        <form action={addOwnerSpaceNoteAction} className="stack" style={{ gap: 8 }}>
+        {!closed && <form action={addOwnerSpaceNoteAction} className="stack" style={{ gap: 8 }}>
           {hidden}
           <label htmlFor="owner-note" className="sr-only">Write to our team</label>
           <textarea id="owner-note" name="note" rows={2} required minLength={1} maxLength={REVIEW_NOTE_MAX} placeholder="Write to our team, e.g. reply to a requested change" />
           <div><button className="btn btn-ghost" type="submit">Send note</button></div>
-        </form>
+        </form>}
       </section>
     </div>
   );

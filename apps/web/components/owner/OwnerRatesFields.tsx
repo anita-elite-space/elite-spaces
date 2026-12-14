@@ -14,6 +14,7 @@ const TYPICAL: Record<string, [number, number]> = {
   photo: [800, 2500],
   fitness: [300, 800],
   workshop: [500, 1500],
+  events: [1500, 5000],
   other: [400, 1000],
 };
 

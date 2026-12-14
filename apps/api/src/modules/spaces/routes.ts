@@ -24,15 +24,16 @@ spaceRoutes.get(
   }),
 );
 
-// GET /api/spaces/photos/:photoId  -> an uploaded studio photo (live studios: anyone; others: owner and admins)
+// GET /api/spaces/photos/:photoId[?size=thumb]  -> an uploaded studio photo, or its 480 px card copy
+// (live studios: anyone; others: owner and admins). A photo id never changes its picture, so live photos cache long.
 spaceRoutes.get(
   '/photos/:photoId',
   optionalAuth,
   asyncHandler(async (req, res) => {
     const photoId = Number(req.params.photoId);
     if (!/^\d{1,15}$/.test(req.params.photoId) || !Number.isSafeInteger(photoId)) throw new HttpError(404, 'Photo not found', 'photo_not_found');
-    const file = await photoFile(photoId, req.user);
-    await sendStoredFile(req, res, file, file.isPublic ? 'public, max-age=86400' : 'private, no-store');
+    const file = await photoFile(photoId, req.user, req.query.size === 'thumb' ? 'thumb' : 'full');
+    await sendStoredFile(req, res, file, file.isPublic ? 'public, max-age=2592000' : 'private, no-store');
   }),
 );
 

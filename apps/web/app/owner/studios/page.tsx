@@ -50,11 +50,11 @@ export default async function OwnerStudiosPage({ searchParams }: { searchParams:
                   <SpaceStatusBadge status={s.status} />
                 </div>
                 <span className="faint">
-                  {SPACE_TYPE_LABELS[s.spaceType]} · {s.locality} · {s.instantBook ? 'Instant booking' : 'You approve bookings'}
+                  {s.activities.map((a) => SPACE_TYPE_LABELS[a]).join(', ')} · {s.locality} · {s.instantBook ? 'Instant booking' : 'You approve bookings'}
                 </span>
                 <span className="faint">{NEXT_STEP[s.status]}</span>
               </div>
-              <span aria-hidden className="view-link">Edit →</span>
+              <span aria-hidden className="view-link">{s.status === 'closed' ? 'View →' : 'Edit →'}</span>
             </Link>
           ))}
         </div>

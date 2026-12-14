@@ -5,6 +5,8 @@ import {
   BOOKING_WINDOW_DAYS,
   COMMISSION_PERCENT,
   DISPUTE_WINDOW_AFTER_MINUTES,
+  CHECKIN_WINDOW_AFTER_MINUTES,
+  MAX_CHECKIN_PHOTOS,
   DISPUTE_WINDOW_BEFORE_MINUTES,
   quoteBooking,
   HOLD_MINUTES,
@@ -26,6 +28,7 @@ export interface HoldInput {
   spaceId: number;
   startsAt: Date;
   durationMinutes: number;
+  acceptDamageTerms?: true;
 }
 
 /**
@@ -36,7 +39,7 @@ export interface HoldInput {
  * the primary key remains the final guarantee.
  */
 export async function createHold(input: HoldInput): Promise<BookingView> {
-  const { userId, spaceId, startsAt, durationMinutes } = input;
+  const { userId, spaceId, startsAt, durationMinutes, acceptDamageTerms } = input;
   const endsAt = addMinutes(startsAt, durationMinutes);
 
   if (!isSlotAligned(startsAt)) throw new HttpError(400, 'Start time must be on the hour or half hour', 'invalid_start');
@@ -51,7 +54,7 @@ export async function createHold(input: HoldInput): Promise<BookingView> {
 
   const publicId = await withTransaction(async (conn) => {
     const [spaces] = await conn.query<RowDataPacket[]>(
-      `SELECT id, owner_id, status, price_per_hour_paise, min_booking_minutes, buffer_minutes
+      `SELECT id, owner_id, status, price_per_hour_paise, deposit_paise, min_booking_minutes, buffer_minutes
          FROM spaces WHERE id = ? FOR UPDATE`,
       [spaceId],
     );
@@ -62,6 +65,11 @@ export async function createHold(input: HoldInput): Promise<BookingView> {
       throw new HttpError(400, `Minimum booking is ${space.min_booking_minutes} minutes`, 'below_minimum');
     }
 
+    // Upheld damage not yet paid blocks new bookings (damage claims; kept here to avoid an import loop).
+    const [[unpaid]] = await conn.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM damage_claims WHERE renter_id = ? AND status = 'liable'", [userId]);
+    if (Number(unpaid.n) > 0) {
+      throw new HttpError(409, 'Please pay the outstanding damage amount (see your bookings) before making a new booking.', 'damage_unpaid');
+    }
     const [[holds]] = await conn.query<RowDataPacket[]>(
       "SELECT COUNT(*) AS n FROM bookings WHERE renter_id = ? AND status = 'held' AND hold_expires_at > UTC_TIMESTAMP()",
       [userId],
@@ -96,9 +104,9 @@ export async function createHold(input: HoldInput): Promise<BookingView> {
     const id = crypto.randomUUID();
     const [res] = await conn.execute<ResultSetHeader>(
       `INSERT INTO bookings (public_id, renter_id, space_id, starts_at, ends_at, duration_minutes,
-                             amount_paise, commission_paise, status, hold_expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'held', UTC_TIMESTAMP() + INTERVAL ? MINUTE)`,
-      [id, userId, spaceId, startsAt, endsAt, durationMinutes, amountPaise, commissionPaise, HOLD_MINUTES],
+                             amount_paise, commission_paise, deposit_paise, damage_terms_accepted_at, status, hold_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ${acceptDamageTerms ? 'UTC_TIMESTAMP()' : 'NULL'}, 'held', UTC_TIMESTAMP() + INTERVAL ? MINUTE)`,
+      [id, userId, spaceId, startsAt, endsAt, durationMinutes, amountPaise, commissionPaise, Number(space.deposit_paise ?? 0), HOLD_MINUTES],
     );
     try {
       await conn.query('INSERT INTO booking_slots (space_id, slot_start, booking_id) VALUES ?', [
@@ -149,12 +157,17 @@ export async function releaseExpiredHolds(
 
 /** An unexpired hold shows as 'held'; an expired one shows as 'cancelled' even before the job runs. */
 export const BOOKING_COLUMNS = `
-  b.public_id, b.space_id, s.name AS space_name, s.owner_id, b.renter_id, b.starts_at, b.ends_at,
+  b.public_id, b.space_id, s.name AS space_name, s.access_note, s.owner_id, b.renter_id, b.starts_at, b.ends_at,
   b.duration_minutes, b.amount_paise, b.hold_expires_at, b.created_at,
   CASE WHEN b.status = 'held' AND b.hold_expires_at <= UTC_TIMESTAMP() THEN 'cancelled' ELSE b.status END AS status,
   (SELECT p.captured_at FROM payments p WHERE p.booking_id = b.id AND p.status IN ('paid', 'refunded') ORDER BY p.id DESC LIMIT 1) AS paid_at,
   (SELECT JSON_OBJECT('amount', r.amount_paise, 'fee', r.fee_paise, 'feeTo', r.fee_charged_to, 'status', r.status)
-     FROM refunds r WHERE r.booking_id = b.id ORDER BY r.id DESC LIMIT 1) AS refund_json,
+     FROM refunds r WHERE r.booking_id = b.id AND r.purpose = 'booking' ORDER BY r.id DESC LIMIT 1) AS refund_json,
+  b.deposit_paise, b.deposit_settled_at,
+  (SELECT JSON_OBJECT('amount', r.amount_paise, 'status', r.status)
+     FROM refunds r WHERE r.booking_id = b.id AND r.purpose = 'deposit' ORDER BY r.id DESC LIMIT 1) AS deposit_refund_json,
+  (SELECT JSON_OBJECT('id', dc.id, 'status', dc.status, 'kept', dc.deposit_used_paise) FROM damage_claims dc WHERE dc.booking_id = b.id) AS damage_json,
+  (SELECT COUNT(*) FROM booking_checkin_files cf WHERE cf.booking_id = b.id) AS checkin_count,
   (SELECT rv.rating FROM reviews rv WHERE rv.booking_id = b.id) AS review_rating,
   (b.status = 'completed' AND b.ends_at > UTC_TIMESTAMP() - INTERVAL ${REVIEW_WINDOW_DAYS} DAY
      AND NOT EXISTS (SELECT 1 FROM reviews rv2 WHERE rv2.booking_id = b.id)) AS can_review,
@@ -174,6 +187,8 @@ export function toView(r: RowDataPacket): BookingView {
     amountPaise: Number(r.amount_paise),
     status: r.status,
     holdExpiresAt: r.status === 'held' && r.hold_expires_at ? (r.hold_expires_at as Date).toISOString() : null,
+    // How to get in: only once the booking is confirmed, until it ends.
+    accessNote: r.status === 'confirmed' && (r.ends_at as Date).getTime() > Date.now() ? (r.access_note ?? null) : null,
     createdAt: (r.created_at as Date).toISOString(),
     code: bookingCode(r.public_id),
     paidAt: r.paid_at ? (r.paid_at as Date).toISOString() : null,
@@ -186,7 +201,30 @@ export function toView(r: RowDataPacket): BookingView {
       (r.status === 'confirmed' || r.status === 'completed') && !r.dispute_json &&
       Date.now() >= (r.starts_at as Date).getTime() - DISPUTE_WINDOW_BEFORE_MINUTES * 60_000 &&
       Date.now() <= (r.starts_at as Date).getTime() + DISPUTE_WINDOW_AFTER_MINUTES * 60_000,
+    depositPaise: Number(r.deposit_paise ?? 0),
+    deposit: depositOf(r),
+    // Customers only see a damage claim once our team has forwarded it.
+    damageClaimId: (() => {
+      const d = jsonOf<{ id: number; status: string }>(r.damage_json);
+      return d && !['with_team', 'rejected'].includes(d.status) ? Number(d.id) : null;
+    })(),
+    canAddCheckinPhotos:
+      (r.status === 'confirmed' || r.status === 'completed') && Number(r.checkin_count ?? 0) < MAX_CHECKIN_PHOTOS &&
+      Date.now() >= (r.starts_at as Date).getTime() - DISPUTE_WINDOW_BEFORE_MINUTES * 60_000 &&
+      Date.now() <= (r.starts_at as Date).getTime() + CHECKIN_WINDOW_AFTER_MINUTES * 60_000,
   };
+}
+
+const jsonOf = <T>(raw: unknown): T | null => (raw == null ? null : ((typeof raw === 'string' ? JSON.parse(raw) : raw) as T));
+
+/** Where the refundable deposit is (null when the booking had none or was never paid). */
+function depositOf(r: RowDataPacket): BookingView['deposit'] {
+  const amount = Number(r.deposit_paise ?? 0);
+  if (amount <= 0 || !r.paid_at) return null;
+  const refund = jsonOf<{ amount: number; status: string }>(r.deposit_refund_json);
+  const kept = Number(jsonOf<{ kept: number | null }>(r.damage_json)?.kept ?? 0);
+  if (refund) return { status: refund.status === 'processed' ? 'refunded' : 'refund_pending', refundPaise: Number(refund.amount), keptPaise: kept };
+  return { status: r.deposit_settled_at ? 'refunded' : 'held', refundPaise: r.deposit_settled_at ? 0 : null, keptPaise: kept };
 }
 
 function parseRefund(raw: unknown): BookingView['refund'] {

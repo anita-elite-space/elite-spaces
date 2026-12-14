@@ -5,6 +5,7 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import {
   MAX_OWNER_NOTES_PER_DAY,
   OWNER_TERMS_VERSION,
+  DAMAGE_REPORT_HOURS,
   PRICING_TERMS_VERSION,
   type SpaceReviewEntry,
   PRICE_SLOTS,
@@ -16,15 +17,17 @@ import {
   type OwnerBooking,
   type OwnerSpace,
   type OwnerDashboardSummary,
+  type SpaceType,
 } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import { findSensitiveInfo, SENSITIVE_MESSAGE } from '../../utils/sensitiveInfo';
+import { findContactInfo } from '../../utils/contactFilter';
 import { upcomingBookingCount } from './closing';
 import { signAccessToken } from '../auth/service';
 import { BOOKING_COLUMNS, toView } from '../bookings/service';
-import { ACTIVE_BOOKING_SQL, buildSpaceDetail, DETAIL_COLUMNS } from '../spaces/service';
+import { ACTIVE_BOOKING_SQL, buildSpaceDetail, DETAIL_COLUMNS, parseActivities } from '../spaces/service';
 import { assertActiveLocality } from '../localities/service';
 import { notifyBooking, notifySpace } from '../notifications/service';
 import type {
@@ -40,7 +43,7 @@ import type {
   SpaceCreateBody,
   SpaceUpdateBody,
 } from './schema';
-import { ownerView as propertyOwnerView } from '../propertyVerification/service';
+import { ownerView as propertyOwnerView, sendWithSpace } from '../propertyVerification/service';
 
 const notFound = () => new HttpError(404, 'Space not found', 'space_not_found');
 
@@ -74,7 +77,7 @@ export async function onboard(userId: number, name: string) {
 
 /** Owners never see the price: Elite Spaces sets what customers pay. */
 async function toOwnerSpace(row: RowDataPacket): Promise<OwnerSpace> {
-  const { pricePerHourPaise: _price, fromPricePerHourPaise: _from, prices: _prices, ...detail } = await buildSpaceDetail(row);
+  const { pricePerHourPaise: _price, fromPricePerHourPaise: _from, prices: _prices, depositPaise: _deposit, ...detail } = await buildSpaceDetail(row);
   return {
     ...detail,
     ownerRates: await ownerRates(pool, Number(row.id)),
@@ -87,13 +90,22 @@ async function toOwnerSpace(row: RowDataPacket): Promise<OwnerSpace> {
       : null,
     upcomingBookings: await upcomingBookingCount(pool, Number(row.id)),
     status: row.status,
+    accessNote: row.access_note ?? null,
     reviewNote: row.review_note,
     createdAt: (row.created_at as Date).toISOString(),
     updatedAt: (row.updated_at as Date).toISOString(),
   };
 }
 
-/** Locks (inside a transaction) or just reads a space within the scope; 404 if it is outside it. */
+/** A closed space is frozen: nobody (owner or admin) can change it. Its records stay readable. */
+export function assertNotClosed(space: RowDataPacket | { status?: unknown }): void {
+  if (space.status === 'closed') throw new HttpError(409, 'This space is closed. It can no longer be changed.', 'space_closed');
+}
+
+/**
+ * Locks (lock = true, for every change) or just reads a space within the scope; 404 if it is outside it.
+ * Every change locks the space, so a locked read of a closed space is refused here (space_closed).
+ */
 export async function scopedSpace(db: PoolConnection | typeof pool, scope: SpaceScope, spaceId: number, lock = false): Promise<RowDataPacket> {
   const ownerFilter = scope.ownerId === null ? '' : ' AND s.owner_id = ?';
   const params = scope.ownerId === null ? [spaceId] : [spaceId, scope.ownerId];
@@ -102,6 +114,7 @@ export async function scopedSpace(db: PoolConnection | typeof pool, scope: Space
     params,
   );
   if (!rows[0]) throw notFound();
+  if (lock) assertNotClosed(rows[0]);
   return rows[0];
 }
 
@@ -132,7 +145,11 @@ export function slugify(name: string): string {
 const COLUMNS: Record<keyof SpaceUpdateBody, string> = {
   name: 'name',
   description: 'description',
+  accessNote: 'access_note',
   spaceType: 'space_type',
+  activities: 'activities',
+  areaSqft: 'area_sqft',
+  capacity: 'capacity',
   city: 'city',
   locality: 'locality',
   address: 'address',
@@ -145,13 +162,43 @@ const COLUMNS: Record<keyof SpaceUpdateBody, string> = {
   cancellationPolicy: 'cancellation_policy',
 };
 
+/**
+ * Main activity (space_type) and the ticked activities, kept consistent: the list always contains the main one.
+ * - activities sent: main = spaceType if sent, else the current main if still ticked, else the first ticked.
+ * - only spaceType sent (older clients): it replaces the current main activity in the list.
+ */
+function activityColumns(spaceType: SpaceType | undefined, activities: SpaceType[] | undefined, current?: { spaceType: SpaceType; activities: SpaceType[] }) {
+  if (activities?.length) {
+    const main = spaceType ?? (current && activities.includes(current.spaceType) ? current.spaceType : activities[0]!);
+    return { spaceType: main, activities: activities.includes(main) ? activities : [main, ...activities] };
+  }
+  if (spaceType) {
+    const rest = (current?.activities ?? []).filter((a) => a !== current?.spaceType && a !== spaceType);
+    return { spaceType, activities: [spaceType, ...rest] };
+  }
+  throw new HttpError(400, 'Tick at least one activity', 'activity_required');
+}
+const setValue = (list: SpaceType[]) => list.join(',');
+
 /** Creates a draft for ownerId. actorId is who did it (the owner, or an admin acting for them). */
+/** The "Key and entry" note must not carry contact details: all contact goes through Elite Spaces. */
+function assertAccessNoteClean(note: string | null | undefined): void {
+  const found = findContactInfo(note);
+  if (found) {
+    throw new HttpError(400, `Please remove ${found} from Key and entry. Customers contact us, and we contact you.`, 'contact_info');
+  }
+}
+
 export async function createSpace(ownerId: number, input: SpaceCreateBody | OwnerSpaceCreateBody, actorId = ownerId): Promise<number> {
+  assertAccessNoteClean(input.accessNote);
   // Owners set neither the price (0 until an admin sets customer prices) nor the cancellation policy (standard: moderate).
-  const values: SpaceCreateBody = {
+  const values = {
     ...input,
+    ...activityColumns(input.spaceType, input.activities),
     pricePerHourPaise: 'pricePerHourPaise' in input ? input.pricePerHourPaise : 0,
     cancellationPolicy: 'cancellationPolicy' in input ? input.cancellationPolicy : 'moderate',
+    // Owners do not set the shortest booking either: new spaces start at 1 hour.
+    minBookingMinutes: 'minBookingMinutes' in input ? input.minBookingMinutes : 60,
   };
   return withTransaction(async (conn) => {
     await assertActiveLocality(conn, input.locality, input.city);
@@ -162,7 +209,7 @@ export async function createSpace(ownerId: number, input: SpaceCreateBody | Owne
     const [res] = await conn.execute<ResultSetHeader>(
       `INSERT INTO spaces (owner_id, slug, status, ${keys.map((k) => COLUMNS[k]).join(', ')})
        VALUES (?, ?, 'draft', ${keys.map(() => '?').join(', ')})`,
-      [ownerId, slug, ...keys.map((k) => values[k])],
+      [ownerId, slug, ...keys.map((k) => (k === 'activities' ? setValue(values.activities) : values[k]))],
     );
     await audit(conn, actorId, 'space_create', 'space', res.insertId, { slug, owner_id: ownerId });
     if ('acceptTerms' in input && input.acceptTerms) await recordTerms(conn, res.insertId);
@@ -172,6 +219,7 @@ export async function createSpace(ownerId: number, input: SpaceCreateBody | Owne
 
 /** Edits apply immediately, also to live (verified) listings; every change is recorded in audit_log. */
 export async function updateSpace(scope: SpaceScope, spaceId: number, patch: SpaceUpdateBody | OwnerSpaceUpdateBody): Promise<void> {
+  assertAccessNoteClean(patch.accessNote);
   await withTransaction(async (conn) => {
     await scopedSpace(conn, scope, spaceId, true);
     if (patch.locality !== undefined || patch.city !== undefined) {
@@ -180,11 +228,16 @@ export async function updateSpace(scope: SpaceScope, spaceId: number, patch: Spa
       await assertActiveLocality(conn, patch.locality ?? current.locality, patch.city ?? current.city);
     }
     const { acceptTerms, ...fields } = patch as SpaceUpdateBody & { acceptTerms?: true };
+    if (fields.spaceType !== undefined || fields.activities !== undefined) {
+      const [[cur]] = await conn.query<RowDataPacket[]>('SELECT space_type, activities FROM spaces WHERE id = ?', [spaceId]);
+      const current = { spaceType: cur.space_type as SpaceType, activities: parseActivities(cur.activities, cur.space_type) };
+      Object.assign(fields, activityColumns(fields.spaceType, fields.activities, current));
+    }
     const keys = Object.keys(fields) as (keyof SpaceUpdateBody)[];
     const values = fields as SpaceUpdateBody;
     if (keys.length) {
       await conn.execute(`UPDATE spaces SET ${keys.map((k) => `${COLUMNS[k]} = ?`).join(', ')} WHERE id = ?`, [
-        ...keys.map((k) => values[k] ?? null),
+        ...keys.map((k) => (k === 'activities' ? setValue(values.activities!) : values[k] ?? null)),
         spaceId,
       ]);
     }
@@ -317,6 +370,9 @@ export async function assertComplete(conn: PoolConnection, s: RowDataPacket, req
   const missing: string[] = [];
   if (!s.description || !String(s.description).trim()) missing.push('description');
   if (!s.address) missing.push('address');
+  if (!s.access_note || !String(s.access_note).trim()) missing.push('how customers get the key (Key and entry)');
+  if (!s.area_sqft) missing.push('the area in sq ft');
+  if (!s.capacity) missing.push('how many people it seats');
   if (Number(counts.photos) < 1) missing.push('at least one photo');
   if (Number(counts.hours) < 1) missing.push('opening hours');
   if (requirePrice && Number(s.price_per_hour_paise) <= 0) missing.push('customer prices by time');
@@ -324,7 +380,11 @@ export async function assertComplete(conn: PoolConnection, s: RowDataPacket, req
 }
 
 /** Draft -> pending_review, only when the listing is complete. The owner may add a note for our team. */
-export async function submitForReview(scope: SpaceScope, spaceId: number, note?: string, acceptedTerms = false): Promise<void> {
+/**
+ * Owners also send their verification documents here (same transaction): they stay changeable until this moment and
+ * are locked afterwards. Already sent or verified documents are left as they are.
+ */
+export async function submitForReview(scope: SpaceScope, spaceId: number, note?: string, acceptedTerms = false, declaration = false): Promise<void> {
   assertNoSecrets(note);
   await withTransaction(async (conn) => {
     const s = await scopedSpace(conn, scope, spaceId, true);
@@ -339,6 +399,7 @@ export async function submitForReview(scope: SpaceScope, spaceId: number, note?:
     if (scope.ownerId !== null && s.pricing_terms_version !== PRICING_TERMS_VERSION) {
       throw new HttpError(400, 'Please accept the Pricing & offers terms in Your expected rates and save them first.', 'pricing_terms_not_accepted');
     }
+    if (scope.ownerId !== null) await sendWithSpace(conn, scope.actorId, spaceId, declaration);
     await conn.execute("UPDATE spaces SET status = 'pending_review', review_note = NULL WHERE id = ?", [spaceId]);
     const [[before]] = await conn.query<RowDataPacket[]>(
       "SELECT COUNT(*) AS n FROM space_review_notes WHERE space_id = ? AND kind = 'sent_back'",
@@ -421,7 +482,8 @@ const OWNER_BOOKING_SELECT = `
 
 /** Owners get no amounts and no contact details: only the customer's first name and the booking code. */
 function toOwnerBooking(r: RowDataPacket): OwnerBooking {
-  const { amountPaise: _amount, refund: _refund, ...view } = toView(r);
+  const { amountPaise: _amount, refund: _refund, depositPaise: _deposit, deposit: _dep, damageClaimId: _claim, canAddCheckinPhotos: _checkin, ...view } = toView(r);
+  const claim = r.damage_json ? ((typeof r.damage_json === 'string' ? JSON.parse(r.damage_json) : r.damage_json) as { id: number }) : null;
   const firstName = r.renter_deleted ? null : (String(r.renter_name ?? '').trim().split(/\s+/)[0] || null);
   return {
     ...view,
@@ -430,6 +492,10 @@ function toOwnerBooking(r: RowDataPacket): OwnerBooking {
     cancelledBy: r.cancelled_by ?? null,
     cancelReason: r.cancel_reason ?? null,
     refundDue: Boolean(r.refund_due),
+    ownerDamageClaimId: claim ? Number(claim.id) : null,
+    canReportDamage:
+      !claim && (view.status === 'completed' || view.status === 'confirmed') &&
+      Date.now() >= (r.ends_at as Date).getTime() && Date.now() <= (r.ends_at as Date).getTime() + DAMAGE_REPORT_HOURS * 3_600_000,
   };
 }
 

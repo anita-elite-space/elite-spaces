@@ -47,6 +47,9 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
     throw err;
   }
   const canManage = has(perms, 'studios.manage');
+  // A closed space is frozen for everyone; it stays readable.
+  const closed = space.status === 'closed';
+  const canEdit = canManage && !closed;
   const { items: activity } = await api<{ items: AdminAuditEntry[] }>(`/api/admin/spaces/${space.id}/activity`).catch(() => ({ items: [] as AdminAuditEntry[] }));
   const lastSubmit = [...space.reviewHistory].reverse().find((e) => e.kind === 'submitted');
   const ownerNote = lastSubmit?.text ?? null;
@@ -156,6 +159,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
         )}
       </section>
 
+      {closed && <div className="alert alert-info">This space is closed. Everything is kept for the records and can&apos;t be changed.</div>}
       <OwnerRatesTable rates={space.ownerRates} pricePerHourPaise={space.pricePerHourPaise} />
 
       <form id="prices" action={saveCustomerPricesAction} className="card stack">
@@ -164,15 +168,15 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
           What customers pay for each slot. Weekdays: morning before 12 pm, afternoon 12–5 pm, evening from 5 pm; weekend all day Sat and Sun.
           Packages apply automatically when cheaper. Owners never see these prices.
         </p>
-        <fieldset disabled={!canManage} className="plain-fieldset stack">
+        <fieldset disabled={!canEdit} className="plain-fieldset stack">
           {hidden}
-          <CustomerPricesFields prices={space.prices} ownerRates={space.ownerRates} basePerHourPaise={space.pricePerHourPaise} />
+          <CustomerPricesFields prices={space.prices} ownerRates={space.ownerRates} basePerHourPaise={space.pricePerHourPaise} depositPaise={space.depositPaise} />
           <div><button className="btn" type="submit">Save customer prices</button></div>
         </fieldset>
       </form>
 
-      <fieldset disabled={!canManage} className="plain-fieldset stack">
-        {!canManage && <div className="alert alert-warn">You can view this space but not edit it.</div>}
+      <fieldset disabled={!canEdit} className="plain-fieldset stack">
+        {!canManage && !closed && <div className="alert alert-warn">You can view this space but not edit it.</div>}
 
         {/* ---------------------------------------------------------- details */}
         <form action={updateStudioAction} className="card stack">

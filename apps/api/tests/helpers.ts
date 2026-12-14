@@ -32,7 +32,7 @@ export async function startTestApp(): Promise<TestContext> {
   const [[{ db }]] = (await pool.query('SELECT DATABASE() AS db')) as unknown as [[{ db: string }]];
   if (!db.endsWith('_test')) throw new Error(`Refusing to run tests against database "${db}"`);
   for (const table of [
-    'support_messages', 'support_conversations', 'talent_emergency_contacts', 'incident_files', 'incident_events', 'incidents', 'showcase_likes', 'showcase_saves', 'gig_applications', 'gigs', 'match_shortlist', 'match_requests', 'talent_enquiries', 'talent_videos', 'talent_media', 'talent_profiles', 'reviews', 'payouts', 'payment_events', 'refunds', 'payments', 'booking_dispute_files', 'booking_disputes', 'space_verification_files', 'space_verifications', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
+    'support_messages', 'support_conversations', 'talent_emergency_contacts', 'incident_files', 'incident_events', 'incidents', 'showcase_likes', 'showcase_saves', 'gig_applications', 'gigs', 'match_shortlist', 'match_requests', 'talent_enquiries', 'talent_videos', 'talent_media', 'talent_profiles', 'reviews', 'payouts', 'payment_events', 'refunds', 'payments', 'damage_claim_files', 'damage_claims', 'booking_checkin_files', 'booking_dispute_files', 'booking_disputes', 'space_verification_files', 'space_verifications', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
     'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'audit_log', 'admin_permissions', 'notifications', 'blocked_talent_phones', 'users',
   ]) {
     await pool.query(`DELETE FROM ${table}`);
@@ -107,6 +107,8 @@ export interface SpaceFixture {
   locality?: string;
   spaceType?: string;
   pricePerHourPaise?: number;
+  /** Refundable deposit (0 unless a test asks for one). */
+  depositPaise?: number;
   minBookingMinutes?: number;
   bufferMinutes?: number;
   status?: 'draft' | 'pending_review' | 'verified' | 'suspended';
@@ -118,12 +120,12 @@ export interface SpaceFixture {
 export async function createSpace(ctx: TestContext, ownerId: number, f: SpaceFixture = {}) {
   const slug = `space-${crypto.randomUUID().slice(0, 8)}`;
   const [res] = (await ctx.db.execute(
-    `INSERT INTO spaces (owner_id, name, slug, space_type, locality, address, price_per_hour_paise,
+    `INSERT INTO spaces (owner_id, name, slug, space_type, activities, area_sqft, capacity, access_note, locality, address, price_per_hour_paise, deposit_paise,
                          min_booking_minutes, buffer_minutes, status)
-     VALUES (?, ?, ?, ?, ?, 'Test address', ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, 800, 30, 'Key at the reception desk.', ?, 'Test address', ?, ?, ?, ?, ?)`,
     [
-      ownerId, f.name ?? 'Test Studio', slug, f.spaceType ?? 'dance', f.locality ?? 'Baner',
-      f.pricePerHourPaise ?? 60_000, f.minBookingMinutes ?? 60, f.bufferMinutes ?? 0, f.status ?? 'verified',
+      ownerId, f.name ?? 'Test Studio', slug, f.spaceType ?? 'dance', f.spaceType ?? 'dance', f.locality ?? 'Baner',
+      f.pricePerHourPaise ?? 60_000, f.depositPaise ?? 0, f.minBookingMinutes ?? 60, f.bufferMinutes ?? 0, f.status ?? 'verified',
     ],
   )) as any;
   const id = Number(res.insertId);
@@ -190,4 +192,13 @@ export async function markPropertyVerified(ctx: TestContext, spaceId: number) {
     "INSERT INTO space_verifications (space_id, status, verified_at) VALUES (?, 'verified', UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status = 'verified', verified_at = UTC_TIMESTAMP()",
     [spaceId],
   );
+}
+
+/**
+ * "Send for review" for tests about other things: marks the property verified first, so the verification
+ * documents (sent with the space) are not needed. property-verification.test.ts covers the real flow.
+ */
+export async function sendForReview(ctx: TestContext, spaceId: number, body: object, headers: Record<string, string>) {
+  await markPropertyVerified(ctx, spaceId);
+  return post(ctx, `/api/owner/spaces/${spaceId}/submit`, body, headers);
 }

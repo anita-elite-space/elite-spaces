@@ -1,6 +1,6 @@
 // Business logic for spaces. Keep SQL here, not in routes.
 import type { RowDataPacket } from 'mysql2/promise';
-import { SLOT_MINUTES, type CustomerPrices, type Paginated, type SpaceAvailability, type SpaceDetail, type SpaceSummary } from '@elite/shared';
+import { SLOT_MINUTES, SPACE_TYPES, type SpaceType, type CustomerPrices, type Paginated, type SpaceAvailability, type SpaceDetail, type SpaceSummary } from '@elite/shared';
 import { pool } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { addMinutes, hhmmToMinutes, istToUtc, weekdayOf } from '../../utils/time';
@@ -18,7 +18,7 @@ const FROM_PRICE_SQL = `LEAST(s.price_per_hour_paise, COALESCE((SELECT MIN(sp.pr
      WHERE sp.space_id = s.id AND sp.slot IN ('morning', 'afternoon', 'evening', 'weekend')), s.price_per_hour_paise))`;
 
 export const SUMMARY_COLUMNS = `
-  s.id, s.slug, s.name, s.locality, s.city, s.space_type, s.price_per_hour_paise, ${FROM_PRICE_SQL} AS from_price_paise,
+  s.id, s.slug, s.name, s.locality, s.city, s.space_type, s.activities, s.area_sqft, s.capacity, s.price_per_hour_paise, ${FROM_PRICE_SQL} AS from_price_paise,
   s.rating_avg, s.rating_count,
   (SELECT v.status = 'verified' FROM space_verifications v WHERE v.space_id = s.id) AS property_verified,
   s.instant_book, s.lat, s.lng,
@@ -26,9 +26,15 @@ export const SUMMARY_COLUMNS = `
 
 /** Columns needed by buildSpaceDetail plus owner/admin fields. Use with `FROM spaces s`. */
 export const DETAIL_COLUMNS = `${SUMMARY_COLUMNS},
-  s.description, s.address, s.min_booking_minutes, s.buffer_minutes, s.cancellation_policy,
-  s.status, s.review_note, s.owner_id, s.created_at, s.updated_at,
+  s.description, s.access_note, s.address, s.min_booking_minutes, s.buffer_minutes, s.cancellation_policy,
+  s.status, s.review_note, s.owner_id, s.created_at, s.updated_at, s.deposit_paise,
   s.close_reason, s.close_note, s.close_requested_at, s.close_approved_at, s.status_before_close, s.owner_terms_version, s.pricing_terms_version`;
+
+/** The activities SET column ("dance,events") as a list, main activity first. */
+export function parseActivities(value: unknown, main: string): SpaceType[] {
+  const list = String(value ?? '').split(',').filter((a): a is SpaceType => (SPACE_TYPES as readonly string[]).includes(a));
+  return [main as SpaceType, ...list.filter((a) => a !== main)];
+}
 
 export function toSummary(r: RowDataPacket): SpaceSummary {
   return {
@@ -38,6 +44,9 @@ export function toSummary(r: RowDataPacket): SpaceSummary {
     locality: r.locality,
     city: r.city,
     spaceType: r.space_type,
+    activities: parseActivities(r.activities, r.space_type),
+    areaSqft: r.area_sqft === null || r.area_sqft === undefined ? null : Number(r.area_sqft),
+    capacity: r.capacity === null || r.capacity === undefined ? null : Number(r.capacity),
     pricePerHourPaise: Number(r.price_per_hour_paise),
     fromPricePerHourPaise: Number(r.from_price_paise ?? r.price_per_hour_paise),
     verifiedSpace: Boolean(Number(r.property_verified ?? 0)),
@@ -46,7 +55,8 @@ export function toSummary(r: RowDataPacket): SpaceSummary {
     instantBook: Boolean(r.instant_book),
     lat: r.lat === null ? null : Number(r.lat),
     lng: r.lng === null ? null : Number(r.lng),
-    photoUrl: r.photo_url ?? null,
+    // Cards and lists use the small copy of our uploaded photos (older pasted links stay as they are).
+    photoUrl: r.photo_url ? (String(r.photo_url).startsWith('/spaces/photos/') ? `${r.photo_url}?size=thumb` : r.photo_url) : null,
   };
 }
 
@@ -64,8 +74,13 @@ export async function searchSpaces(q: SearchQuery): Promise<Paginated<SpaceSumma
     params.push(q.locality);
   }
   if (q.type) {
-    where.push('s.space_type = ?');
+    where.push('FIND_IN_SET(?, s.activities) > 0');
     params.push(q.type);
+  }
+  if (q.guests !== undefined) {
+    // Spaces without a seating number are left out when a guest number is asked for.
+    where.push('s.capacity >= ?');
+    params.push(q.guests);
   }
   if (q.minPricePaise !== undefined) {
     where.push(`${FROM_PRICE_SQL} >= ?`);
@@ -147,6 +162,7 @@ export async function buildSpaceDetail(s: RowDataPacket): Promise<SpaceDetail> {
     rules: rules.map((r) => r.rule_text),
     openingHours: hours.map((h) => ({ weekday: Number(h.weekday), open: h.open, close: h.close })),
     prices,
+    depositPaise: Number(s.deposit_paise ?? 0),
   };
 }
 

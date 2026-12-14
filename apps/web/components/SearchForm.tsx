@@ -14,10 +14,14 @@ async function loadAreas(): Promise<Locality[]> {
 
 const times = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
+/** "Guests" choices: shows spaces that seat at least this many people. */
+const GUEST_OPTIONS = [10, 25, 50, 100, 200, 500, 1000];
+
 export interface SearchValues {
   city?: string;
   locality?: string;
   type?: string;
+  guests?: string;
   date?: string;
   startTime?: string;
   endTime?: string;
@@ -65,6 +69,17 @@ export async function SearchForm({ values = {} }: { values?: SearchValues }) {
           {SPACE_TYPES.map((t) => (
             <option key={t} value={t}>
               {SPACE_TYPE_LABELS[t]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="guests">Guests</label>
+        <select id="guests" name="guests" defaultValue={values.guests ?? ''}>
+          <option value="">Any</option>
+          {GUEST_OPTIONS.map((g) => (
+            <option key={g} value={g}>
+              {g}+ people
             </option>
           ))}
         </select>

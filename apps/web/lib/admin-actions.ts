@@ -549,8 +549,11 @@ export async function saveCustomerPricesAction(f: FormData) {
     if (paise === null) throw new ApiError(400, 'bad_price', `Check the ${slot.replace('_', ' ')} price`);
     return [{ slot, pricePaise: paise }];
   });
+  const depositRaw = str(f, 'deposit');
+  const deposit = depositRaw === '' ? null : rupeesToPaise(depositRaw);
+  if (depositRaw !== '' && deposit === null) throw new ApiError(400, 'bad_deposit', 'Enter the deposit in rupees, like 1000 (or 0)');
   await finish(`/admin/studios/${spaceId}#prices`, 'Customer prices saved', () =>
-    api(`/api/admin/spaces/${spaceId}/prices`, { method: 'PUT', body: { prices } }),
+    api(`/api/admin/spaces/${spaceId}/prices`, { method: 'PUT', body: { prices, ...(deposit !== null ? { depositPaise: deposit } : {}) } }),
   );
 }
 
@@ -588,5 +591,31 @@ export async function decidePropertyAction(f: FormData) {
       method: 'POST',
       body: verify ? { decision: 'verify' } : { decision: 'send_back', reasons: f.getAll('reasons').map(String), ...(str(f, 'note') ? { note: str(f, 'note') } : {}) },
     }),
+  );
+}
+
+// ---------------------------------------------------------------- damage claims
+
+export async function forwardDamageAction(f: FormData) {
+  const claimId = id(f);
+  await finish(`/admin/damage/${claimId}`, 'Forwarded to the customer', () =>
+    api(`/api/admin/damage/${claimId}/forward`, { method: 'POST', body: { message: str(f, 'message'), sharedFileIds: f.getAll('share').map(Number).filter((n) => Number.isSafeInteger(n) && n > 0) } }),
+  );
+}
+
+export async function rejectDamageAction(f: FormData) {
+  const claimId = id(f);
+  await finish(`/admin/damage/${claimId}`, 'Claim rejected; the owner has been told', () =>
+    api(`/api/admin/damage/${claimId}/reject`, { method: 'POST', body: { note: str(f, 'note') } }),
+  );
+}
+
+export async function decideDamageAction(f: FormData) {
+  const claimId = id(f);
+  const liable = str(f, 'liable') === 'yes';
+  const amount = liable ? rupeesToPaise(str(f, 'amount')) : null;
+  if (liable && !amount) redirect(`/admin/damage/${claimId}?error=${encodeURIComponent('Enter the amount in rupees')}`);
+  await finish(`/admin/damage/${claimId}`, 'Decision saved; both sides have been told', () =>
+    api(`/api/admin/damage/${claimId}/decide`, { method: 'POST', body: { liable, note: str(f, 'note'), ...(liable ? { amountPaise: amount } : {}) } }),
   );
 }

@@ -27,13 +27,16 @@ import * as reviews from '../reviews/service';
 import * as payouts from '../payouts/service';
 import { MAX_IMAGE_BYTES, MAX_SPACE_PHOTOS, MAX_VIDEO_BYTES, PROPERTY_DOC_KINDS } from '@elite/shared';
 import { uploadLimiter } from '../../middleware/rateLimit';
+import { sendStoredFile } from '../../utils/sendStoredFile';
 import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/uploads';
 import * as audit from '../audit/service';
 import { ownerActivityQuerySchema } from '../audit/schema';
 import * as closing from './closing';
 import { ownerReplyHandlers } from '../disputes/routes';
 import * as propertyVerification from '../propertyVerification/service';
-import { docFieldsSchema } from '../propertyVerification/schema';
+import { docFieldsSchema, submitSchema as pvSubmitSchema } from '../propertyVerification/schema';
+import { ownerReportHandlers } from '../damageClaims/routes';
+import * as damageClaims from '../damageClaims/service';
 
 export const ownerRoutes = Router();
 ownerRoutes.use(requireAuth);
@@ -106,9 +109,10 @@ ownerRoutes.put('/spaces/:spaceId/photos/order', validateBody(photoOrderSchema),
 ownerRoutes.put('/spaces/:spaceId/equipment', validateBody(equipmentSchema), mutate(owner.replaceEquipment));
 ownerRoutes.put('/spaces/:spaceId/rules', validateBody(rulesSchema), mutate(owner.replaceRules));
 ownerRoutes.put('/spaces/:spaceId/rates', validateBody(ownerRatesSchema), mutate(owner.replaceOwnerRates));
-ownerRoutes.post('/spaces/:spaceId/submit', validateBody(submitSchema), mutate((s, id, body) => owner.submitForReview(s, id, body.note, body.acceptTerms === true)));
+ownerRoutes.post('/spaces/:spaceId/submit', validateBody(submitSchema), mutate((s, id, body) => owner.submitForReview(s, id, body.note, body.acceptTerms === true, body.declaration === true)));
 // Owner & property verification: documents (multipart) and sending them to our team.
-const PROPERTY_UPLOAD_FIELDS = PROPERTY_DOC_KINDS.map((name) => ({ name, maxCount: 1 }));
+// Either one field per kind, or a single "file" plus a "kind" chosen from the website's dropdown.
+const PROPERTY_UPLOAD_FIELDS = [...PROPERTY_DOC_KINDS.map((name) => ({ name, maxCount: 1 })), { name: 'file', maxCount: 1 }];
 ownerRoutes.post(
   '/spaces/:spaceId/verification',
   uploadLimiter,
@@ -117,15 +121,24 @@ ownerRoutes.post(
     const files = req.files as UploadedFiles;
     try {
       const spaceId = parseId(req.params.spaceId);
-      const paths = Object.fromEntries(PROPERTY_DOC_KINDS.filter((k) => files?.[k]?.[0]).map((k) => [k, files![k]![0].path]));
-      await propertyVerification.uploadDocs(scope(req), spaceId, docFieldsSchema.parse(req.body), paths);
+      const paths: Record<string, string> = Object.fromEntries(PROPERTY_DOC_KINDS.filter((k) => files?.[k]?.[0]).map((k) => [k, files![k]![0].path]));
+      const fields = docFieldsSchema.parse(req.body);
+      if (files?.file?.[0]) {
+        if (!fields.kind) throw new HttpError(400, 'Choose which document this is.', 'kind_required');
+        paths[fields.kind] = files.file[0].path;
+      }
+      await propertyVerification.uploadDocs(scope(req), spaceId, fields, paths);
       res.json(await owner.getSpace(scope(req), spaceId));
     } finally {
       cleanupUploads(files);
     }
   }),
 );
-ownerRoutes.post('/spaces/:spaceId/verification/submit', mutate((s, id) => propertyVerification.submit(s, id)));
+ownerRoutes.get('/spaces/:spaceId/verification/files/:fileId', asyncHandler(async (req, res) => {
+  const file = await propertyVerification.openOwnerFile(scope(req), parseId(req.params.spaceId), parseId(req.params.fileId, 'File'));
+  await sendStoredFile(req, res, file, 'private, no-store');
+}));
+ownerRoutes.post('/spaces/:spaceId/verification/submit', validateBody(pvSubmitSchema), mutate((s, id) => propertyVerification.submit(s, id)));
 
 ownerRoutes.post('/spaces/:spaceId/close', validateBody(closeSchema), mutate((s, id, body) => closing.requestClose(s, id, body)));
 ownerRoutes.post('/spaces/:spaceId/close/cancel', mutate((s, id) => closing.cancelClose(s, id)));
@@ -183,6 +196,15 @@ ownerRoutes.get('/activity', asyncHandler(async (req, res) => {
 
 /** Reply once to a customer's "space not ready" report (multipart: reply, up to 3 photos). */
 ownerRoutes.post('/disputes/:id/reply', ...ownerReplyHandlers);
+
+/** Damage: report to Elite Spaces (never directly to the customer) and see our team's updates. */
+ownerRoutes.post('/bookings/:id/damage', ...ownerReportHandlers);
+ownerRoutes.get('/damage', asyncHandler(async (req, res) => {
+  res.json({ items: await damageClaims.ownerList(req.user!.id) });
+}));
+ownerRoutes.get('/damage/:id', asyncHandler(async (req, res) => {
+  res.json(await damageClaims.ownerGet(req.user!.id, parseId(req.params.id, 'Damage claim')));
+}));
 
 ownerRoutes.get('/reviews', asyncHandler(async (req, res) => {
   res.json({ items: await reviews.ownerReviews(req.user!.id) });

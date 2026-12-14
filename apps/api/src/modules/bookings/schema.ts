@@ -10,6 +10,8 @@ export const holdSchema = z
       .datetime({ offset: true })
       .transform((s) => new Date(s)),
     durationMinutes: z.number().int().min(SLOT_MINUTES).max(MAX_BOOKING_MINUTES).multipleOf(SLOT_MINUTES),
+    /** "I'm responsible for any damage to the space or equipment during my booking" (required). */
+    acceptDamageTerms: z.literal(true, { errorMap: () => ({ message: 'Please accept responsibility for damage during your booking' }) }),
   })
   .strict();
 

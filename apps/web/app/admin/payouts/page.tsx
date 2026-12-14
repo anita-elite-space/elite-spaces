@@ -51,7 +51,7 @@ export default async function AdminPayoutsPage({ searchParams }: { searchParams:
           <p className="faint" style={{ margin: 0 }}>Still to pay this week: <strong>{rupees(total)}</strong></p>
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Owner</th><th>Bookings</th><th>Gross</th><th>Commission</th><th>Fees</th><th>Net payout</th><th>Status</th></tr></thead>
+              <thead><tr><th>Owner</th><th>Bookings</th><th>Gross</th><th>Commission</th><th>Fees</th><th>Damage comp.</th><th>Net payout</th><th>Status</th></tr></thead>
               <tbody>
                 {items.map((p) => (
                   <tr key={p.id}>
@@ -60,6 +60,7 @@ export default async function AdminPayoutsPage({ searchParams }: { searchParams:
                     <td>{rupees(p.grossPaise)}</td>
                     <td>− {rupees(p.commissionPaise)}</td>
                     <td>{p.feesPaise > 0 ? `− ${rupees(p.feesPaise)}` : '—'}</td>
+                    <td>{p.damagePaise > 0 ? `+ ${rupees(p.damagePaise)}` : '—'}</td>
                     <td><strong>{rupees(p.netPaise)}</strong></td>
                     <td>
                       {p.status === 'paid' ? (

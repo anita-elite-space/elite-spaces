@@ -11,7 +11,7 @@ const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 /** Rupees with paise when needed: 112.5 -> "₹112.50". */
 const inr2 = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
-export function CustomerPricesFields({ prices, ownerRates, basePerHourPaise }: { prices: CustomerPrices; ownerRates: OwnerRate[]; basePerHourPaise: number }) {
+export function CustomerPricesFields({ prices, ownerRates, basePerHourPaise, depositPaise }: { prices: CustomerPrices; ownerRates: OwnerRate[]; basePerHourPaise: number; depositPaise: number }) {
   const owner = new Map(ownerRates.map((r) => [r.slot, r]));
   const [values, setValues] = useState<Record<PriceSlot, string>>(
     () => Object.fromEntries(PRICE_SLOTS.map((s) => [s, prices[s] !== undefined ? String(prices[s]! / 100) : ''])) as Record<PriceSlot, string>,
@@ -34,6 +34,11 @@ export function CustomerPricesFields({ prices, ownerRates, basePerHourPaise }: {
           {basePerHourPaise > 0 ? `Any hourly slot left empty uses ${inr(basePerHourPaise / 100)} (your lowest hourly price).` : 'Set at least one hourly price: the space cannot go live without prices.'}
           The owner gets {100 - COMMISSION_PERCENT}% of what the customer pays; Elite Spaces keeps {COMMISSION_PERCENT}%, minus Razorpay’s fee of about {RAZORPAY_FEE_BPS / 100}% on each payment.
         </span>
+      </div>
+      <div className="field" style={{ maxWidth: 320 }}>
+        <label htmlFor="deposit">Refundable security deposit (₹)</label>
+        <span className="rate-input"><span>₹</span><input id="deposit" name="deposit" inputMode="numeric" defaultValue={String(depositPaise / 100)} /></span>
+        <span className="faint">Paid with every booking and refunded 48 h after it if there is no damage. 0 = no deposit; raise it for spaces with expensive equipment.</span>
       </div>
       <div className="rates-table rates-5">
         <div className="rates-head">

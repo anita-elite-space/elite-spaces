@@ -5,6 +5,7 @@ import { DisputeDetails } from '@/components/DisputeDetails';
 import { Flash } from '@/components/admin/Flash';
 import { api, ApiError } from '@/lib/api';
 import { requireOwnerPage } from '@/lib/owner';
+import PhotoInput from '@/components/PhotoInput';
 
 export const metadata = { title: 'Customer report' };
 
@@ -38,7 +39,7 @@ export default async function OwnerDisputePage({ params, searchParams }: { param
           </div>
           <div className="field">
             <label htmlFor="photos">Photos <span className="faint">(optional, up to {MAX_DISPUTE_PHOTOS})</span></label>
-            <input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+            <PhotoInput id="photos" name="photos" accept="image/jpeg,image/png,image/webp" multiple />
           </div>
           <div><button className="btn" type="submit">Send reply</button></div>
         </form>

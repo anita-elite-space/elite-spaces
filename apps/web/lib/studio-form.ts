@@ -18,15 +18,31 @@ function cleaningMinutes(f: FormData): number {
   return n;
 }
 
+/** The ticked activities (at least one). */
+function activityList(f: FormData): string[] {
+  const list = f.getAll('activities').map((v) => String(v));
+  if (list.length === 0) throw new ApiError(400, 'activity_required', 'Tick at least one activity');
+  return list;
+}
+
+function wholeNumber(f: FormData, key: string, message: string): number {
+  const n = Number(str(f, key));
+  if (!str(f, key) || !Number.isInteger(n) || n < 1) throw new ApiError(400, `bad_${key}`, message);
+  return n;
+}
+
 /** Space details form (no prices: admins set those in "Customer prices by time"). */
 export function studioDetails(f: FormData) {
   return {
     name: str(f, 'name'),
     description: str(f, 'description') || null,
-    spaceType: str(f, 'spaceType'),
+    accessNote: str(f, 'accessNote') || null,
+    activities: activityList(f),
+    areaSqft: wholeNumber(f, 'areaSqft', 'Enter the area of the space in sq ft'),
+    capacity: wholeNumber(f, 'capacity', 'Enter how many people the space seats'),
     ...cityAndArea(f),
     address: str(f, 'address'),
-    minBookingMinutes: Number(str(f, 'minBookingMinutes')),
+    ...(f.has('minBookingMinutes') ? { minBookingMinutes: Number(str(f, 'minBookingMinutes')) } : {}),
     bufferMinutes: cleaningMinutes(f),
     ...(f.get('acceptTerms') === 'yes' ? { acceptTerms: true as const } : {}),
     instantBook: f.get('instantBook') === 'on',

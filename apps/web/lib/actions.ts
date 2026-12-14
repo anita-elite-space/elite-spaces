@@ -57,8 +57,8 @@ export async function getAvailabilityAction(spaceId: number, date: string) {
   return run(() => api<SpaceAvailability>(`/api/spaces/${spaceId}/availability?date=${encodeURIComponent(date)}`, { auth: false }));
 }
 
-export async function createHoldAction(spaceId: number, startsAt: string, durationMinutes: number) {
-  return run(() => api<BookingView>('/api/bookings/hold', { method: 'POST', body: { spaceId, startsAt, durationMinutes } }));
+export async function createHoldAction(spaceId: number, startsAt: string, durationMinutes: number, acceptDamageTerms: boolean) {
+  return run(() => api<BookingView>('/api/bookings/hold', { method: 'POST', body: { spaceId, startsAt, durationMinutes, ...(acceptDamageTerms ? { acceptDamageTerms: true } : {}) } }));
 }
 
 export async function cancelHoldAction(bookingId: string) {
@@ -471,6 +471,21 @@ export async function createReviewAction(f: FormData) {
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
     target = `/bookings/${bookingId}/review?error=${encodeURIComponent(err.message)}`;
+  }
+  redirect(target);
+}
+
+/** Development only (fake Razorpay): pay a damage payment link. */
+export async function simulateDamagePayAction(f: FormData) {
+  const claimId = field(f, 'claimId');
+  const bookingId = field(f, 'bookingId');
+  if (!/^\d{1,15}$/.test(claimId) || !/^[0-9a-f-]{36}$/.test(bookingId)) redirect('/bookings');
+  let target = `/bookings/${bookingId}?ok=${encodeURIComponent('Payment received, thank you')}#damage`;
+  try {
+    await api(`/api/damage/${claimId}/simulate-pay`, { method: 'POST' });
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    target = `/bookings/${bookingId}?error=${encodeURIComponent(err.message)}#damage`;
   }
   redirect(target);
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import type { BookingDispute, BookingView } from '@elite/shared';
+import type { BookingDispute, BookingView, CustomerDamageClaim } from '@elite/shared';
 import { api, ApiError, getMe } from '@/lib/api';
 import { istDate, istTime, minutesLabel, rupees } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -10,6 +10,8 @@ import { PayButton } from '@/components/PayButton';
 import { Stars } from '@/components/Stars';
 import { BackButton } from '@/components/BackButton';
 import { DisputeDetails } from '@/components/DisputeDetails';
+import { CustomerDamageClaimBox } from '@/components/CustomerDamageClaim';
+import PhotoInput from '@/components/PhotoInput';
 
 export const metadata: Metadata = { title: 'Booking' };
 
@@ -25,6 +27,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
     throw e;
   }
   const dispute = b.dispute ? await api<BookingDispute>(`/api/disputes/${b.dispute.id}`).catch(() => null) : null;
+  const damage = b.damageClaimId ? await api<CustomerDamageClaim>(`/api/damage/${b.damageClaimId}`).catch(() => null) : null;
   const held = b.status === 'held' && b.holdExpiresAt;
   const canCancel = (b.status === 'confirmed' || b.status === 'awaiting_owner') && new Date(b.startsAt).getTime() > Date.now();
   const refundText = b.refund
@@ -54,6 +57,13 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           <span className="booking-code">{b.code}</span>
         </div>
         <p className="faint" style={{ margin: 0 }}>Show this code at the space. The space only gets your first name and this code.</p>
+        {b.accessNote && (
+          <div className="fix-box" style={{ margin: 0 }}>
+            <strong>Key and entry</strong>
+            <p style={{ margin: '4px 0 0', whiteSpace: 'pre-line', fontStyle: 'normal' }}>{b.accessNote}</p>
+            <p className="faint" style={{ margin: '4px 0 0', fontStyle: 'normal' }}>Trouble getting in? Use Help &amp; support and our team will sort it out.</p>
+          </div>
+        )}
         <div className="row">
           <span>Total</span>
           <span className="spacer" />
@@ -102,6 +112,28 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             <span>Tell us within 30 minutes of the start, with a photo, and we will make it right.</span>
             <div><Link href={`/bookings/${b.id}/report`} className="btn btn-small">Report a problem with the space</Link></div>
           </div>
+        )}
+        {damage && <CustomerDamageClaimBox c={damage} />}
+        {b.deposit && (
+          <div className="dispute-part">
+            <strong>Security deposit: {rupees(b.depositPaise)}</strong>
+            <span className="faint">
+              {b.deposit.status === 'held'
+                ? 'Held until 48 hours after your booking (or a damage decision), then refunded minus Razorpay’s small fee on it.'
+                : b.deposit.status === 'refund_pending'
+                  ? `Refund of ${rupees(b.deposit.refundPaise ?? 0)} on its way.`
+                  : `Refunded ${rupees(b.deposit.refundPaise ?? 0)}.`}
+              {b.deposit.keptPaise > 0 ? ` ${rupees(b.deposit.keptPaise)} was kept for damage.` : ''}
+            </span>
+          </div>
+        )}
+        {b.canAddCheckinPhotos && (
+          <form id="checkin" action={`/bookings/${b.id}/checkin`} method="post" encType="multipart/form-data" className="fix-box fix-box-info">
+            <strong>Check-in photos (optional)</strong>
+            <span>Take a few photos of the space and equipment as you find them. Only our team sees them; they protect you if anything is reported later.</span>
+            <PhotoInput name="photos" accept="image/jpeg,image/png,image/webp" capture="environment" multiple required />
+            <div><button className="btn btn-ghost btn-small" type="submit">Save check-in photos</button></div>
+          </form>
         )}
         {dispute && (
           <section className="card stack">

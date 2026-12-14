@@ -1,7 +1,8 @@
 // Studio photos: upload several at once, make one the cover, move them, delete. Used by the owner
 // dashboard and the admin console (each passes its own upload address and actions).
-import { MAX_IMAGE_BYTES, MAX_SPACE_PHOTOS } from '@elite/shared';
+import { MAX_SPACE_PHOTOS } from '@elite/shared';
 import { Icon } from './Icon';
+import PhotoInput from '@/components/PhotoInput';
 
 type Action = (f: FormData) => Promise<void>;
 
@@ -38,7 +39,7 @@ export function StudioPhotoManager({
           {photos.map((p, i) => (
             <figure key={p.id} className={`photo-tile ${i === 0 ? 'is-cover' : ''}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url} alt={`Photo ${i + 1}`} loading="lazy" />
+              <img src={p.url.startsWith('/spaces/photos/') ? `${p.url}?size=thumb` : p.url} alt={`Photo ${i + 1}`} loading="lazy" />
               {i === 0 && <span className="photo-cover-tag">Cover</span>}
               <figcaption className="photo-tools">
                 {i > 0 && (
@@ -77,9 +78,9 @@ export function StudioPhotoManager({
         <form action={uploadUrl} method="post" encType="multipart/form-data" className="photo-upload">
           <label htmlFor={`photos-${spaceId}`} className="photo-drop">
                         <strong>Choose photos to upload</strong>
-            <span className="faint">JPG, PNG or WebP · up to {MAX_IMAGE_BYTES / 1024 / 1024} MB each · {room} more allowed</span>
+            <span className="faint">JPG, PNG or WebP · we make big photos smaller automatically · {room} more allowed</span>
           </label>
-          <input id={`photos-${spaceId}`} name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required />
+          <PhotoInput id={`photos-${spaceId}`} name="photos" accept="image/jpeg,image/png,image/webp" multiple required />
           <button className="btn" type="submit">Upload photos</button>
         </form>
       ) : (

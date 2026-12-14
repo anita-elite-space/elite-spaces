@@ -1,7 +1,7 @@
 // Owner & property verification (decisions 2026-12-12):
 // - The owner uploads: ID (front, back optional; only type + last 4 kept as data), proof the space is theirs
 //   (Index II or sale deed if they own it; rent agreement + owner's NOC if they rent it), an electricity bill
-//   from the last 3 months and a 30-90 s walkthrough video starting at the building name or signboard.
+//   from the last 3 months and optionally a 30-90 s walkthrough video starting at the building name or signboard.
 // - Our team (permission properties.verify) checks the documents, visits every space, ticks the checklist and
 //   verifies or sends back with reasons. A space cannot go live until verified.
 // - Files are private: only properties.verify admins can open them and every opening is audited. Owners see which
@@ -12,6 +12,7 @@ import fsp from 'node:fs/promises';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import {
   PROPERTY_CHECKLIST,
+  PROPERTY_DOC_LABELS,
   PROPERTY_DOC_RETENTION_DAYS,
   PROPERTY_GRACE_DAYS,
   PROPERTY_REASON_LABELS,
@@ -33,7 +34,7 @@ import { audit } from '../../utils/audit';
 import type { StoredFileInfo } from '../../utils/sendStoredFile';
 import { cleanImage, detectType, EXTENSION, isImage, isVideo, videoDurationSeconds, type DetectedType } from '../../utils/uploads';
 import { notify, notifyAdmins } from '../notifications/service';
-import { addReviewEntry, scopedSpace, type SpaceScope } from '../owner/service';
+import { addReviewEntry, assertNotClosed, scopedSpace, type SpaceScope } from '../owner/service';
 
 type Db = PoolConnection | typeof pool;
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -50,7 +51,6 @@ function missingKinds(uploaded: Set<string>, ownership: OwnershipType | null, id
     missing.push('index_ii');
   }
   if (!uploaded.has('electricity_bill')) missing.push('electricity_bill');
-  if (!uploaded.has('walkthrough')) missing.push('walkthrough');
   return missing;
 }
 
@@ -72,15 +72,19 @@ export async function ownerView(db: Db, spaceId: number): Promise<OwnerPropertyV
   const r = await row(db, spaceId);
   const files = await currentFiles(db, spaceId);
   const kinds = new Set(files.filter((f) => f.kind !== 'visit_photo').map((f) => String(f.kind)));
-  const latest = new Map<string, Date>();
-  for (const f of files) if (f.kind !== 'visit_photo') latest.set(f.kind, f.created_at as Date);
+  const latest = new Map<string, { at: Date; id: number }>();
+  for (const f of files) if (f.kind !== 'visit_photo') latest.set(f.kind, { at: f.created_at as Date, id: Number(f.id) });
+  const status = (r?.status ?? 'not_started') as PropertyVerificationStatus;
+  const [[space]] = await db.query<RowDataPacket[]>('SELECT status FROM spaces WHERE id = ?', [spaceId]);
   const ownership = (r?.ownership ?? null) as OwnershipType | null;
   return {
-    status: (r?.status ?? 'not_started') as PropertyVerificationStatus,
+    status,
     idType: (r?.id_type ?? null) as PropertyIdType | null,
     idLast4: r?.id_last4 ?? null,
     ownership,
-    uploaded: [...latest].map(([kind, at]) => ({ kind: kind as PropertyFileKind, uploadedAt: at.toISOString() })),
+    uploaded: [...latest].map(([kind, f]) => ({ kind: kind as PropertyFileKind, uploadedAt: f.at.toISOString(), fileId: f.id })),
+    editable: EDITABLE.includes(status),
+    sendSeparately: space?.status !== 'draft' || status === 'changes_requested',
     missing: missingKinds(kinds, ownership, r?.id_type ?? null, r?.id_last4 ?? null),
     reasons: json<PropertyReason[]>(r?.reasons, []),
     reviewNote: r?.review_note ?? null,
@@ -173,7 +177,7 @@ export async function uploadDocs(scope: SpaceScope, spaceId: number, fields: Doc
 }
 
 async function assertEditable(db: Db, scope: SpaceScope, spaceId: number, lock: boolean) {
-  await scopedSpace(db as PoolConnection, scope, spaceId, lock);
+  assertNotClosed(await scopedSpace(db as PoolConnection, scope, spaceId, lock));
   const r = await row(db, spaceId);
   const status = (r?.status ?? 'not_started') as PropertyVerificationStatus;
   if (!EDITABLE.includes(status)) {
@@ -181,22 +185,64 @@ async function assertEditable(db: Db, scope: SpaceScope, spaceId: number, lock: 
   }
 }
 
-/** Owner sends the documents to our team. */
+/**
+ * The card's own "Send": only for spaces that are already live (older spaces with the 14-day deadline) or when our
+ * team sent the documents back. A new (draft) space sends its documents with "Send for review" (sendWithSpace).
+ */
 export async function submit(scope: SpaceScope, spaceId: number): Promise<void> {
   await withTransaction(async (conn) => {
     await assertEditable(conn, scope, spaceId, true);
     const v = await ownerView(conn, spaceId);
+    if (!v.sendSeparately) {
+      throw new HttpError(409, 'Your documents are sent together with your space when you press Send for review.', 'send_with_space');
+    }
     if (v.missing.length) throw new HttpError(400, 'Please add every required document first.', 'documents_missing');
-    await conn.execute("UPDATE space_verifications SET status = 'submitted', submitted_at = UTC_TIMESTAMP(), reasons = NULL, review_note = NULL WHERE space_id = ?", [spaceId]);
-    await audit(conn, scope.actorId, 'property_submit', 'space', spaceId);
-    const [[s]] = await conn.query<RowDataPacket[]>('SELECT name FROM spaces WHERE id = ?', [spaceId]);
-    await notifyAdmins(conn, 'properties.verify', {
-      kind: 'property_submitted',
-      title: 'Documents to verify',
-      body: `The owner of "${s.name}" sent their ID and property documents. Please check them and plan the site visit.`,
-      link: `/admin/properties/${spaceId}`,
-    });
+    await sendToTeam(conn, scope.actorId, spaceId);
   });
+}
+
+/**
+ * Called inside "Send for review" (same transaction): sends the documents unless they are already with our team
+ * or verified. Refuses if a document is missing or the owner did not declare them correct.
+ */
+export async function sendWithSpace(conn: PoolConnection, actorId: number, spaceId: number, declared: boolean): Promise<void> {
+  const status = ((await row(conn, spaceId))?.status ?? 'not_started') as PropertyVerificationStatus;
+  if (status === 'submitted' || status === 'verified') return;
+  const v = await ownerView(conn, spaceId);
+  if (v.missing.length) {
+    throw new HttpError(400, `Upload your verification documents first: ${v.missing.map((k) => PROPERTY_DOC_LABELS[k]).join(', ')}.`, 'documents_missing');
+  }
+  if (!declared) throw new HttpError(400, 'Please confirm that all the documents you provided are correct.', 'declaration_required');
+  await sendToTeam(conn, actorId, spaceId);
+}
+
+async function sendToTeam(conn: PoolConnection, actorId: number, spaceId: number): Promise<void> {
+  // The owner declared that all the documents are correct; recorded with the time.
+  await conn.execute(
+    "UPDATE space_verifications SET status = 'submitted', submitted_at = UTC_TIMESTAMP(), declared_at = UTC_TIMESTAMP(), reasons = NULL, review_note = NULL WHERE space_id = ?",
+    [spaceId],
+  );
+  await audit(conn, actorId, 'property_submit', 'space', spaceId, { declaration: true });
+  const [[s]] = await conn.query<RowDataPacket[]>('SELECT name FROM spaces WHERE id = ?', [spaceId]);
+  await notifyAdmins(conn, 'properties.verify', {
+    kind: 'property_submitted',
+    title: 'Documents to verify',
+    body: `The owner of "${s.name}" sent their ID and property documents. Please check them and plan the site visit.`,
+    link: `/admin/properties/${spaceId}`,
+  });
+}
+
+/** The owner opens one of their own current documents (not our site-visit photos). Audited. */
+export async function openOwnerFile(scope: SpaceScope, spaceId: number, fileId: number): Promise<StoredFileInfo> {
+  await scopedSpace(pool as unknown as PoolConnection, scope, spaceId, false);
+  const [rows] = await pool.query<RowDataPacket[]>(
+    "SELECT kind, storage_key, mime_type, size_bytes FROM space_verification_files WHERE id = ? AND space_id = ? AND replaced = 0 AND kind <> 'visit_photo'",
+    [fileId, spaceId],
+  );
+  const f = rows[0];
+  if (!f) throw new HttpError(404, 'File not found', 'file_not_found');
+  await audit(pool, scope.actorId, 'property_doc_view_owner', 'space', spaceId, { file: fileId, kind: f.kind });
+  return { key: f.storage_key, mimeType: f.mime_type, sizeBytes: Number(f.size_bytes) };
 }
 
 // ---------------------------------------------------------------- admin (properties.verify)
@@ -227,6 +273,7 @@ async function toAdmin(r: RowDataPacket): Promise<AdminPropertyVerification> {
     checklist: json<PropertyChecklistItem[]>(r.checklist, []),
     visit: { date: r.visit_date ? (r.visit_date instanceof Date ? r.visit_date.toISOString().slice(0, 10) : String(r.visit_date).slice(0, 10)) : null, by: r.visit_by ?? null, notes: r.visit_notes ?? null },
     verifiedBy: r.verified_by_name ?? null,
+    declaredAt: r.declared_at ? (r.declared_at as Date).toISOString() : null,
   };
 }
 
@@ -302,7 +349,10 @@ export async function decide(adminId: number, spaceId: number, body: { decision:
     if (r?.status !== 'submitted') throw new HttpError(409, 'The owner has not sent the documents yet (or they were already decided).', 'not_submitted');
     if (body.decision === 'verify') {
       const ticked = new Set(json<string[]>(r.checklist, []));
-      const unticked = PROPERTY_CHECKLIST.filter((c) => !ticked.has(c));
+      // The walkthrough video is optional: its checklist item only counts when a video was uploaded.
+      const [[vid]] = await conn.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM space_verification_files WHERE space_id = ? AND kind = 'walkthrough' AND replaced = 0", [spaceId]);
+      const required = PROPERTY_CHECKLIST.filter((c) => c !== 'video_matches_photos' || Number(vid?.n) > 0);
+      const unticked = required.filter((c) => !ticked.has(c));
       if (unticked.length || !r.visit_date) throw new HttpError(400, 'Tick every checklist item and record the site visit first.', 'checklist_incomplete');
       await conn.execute(
         "UPDATE space_verifications SET status = 'verified', verified_by = ?, verified_at = UTC_TIMESTAMP(), deadline_at = NULL, reasons = NULL, review_note = NULL WHERE space_id = ?",

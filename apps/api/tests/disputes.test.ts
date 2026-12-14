@@ -24,7 +24,7 @@ async function booking(opts: { startsInMinutes?: number; owner?: { id: number; a
   const spaceId = opts.spaceId ?? (await createSpace(ctx, owner.id, { name: 'Dispute Space' })).id;
   const renter = await createUser(ctx);
   await ctx.db.execute("UPDATE users SET name = 'Neha Customer' WHERE id = ?", [renter.id]);
-  const held = await post(ctx, '/api/bookings/hold', { spaceId, startsAt: istIso(futureDate(day++), '10:00'), durationMinutes: 60 }, renter.auth);
+  const held = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId, startsAt: istIso(futureDate(day++), '10:00'), durationMinutes: 60 }, renter.auth);
   assert.equal(held.status, 201, JSON.stringify(held.body));
   assert.equal((await post(ctx, '/api/payments/simulate', { bookingId: held.body.id }, renter.auth)).status, 200);
   const mins = opts.startsInMinutes ?? 5;

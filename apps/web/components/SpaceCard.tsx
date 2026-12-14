@@ -16,7 +16,7 @@ export function SpaceCard({ space }: { space: SpaceSummary }) {
         )}
         <span className="photo-shade" aria-hidden />
         <span className="type-pill">
-          {SPACE_TYPE_LABELS[space.spaceType]}
+          {SPACE_TYPE_LABELS[space.spaceType]}{space.activities.length > 1 ? ` +${space.activities.length - 1}` : ''}
         </span>
         <span className="price-tag">
           {space.fromPricePerHourPaise < space.pricePerHourPaise ? <small>from </small> : null}
@@ -27,7 +27,7 @@ export function SpaceCard({ space }: { space: SpaceSummary }) {
       <div className="body">
         <p className="title">{space.name}{space.verifiedSpace && <span className="verified-badge" title="Owner and property checked by Elite Spaces">✔ Verified</span>}</p>
         <div className="row" style={{ gap: 8 }}>
-          <span className="faint">{space.locality}, {space.city}</span>
+          <span className="faint">{space.locality}, {space.city}{space.capacity ? ` · up to ${space.capacity} people` : ''}</span>
           {space.ratingAvg !== null && (
             <span className="rating">
               ★ {space.ratingAvg.toFixed(1)} <span className="faint">({space.ratingCount})</span>

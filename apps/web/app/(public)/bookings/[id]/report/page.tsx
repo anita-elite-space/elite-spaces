@@ -4,6 +4,7 @@ import { DISPUTE_ISSUES, DISPUTE_ISSUE_LABELS, MAX_DISPUTE_PHOTOS, type BookingV
 import { BackButton } from '@/components/BackButton';
 import { api, ApiError, getMe } from '@/lib/api';
 import { istDateTime } from '@/lib/format';
+import PhotoInput from '@/components/PhotoInput';
 
 export const metadata: Metadata = { title: 'Report a problem with the space', robots: { index: false } };
 
@@ -45,7 +46,7 @@ export default async function ReportSpacePage({ params, searchParams }: { params
           </div>
           <div className="field">
             <label htmlFor="photos">Photos of the problem <span className="faint">(1 to {MAX_DISPUTE_PHOTOS}, required)</span></label>
-            <input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple required />
+            <PhotoInput id="photos" name="photos" accept="image/jpeg,image/png,image/webp" capture="environment" multiple required />
             <span className="faint">Only you, the space and our team can see them. We remove hidden location data.</span>
           </div>
           <p className="faint" style={{ margin: 0 }}>

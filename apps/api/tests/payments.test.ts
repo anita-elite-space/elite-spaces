@@ -35,7 +35,7 @@ async function heldBooking(opts: { instant?: boolean; policy?: 'flexible' | 'mod
   await ctx.db.execute('UPDATE spaces SET instant_book = ?, cancellation_policy = ? WHERE id = ?', [opts.instant === false ? 0 : 1, opts.policy ?? 'moderate', space.id]);
   const renter = await createUser(ctx);
   const startsAt = istIso(futureDate(opts.daysAhead ?? day++), '10:00');
-  const held = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt, durationMinutes: 60 }, renter.auth);
+  const held = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt, durationMinutes: 60 }, renter.auth);
   assert.equal(held.status, 201, JSON.stringify(held.body));
   return { owner, space, renter, id: held.body.id as string, startsAt };
 }
@@ -154,7 +154,7 @@ describe('paying for a booking', () => {
     await ctx.db.execute("UPDATE bookings SET status = 'cancelled', cancelled_by = 'system', cancel_reason = 'hold_expired' WHERE public_id = ?", [taken.id]);
     await ctx.db.execute('DELETE s FROM booking_slots s JOIN bookings b ON b.id = s.booking_id WHERE b.public_id = ?', [taken.id]);
     const someoneElse = await createUser(ctx);
-    assert.equal((await post(ctx, '/api/bookings/hold', { spaceId: taken.space.id, startsAt: taken.startsAt, durationMinutes: 60 }, someoneElse.auth)).status, 201);
+    assert.equal((await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: taken.space.id, startsAt: taken.startsAt, durationMinutes: 60 }, someoneElse.auth)).status, 201);
     const p2 = gw.pay(order2.body.orderId);
     await webhook({ event: 'payment.captured', payload: { payment: { entity: { id: p2.id, order_id: order2.body.orderId, amount: 60_000, fee: FEE_600, status: 'captured' } } } });
     const view = await booking(taken);
@@ -187,7 +187,7 @@ describe('cancelling and refunds', () => {
     assert.equal(after.refund.status, 'processed');
     const [[p]] = (await ctx.db.query('SELECT razorpay_payment_id FROM payments WHERE booking_id = (SELECT id FROM bookings WHERE public_id = ?)', [b.id])) as any;
     assert.equal((await gw.listRefunds(p.razorpay_payment_id)).length, 1, 'refunded exactly once');
-    assert.equal((await post(ctx, '/api/bookings/hold', { spaceId: b.space.id, startsAt: b.startsAt, durationMinutes: 60 }, (await createUser(ctx)).auth)).status, 201, 'the time is free again');
+    assert.equal((await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: b.space.id, startsAt: b.startsAt, durationMinutes: 60 }, (await createUser(ctx)).auth)).status, 201, 'the time is free again');
   });
 
   test('too late for any refund: the booking can still be cancelled, with nothing back', async () => {

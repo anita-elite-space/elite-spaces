@@ -1,5 +1,19 @@
 export const BOOKING_STATUSES = ['held', 'awaiting_owner', 'confirmed', 'completed', 'cancelled', 'refunded', 'no_show'] as const;
-export const SPACE_TYPES = ['dance', 'music', 'podcast', 'photo', 'fitness', 'workshop', 'other'] as const;
+export const SPACE_TYPES = ['dance', 'music', 'podcast', 'photo', 'fitness', 'workshop', 'events', 'other'] as const;
+/** Space size limits (owner form): floor area in sq ft and how many people it seats. */
+export const MIN_AREA_SQFT = 50;
+export const MAX_AREA_SQFT = 100_000;
+export const MAX_SPACE_CAPACITY = 5_000;
+/** "Key and entry" note: how customers get in. Shown only on confirmed bookings; no contact details allowed. */
+export const ACCESS_NOTE_MAX = 500;
+/** Tap-to-fill suggestions for the "Key and entry" note (the owner can edit them). */
+export const ACCESS_NOTE_SUGGESTIONS = [
+  'Collect the key from the security guard at the main gate. Show your booking code.',
+  'The key is at the reception desk. Show your booking code.',
+  'Our caretaker opens the space 10 minutes before your booking and locks it after.',
+  'The key is with the shop next door. Show your booking code.',
+  'Please return the key to the same place when you leave.',
+] as const;
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export const LANGUAGES = ['en', 'hi', 'mr'] as const;
 /** Days between asking to delete an account and the data being removed. Signing in during this time cancels it. */
@@ -266,3 +280,25 @@ export const PROPERTY_DOC_RETENTION_DAYS = 90;
 export const WALKTHROUGH_MIN_SECONDS = 30;
 export const WALKTHROUGH_MAX_SECONDS = 90;
 export const MAX_DOC_BYTES = 10 * 1024 * 1024;
+
+// ---------------------------------------------------------------- damage claims (owner -> Elite Spaces -> customer)
+export const DAMAGE_STATUSES = ['with_team', 'with_customer', 'accepted', 'disputed', 'rejected', 'not_liable', 'liable', 'paid'] as const;
+/** Owner reports within 24 h of the booking end; customer replies within 48 h of our forwarding (decisions 2026-12-12). */
+export const DAMAGE_REPORT_HOURS = 24;
+export const DAMAGE_REPLY_HOURS = 48;
+export const MAX_DAMAGE_CLAIM_PAISE = 2_500_000; // Rs 25,000
+export const MIN_DAMAGE_CLAIM_PAISE = 10_000; // Rs 100
+export const MAX_DAMAGE_PHOTOS = 5;
+export const MAX_CHECKIN_PHOTOS = 5;
+/** Customers can add check-in photos during the first 30 minutes of the booking (and 15 minutes before). */
+export const CHECKIN_WINDOW_AFTER_MINUTES = 30;
+/** 2 liable claims in 90 days flag a customer; 3 rejected claims in 90 days flag an owner. */
+export const DAMAGE_CUSTOMER_FLAG_LIMIT = 2;
+export const DAMAGE_OWNER_FLAG_LIMIT = 3;
+export const DAMAGE_FLAG_DAYS = 90;
+
+// ---------------------------------------------------------------- refundable security deposit
+/** Rs 1,000 by default; admins can set 0 to Rs 50,000 per space. Refunded 48 h after the end when no damage is reported. */
+export const DEFAULT_DEPOSIT_PAISE = 100_000;
+export const MAX_DEPOSIT_PAISE = 5_000_000;
+export const DEPOSIT_RELEASE_HOURS = 48;

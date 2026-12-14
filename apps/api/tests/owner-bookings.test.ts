@@ -31,7 +31,7 @@ async function newOwner(name = 'Studio Owner') {
 async function request(spaceId: number, daysAhead: number, hhmm: string, respondInMinutes = 600) {
   const renter = await createUser(ctx, 'renter');
   await ctx.db.execute("UPDATE users SET name = 'Asha Customer' WHERE id = ?", [renter.id]);
-  const held = await post(ctx, '/api/bookings/hold', { spaceId, startsAt: istIso(futureDate(daysAhead), hhmm), durationMinutes: 60 }, renter.auth);
+  const held = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId, startsAt: istIso(futureDate(daysAhead), hhmm), durationMinutes: 60 }, renter.auth);
   assert.equal(held.status, 201, JSON.stringify(held.body));
   await ctx.db.execute(
     "UPDATE bookings SET status = 'awaiting_owner', hold_expires_at = NULL, owner_respond_by = UTC_TIMESTAMP() + INTERVAL ? MINUTE WHERE public_id = ?",
@@ -93,7 +93,7 @@ describe('booking requests', () => {
 
     // The slot can be booked again.
     const again = await createUser(ctx, 'renter');
-    assert.equal((await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: r.startsAt, durationMinutes: 60 }, again.auth)).status, 201);
+    assert.equal((await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: r.startsAt, durationMinutes: 60 }, again.auth)).status, 201);
 
     const cancelled = await get(ctx, '/api/owner/booking-list?tab=cancelled', owner.auth);
     assert.ok(cancelled.body.items.some((b: { id: string }) => b.id === r.id));

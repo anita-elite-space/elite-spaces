@@ -39,6 +39,23 @@ describe('GET /api/spaces (search)', () => {
     assert.deepEqual(names((await get(ctx, '/api/spaces?minPricePaise=70000')).body), ['Podcast Kothrud']);
   });
 
+  test('filters by number of guests (seating capacity)', async () => {
+    await ctx.db.execute('UPDATE spaces SET capacity = 150 WHERE id = ?', [dance.id]);
+    await ctx.db.execute('UPDATE spaces SET capacity = NULL WHERE id = ?', [podcast.id]);
+    try {
+      assert.deepEqual(names((await get(ctx, '/api/spaces?guests=100')).body), ['Dance Baner']);
+      assert.deepEqual(names((await get(ctx, '/api/spaces?guests=150')).body), ['Dance Baner'], 'exactly the capacity fits');
+      assert.deepEqual(names((await get(ctx, '/api/spaces?guests=200')).body), []);
+      assert.deepEqual(names((await get(ctx, '/api/spaces?guests=10')).body), ['Dance Baner'], 'no seating set = left out');
+      assert.deepEqual(names((await get(ctx, '/api/spaces')).body), ['Dance Baner', 'Podcast Kothrud'], 'no guest filter = all');
+      assert.equal((await get(ctx, '/api/spaces?guests=0')).status, 400);
+      assert.equal((await get(ctx, '/api/spaces?guests=abc')).status, 400);
+      assert.equal((await get(ctx, '/api/spaces?guests=99999')).status, 400);
+    } finally {
+      await ctx.db.execute('UPDATE spaces SET capacity = 30 WHERE id IN (?, ?)', [dance.id, podcast.id]);
+    }
+  });
+
   test('filters by opening hours for a date and time', async () => {
     const date = futureDate(5);
     // 19:00-20:00: the podcast studio closes at 18:00
@@ -48,7 +65,7 @@ describe('GET /api/spaces (search)', () => {
 
   test('hides a space that is booked at the requested time', async () => {
     const date = futureDate(6);
-    const hold = await post(ctx, '/api/bookings/hold', { spaceId: dance.id, startsAt: istIso(date, '10:00'), durationMinutes: 60 }, renter.auth);
+    const hold = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: dance.id, startsAt: istIso(date, '10:00'), durationMinutes: 60 }, renter.auth);
     assert.equal(hold.status, 201);
     const res = await get(ctx, `/api/spaces?date=${date}&startTime=10:30&endTime=11:30`);
     assert.deepEqual(names(res.body), ['Podcast Kothrud']);
@@ -101,7 +118,7 @@ describe('GET /api/spaces/:id/availability', () => {
 
   test('booked slots and owner blocks are unavailable', async () => {
     const date = futureDate(11);
-    const hold = await post(ctx, '/api/bookings/hold', { spaceId: podcast.id, startsAt: istIso(date, '10:00'), durationMinutes: 60 }, renter.auth);
+    const hold = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: podcast.id, startsAt: istIso(date, '10:00'), durationMinutes: 60 }, renter.auth);
     assert.equal(hold.status, 201);
     await ctx.db.execute('INSERT INTO availability_blocks (space_id, starts_at, ends_at) VALUES (?, ?, ?)', [
       podcast.id, new Date(istIso(date, '15:00')), new Date(istIso(date, '16:00')),

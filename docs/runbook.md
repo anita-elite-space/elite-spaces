@@ -19,6 +19,22 @@
   once. Portfolio videos are watermarked in a background queue inside the API; if the API restarts, unfinished
   videos are picked up again on start. A video that cannot be processed is marked "failed" and the talent can retry.
 
+## Virus / safety check on uploads (ClamAV)
+Every uploaded file (photos, documents, videos) is checked by ClamAV before anything else happens. Infected files are
+deleted at once and the user sees "This file failed our safety check". If the scanner is down, uploads are refused
+(error `scan_unavailable`), never let through. The API refuses to start in production without `CLAMAV_HOST`.
+1. On the Lightsail server (Ubuntu), once:
+   `sudo apt install -y clamav clamav-daemon` then `sudo systemctl stop clamav-freshclam && sudo freshclam && sudo systemctl start clamav-freshclam`
+   (freshclam keeps the virus list up to date by itself).
+2. Edit `/etc/clamav/clamd.conf`: set `TCPSocket 3310`, `TCPAddr 127.0.0.1` (only this server can use it) and
+   `StreamMaxLength 160M` (videos are up to 150 MB). Then `sudo systemctl enable --now clamav-daemon`.
+   ClamAV needs about 1.5 GB of memory: use a Lightsail plan with at least 2 GB, or add a swap file.
+3. In the server's `.env`: `CLAMAV_HOST=127.0.0.1` and `CLAMAV_PORT=3310`, then `pm2 reload elite-api`.
+4. Test: upload a normal photo (works); `journalctl -u clamav-daemon` shows the scans.
+- Development: leave `CLAMAV_HOST` empty and files are not scanned (a warning is printed once).
+- Photos are also made smaller in the browser before upload (longest side 1280 px, JPEG) and space photos are stored at
+  1280 px. ID documents and talent portfolio photos are not shrunk in the browser.
+
 ## Account deletion
 - People delete their account from `/account` → Delete my account. It is hidden and signed out at once; the hourly
   job removes personal data and uploaded files 14 days later. Signing in before then cancels it.

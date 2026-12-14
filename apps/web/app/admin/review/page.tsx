@@ -33,7 +33,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
               <div className="stack" style={{ gap: 2, flex: 1, minWidth: 200 }}>
                 <Link href={`/admin/studios/${s.id}`} className="strong-link">{s.name}</Link>
                 <span className="faint">
-                  {SPACE_TYPE_LABELS[s.spaceType]} · {s.locality} · {rupees(s.pricePerHourPaise)}/hr
+                  {s.activities.map((a) => SPACE_TYPE_LABELS[a]).join(', ')} · {s.capacity ? `${s.capacity} people · ` : ''}{s.locality} · {rupees(s.pricePerHourPaise)}/hr
                 </span>
                 <span className="faint">Owner: {s.owner.name ?? 'No name'} · {s.owner.phone} · updated {istDateTime(s.updatedAt)}</span>
               </div>

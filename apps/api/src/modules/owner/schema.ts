@@ -14,6 +14,10 @@ import {
   MIN_PRICE_PER_HOUR_PAISE,
   SLOT_MINUTES,
   SPACE_TYPES,
+  ACCESS_NOTE_MAX,
+  MAX_AREA_SQFT,
+  MAX_SPACE_CAPACITY,
+  MIN_AREA_SQFT,
   OWNER_BOOKING_TABS,
 } from '@elite/shared';
 import { hhmmToMinutes } from '../../utils/time';
@@ -26,7 +30,14 @@ export const onboardSchema = z.object({ name: text(2, 120) }).strict();
 const spaceFields = {
   name: text(3, 160),
   description: text(0, 5000).nullable(),
+  /** "Key and entry": how customers get in (no contact details; checked in the service). */
+  accessNote: text(0, ACCESS_NOTE_MAX).nullable(),
+  /** Main activity. Optional when activities is sent (then it is the first activity). */
   spaceType: z.enum(SPACE_TYPES),
+  /** Every activity the space suits (tick boxes), at least one. */
+  activities: z.array(z.enum(SPACE_TYPES)).min(1, 'Tick at least one activity').max(SPACE_TYPES.length).transform((a) => [...new Set(a)]),
+  areaSqft: z.number().int().min(MIN_AREA_SQFT, `The area must be at least ${MIN_AREA_SQFT} sq ft`).max(MAX_AREA_SQFT).nullable(),
+  capacity: z.number().int().min(1, 'Seats at least 1 person').max(MAX_SPACE_CAPACITY).nullable(),
   city: z.enum(CITIES),
   locality: text(2, 120),
   address: text(5, 255),
@@ -43,8 +54,13 @@ const spaceFields = {
 export const spaceCreateSchema = z
   .object({
     ...spaceFields,
+    spaceType: spaceFields.spaceType.optional(),
+    activities: spaceFields.activities.optional(),
+    areaSqft: spaceFields.areaSqft.default(null),
+    capacity: spaceFields.capacity.default(null),
     city: spaceFields.city.default('Pune'),
     description: spaceFields.description.default(null),
+    accessNote: spaceFields.accessNote.default(null),
     lat: spaceFields.lat.default(null),
     lng: spaceFields.lng.default(null),
     minBookingMinutes: spaceFields.minBookingMinutes.default(60),
@@ -60,13 +76,13 @@ export const spaceUpdateSchema = z
   .strict()
   .refine((o) => Object.keys(o).length > 0, 'Nothing to update');
 
-/** Owners never send a price or the cancellation policy: Elite Spaces sets both (admins only). */
+/** Owners never send a price, the cancellation policy or the shortest booking: Elite Spaces sets them (admins only; new spaces start at 1 hour). */
 /** acceptTerms: the owner ticked "I accept the space owner terms" in Details (recorded with OWNER_TERMS_VERSION). */
 const acceptTerms = z.literal(true).optional();
-export const ownerSpaceCreateSchema = spaceCreateSchema.omit({ pricePerHourPaise: true, cancellationPolicy: true }).extend({ acceptTerms });
+export const ownerSpaceCreateSchema = spaceCreateSchema.omit({ pricePerHourPaise: true, cancellationPolicy: true, minBookingMinutes: true }).extend({ acceptTerms });
 export const ownerSpaceUpdateSchema = z
   .object(spaceFields)
-  .omit({ pricePerHourPaise: true, cancellationPolicy: true })
+  .omit({ pricePerHourPaise: true, cancellationPolicy: true, minBookingMinutes: true })
   .extend({ acceptTerms })
   .partial()
   .strict()
@@ -136,6 +152,8 @@ export const submitSchema = z
     note: text(1, REVIEW_NOTE_MAX).optional(),
     /** The owner accepts the Cleaning & readiness terms (OWNER_TERMS_VERSION). */
     acceptTerms: z.literal(true).optional(),
+    /** "I agree that all the documents I provided are correct" (verification documents go with the space). */
+    declaration: z.literal(true).optional(),
   })
   .strict();
 /** Owner asks to close a space for good. */

@@ -11,6 +11,10 @@ import multer from 'multer';
 import sharp from 'sharp';
 import ffmpegPath from 'ffmpeg-static';
 import { HttpError } from '../middleware/error';
+import { scanFile } from '../integrations/virusScan';
+
+// Do not keep input files open between calls: on Windows an open file cannot be deleted, so temp files would stay.
+sharp.cache(false);
 
 const TMP_DIR = path.join(os.tmpdir(), 'elite-uploads');
 fs.mkdirSync(TMP_DIR, { recursive: true });
@@ -32,7 +36,13 @@ export function receiveFiles(fields: { name: string; maxCount?: number }[], maxB
 
   return (req: Request, res: Response, next: NextFunction) => {
     upload(req, res, (err: unknown) => {
-      if (!err) return next();
+      if (!err) {
+        scanUploads(req.files as UploadedFiles).then(() => next(), (e: unknown) => {
+          cleanupUploads(req.files as UploadedFiles);
+          next(e);
+        });
+        return;
+      }
       cleanupUploads(req.files as UploadedFiles);
       if (err instanceof multer.MulterError) {
         if (err.code === 'LIMIT_FILE_SIZE') {
@@ -43,6 +53,25 @@ export function receiveFiles(fields: { name: string; maxCount?: number }[], maxB
       next(err);
     });
   };
+}
+
+/** Virus / safety check of every received file. Infected → 400; scanner down → 503 (never let files through). */
+async function scanUploads(files?: UploadedFiles) {
+  if (!files) return;
+  for (const f of Object.values(files).flat()) {
+    if (!f?.path) continue;
+    let result;
+    try {
+      result = await scanFile(f.path);
+    } catch (e) {
+      console.error('[virus-scan] scanner unavailable:', (e as Error).message);
+      throw new HttpError(503, 'We could not check this file for safety right now. Please try again in a few minutes.', 'scan_unavailable');
+    }
+    if (!result.clean) {
+      console.warn(`[virus-scan] blocked an upload (${result.signature})`);
+      throw new HttpError(400, 'This file failed our safety check and was not uploaded. Please choose a different file.', 'infected_file');
+    }
+  }
 }
 
 export function cleanupUploads(files?: UploadedFiles | Express.Multer.File[]) {
@@ -95,6 +124,25 @@ export async function cleanImage(filePath: string, maxSide = 2000): Promise<stri
       .rotate()
       .resize({ width: maxSide, height: maxSide, fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 85, mozjpeg: true })
+      .toFile(out);
+  } catch {
+    await fsp.rm(out, { force: true });
+    throw new HttpError(400, 'This image could not be read. Please upload a JPG or PNG photo.', 'bad_image');
+  }
+  return out;
+}
+
+/**
+ * Like cleanImage, but writes WebP (about a third smaller than JPEG at the same look). Used for space photos and
+ * their card-size thumbnails. Metadata (EXIF, GPS) is dropped. Returns the path of the new temp file.
+ */
+export async function webpImage(filePath: string, maxSide: number, quality: number): Promise<string> {
+  const out = path.join(TMP_DIR, `${crypto.randomUUID()}.webp`);
+  try {
+    await sharp(filePath, { failOn: 'error' })
+      .rotate()
+      .resize({ width: maxSide, height: maxSide, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality })
       .toFile(out);
   } catch {
     await fsp.rm(out, { force: true });

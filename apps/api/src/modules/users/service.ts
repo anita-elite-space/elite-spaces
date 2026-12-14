@@ -14,6 +14,7 @@ import { phoneFingerprint } from '../../utils/phoneHash';
 import type { ProfileUpdateBody } from './schema';
 import { purgeUserDisputes } from '../disputes/service';
 import { purgeOwnerFiles } from '../propertyVerification/service';
+import { purgeUserDamage } from '../damageClaims/service';
 
 export interface Me {
   id: number;
@@ -238,6 +239,7 @@ async function purgeOne(conn: PoolConnection, userId: number): Promise<string[]>
   );
   keys.push(...(await purgeUserDisputes(conn, userId)));
   keys.push(...(await purgeOwnerFiles(conn, userId)));
+  keys.push(...(await purgeUserDamage(conn, userId)));
   await audit(conn, null, 'account_deleted', 'user', userId, { talentProfiles: talent.length, files: keys.length });
   return keys;
 }

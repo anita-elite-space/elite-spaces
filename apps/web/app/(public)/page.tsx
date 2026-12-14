@@ -16,6 +16,7 @@ const ACTIVITY_TEXT: Record<string, string> = {
   photo: 'Backdrops, lights and cycloramas',
   fitness: 'Yoga, HIIT and personal training',
   workshop: 'Rooms for classes and meetups',
+  events: 'Halls for weddings, birthdays and parties',
 };
 
 const CITY_CARDS = [{ city: 'Pune', text: 'Where Elite Spaces began', tone: 'city-pune' }];

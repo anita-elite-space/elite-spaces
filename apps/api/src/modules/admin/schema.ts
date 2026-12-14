@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ADMIN_PERMISSIONS, PRICE_SLOTS, REVIEW_NOTE_MAX, SEND_BACK_REASONS, SPACE_STATUSES } from '@elite/shared';
+import { ADMIN_PERMISSIONS, MAX_DEPOSIT_PAISE, PRICE_SLOTS, REVIEW_NOTE_MAX, SEND_BACK_REASONS, SPACE_STATUSES } from '@elite/shared';
 import { phoneSchema } from '../auth/schema';
 import { spaceCreateSchema } from '../owner/schema';
 
@@ -10,6 +10,8 @@ export const customerPricesSchema = z
       .array(z.object({ slot: z.enum(PRICE_SLOTS), pricePaise: z.number().int().min(10_000).max(10_000_000) }).strict())
       .max(PRICE_SLOTS.length)
       .refine((p) => new Set(p.map((x) => x.slot)).size === p.length, { message: 'Each slot can be given once' }),
+    /** Refundable deposit for this space (0 = none). */
+    depositPaise: z.number().int().min(0).max(MAX_DEPOSIT_PAISE).optional(),
   })
   .strict();
 export type CustomerPricesBody = z.infer<typeof customerPricesSchema>;

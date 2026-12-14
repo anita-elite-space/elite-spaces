@@ -1,6 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSpace, createUser, futureDate, get, istIso, post, send, setOwnerRates, startTestApp, testJpeg, uploadSpacePhotos, type TestContext, markPropertyVerified } from './helpers';
+import { createSpace, createUser, futureDate, get, istIso, post, send, setOwnerRates, startTestApp, testJpeg, uploadSpacePhotos, type TestContext, markPropertyVerified, sendForReview } from './helpers';
 
 let ctx: TestContext;
 let admin: Awaited<ReturnType<typeof createUser>>;
@@ -19,6 +19,9 @@ const validSpace = {
   name: 'Demo Groove Studio',
   description: 'Sprung wooden floor, full-length mirrors.',
   spaceType: 'dance',
+  areaSqft: 900,
+  capacity: 25,
+  accessNote: 'Collect the key from the security guard at the main gate.',
   locality: 'Aundh',
   address: '12 Demo Road, Aundh, Pune',
   lat: 18.558,
@@ -42,9 +45,97 @@ async function submittedSpace(auth: Record<string, string>, overrides: Record<st
   assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }, auth)).status, 200);
   assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, auth, [await testJpeg()])).status, 201);
   assert.equal((await setOwnerRates(ctx, id, auth)).status, 200);
-  assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, auth)).status, 200);
+  assert.equal((await sendForReview(ctx, id, { acceptTerms: true }, auth)).status, 200);
   return id as number;
 }
+
+describe('activities, area and seating', () => {
+  test('several activities (incl. events hall), area and capacity; search finds the space under each activity', async () => {
+    const owner = await newOwner();
+    const { spaceType: _main, ...rest } = validSpace;
+    assert.equal((await post(ctx, '/api/owner/spaces', { ...rest, activities: [] }, owner.auth)).status, 400, 'at least one activity');
+    assert.equal((await post(ctx, '/api/owner/spaces', { ...rest, activities: ['dance', 'disco'] }, owner.auth)).status, 400);
+    assert.equal((await post(ctx, '/api/owner/spaces', { ...rest, activities: ['dance'], capacity: 0 }, owner.auth)).status, 400);
+    assert.equal((await post(ctx, '/api/owner/spaces', { ...rest, activities: ['dance'], areaSqft: 10 }, owner.auth)).status, 400);
+
+    const created = await post(ctx, '/api/owner/spaces', { ...rest, name: 'Multi Hall', activities: ['events', 'dance', 'events'], areaSqft: 2500, capacity: 150 }, owner.auth);
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const id = created.body.id;
+    let mine = (await get(ctx, `/api/owner/spaces/${id}`, owner.auth)).body;
+    assert.equal(mine.spaceType, 'events', 'first ticked is the main activity');
+    assert.deepEqual(mine.activities, ['events', 'dance'], 'duplicates removed');
+    assert.deepEqual([mine.areaSqft, mine.capacity], [2500, 150]);
+
+    // Unticking the main activity moves it to the next one.
+    assert.equal((await send(ctx, 'PATCH', `/api/owner/spaces/${id}`, { activities: ['dance', 'workshop'] }, owner.auth)).status, 200);
+    mine = (await get(ctx, `/api/owner/spaces/${id}`, owner.auth)).body;
+    assert.equal(mine.spaceType, 'dance');
+    assert.deepEqual(mine.activities, ['dance', 'workshop']);
+
+    // Live: found when searching for any of its activities.
+    await ctx.db.execute("UPDATE spaces SET status = 'verified', price_per_hour_paise = 100000 WHERE id = ?", [id]);
+    const found = async (type: string) => (await get(ctx, `/api/spaces?type=${type}&pageSize=50`)).body.items.some((s: { id: number }) => s.id === id);
+    assert.equal(await found('dance'), true);
+    assert.equal(await found('workshop'), true);
+    assert.equal(await found('events'), false);
+    const card = (await get(ctx, '/api/spaces?type=workshop&pageSize=50')).body.items.find((s: { id: number }) => s.id === id);
+    assert.deepEqual([card.areaSqft, card.capacity], [2500, 150]);
+  });
+
+  test('area and seating are needed before Send for review', async () => {
+    const owner = await newOwner();
+    const { areaSqft: _a, capacity: _c, ...noSize } = validSpace;
+    const created = await post(ctx, '/api/owner/spaces', noSize, owner.auth);
+    assert.equal(created.status, 201);
+    const id = created.body.id;
+    await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }, owner.auth);
+    await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, owner.auth, [await testJpeg()]);
+    await setOwnerRates(ctx, id, owner.auth);
+    const res = await sendForReview(ctx, id, { acceptTerms: true }, owner.auth);
+    assert.equal(res.body.error, 'listing_incomplete');
+    assert.match(res.body.message, /sq ft/);
+    assert.equal((await send(ctx, 'PATCH', `/api/owner/spaces/${id}`, { areaSqft: 600, capacity: 20 }, owner.auth)).status, 200);
+    assert.equal((await sendForReview(ctx, id, { acceptTerms: true }, owner.auth)).status, 200);
+  });
+});
+
+describe('key and entry note', () => {
+  test('no contact details; needed for review; customers see it only on a confirmed booking until it ends', async () => {
+    const owner = await newOwner();
+    const { accessNote: _note, ...noNote } = validSpace;
+    for (const bad of ['Call Ramesh on 98765 43210 for the key', 'WhatsApp me when you reach', 'Email keys@studio.com']) {
+      const res = await post(ctx, '/api/owner/spaces', { ...validSpace, accessNote: bad }, owner.auth);
+      assert.equal(res.body.error, 'contact_info', bad);
+    }
+
+    // Needed before Send for review.
+    const created = await post(ctx, '/api/owner/spaces', noNote, owner.auth);
+    assert.equal(created.status, 201);
+    const id = created.body.id;
+    await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }, owner.auth);
+    await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, owner.auth, [await testJpeg()]);
+    await setOwnerRates(ctx, id, owner.auth);
+    const blocked = await sendForReview(ctx, id, { acceptTerms: true }, owner.auth);
+    assert.equal(blocked.body.error, 'listing_incomplete');
+    assert.match(blocked.body.message, /Key and entry/);
+    assert.equal((await send(ctx, 'PATCH', `/api/owner/spaces/${id}`, { accessNote: 'Ask Ramesh at the gate.' }, owner.auth)).body.error, undefined);
+    assert.equal((await send(ctx, 'PATCH', `/api/owner/spaces/${id}`, { accessNote: 'Ping me on insta' }, owner.auth)).body.error, 'contact_info');
+    assert.equal((await get(ctx, `/api/owner/spaces/${id}`, owner.auth)).body.accessNote, 'Ask Ramesh at the gate.');
+
+    // Never on the public page; on the customer's booking only while confirmed and not over.
+    await ctx.db.execute("UPDATE spaces SET status = 'verified', price_per_hour_paise = 60000 WHERE id = ?", [id]);
+    const [[slugRow]] = (await ctx.db.query('SELECT slug FROM spaces WHERE id = ?', [id])) as any;
+    assert.ok(!JSON.stringify((await get(ctx, `/api/spaces/${slugRow.slug}`)).body).includes('Ramesh'), 'not public');
+    const renter = await createUser(ctx, 'renter');
+    const held = await post(ctx, '/api/bookings/hold', { spaceId: id, startsAt: istIso(futureDate(3), '10:00'), durationMinutes: 60, acceptDamageTerms: true }, renter.auth);
+    assert.equal(held.status, 201, JSON.stringify(held.body));
+    assert.equal(held.body.accessNote, null, 'not while only held');
+    await ctx.db.execute("UPDATE bookings SET status = 'confirmed' WHERE public_id = ?", [held.body.id]);
+    assert.equal((await get(ctx, `/api/bookings/${held.body.id}`, renter.auth)).body.accessNote, 'Ask Ramesh at the gate.');
+    await ctx.db.execute("UPDATE bookings SET status = 'cancelled' WHERE public_id = ?", [held.body.id]);
+    assert.equal((await get(ctx, `/api/bookings/${held.body.id}`, renter.auth)).body.accessNote, null, 'not after cancelling');
+  });
+});
 
 describe('becoming an owner', () => {
   test('a renter onboards and gets a token with the owner role', async () => {
@@ -84,6 +175,7 @@ describe('owner listings', () => {
     const bad = [
       { ...validSpace, pricePerHourPaise: 55_000 }, // owners never set the price (Elite Spaces does)
       { ...validSpace, minBookingMinutes: 45 },
+      { ...validSpace, minBookingMinutes: 120 }, // owners never set the shortest booking (Elite Spaces does)
       { ...validSpace, spaceType: 'spaceship' },
       { ...validSpace, status: 'verified' }, // owners cannot set status
       { ...validSpace, name: '' },
@@ -144,13 +236,13 @@ describe('owner listings', () => {
   test('submit requires a complete listing and only works from draft', async () => {
     const owner = await newOwner();
     const { body: space } = await post(ctx, '/api/owner/spaces', { ...validSpace, description: null }, owner.auth);
-    const res = await post(ctx, `/api/owner/spaces/${space.id}/submit`, { acceptTerms: true }, owner.auth);
+    const res = await sendForReview(ctx, space.id, { acceptTerms: true }, owner.auth);
     assert.equal(res.status, 400);
     assert.equal(res.body.error, 'listing_incomplete');
     assert.match(res.body.message, /description.*photo.*opening hours/);
 
     const id = await submittedSpace(owner.auth);
-    const again = await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth);
+    const again = await sendForReview(ctx, id, { acceptTerms: true }, owner.auth);
     assert.equal(again.status, 409);
   });
 });
@@ -183,7 +275,7 @@ describe('admin review', () => {
 
     await markPropertyVerified(ctx, id);
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, admin.auth)).status, 409, 'cannot verify a draft');
-    const resubmitted = await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth);
+    const resubmitted = await sendForReview(ctx, id, { acceptTerms: true }, owner.auth);
     assert.equal(resubmitted.body.reviewNote, null);
 
     // Elite Spaces sets the price before the studio can go live.
@@ -218,7 +310,7 @@ describe('admin review', () => {
 
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/suspend`, { reason: 'Complaint under review' }, admin.auth)).status, 200);
     assert.equal((await get(ctx, `/api/spaces/${id}`)).status, 404);
-    const hold = await post(ctx, '/api/bookings/hold', { spaceId: id, startsAt: istIso(futureDate(3), '10:00'), durationMinutes: 60 }, renter.auth);
+    const hold = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: id, startsAt: istIso(futureDate(3), '10:00'), durationMinutes: 60 }, renter.auth);
     assert.equal(hold.status, 404);
 
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/unsuspend`, {}, admin.auth)).status, 200);
@@ -232,7 +324,7 @@ describe('owner blocks and calendar', () => {
     const space = await createSpace(ctx, owner.id);
     const renter = await createUser(ctx, 'renter');
     const date = futureDate(4);
-    const held = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(date, '10:00'), durationMinutes: 60 }, renter.auth);
+    const held = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: istIso(date, '10:00'), durationMinutes: 60 }, renter.auth);
     assert.equal(held.status, 201);
 
     const url = `/api/owner/spaces/${space.id}/blocks`;
@@ -242,7 +334,7 @@ describe('owner blocks and calendar', () => {
 
     const block = await post(ctx, url, { startsAt: istIso(date, '14:00'), endsAt: istIso(date, '16:00'), reason: 'Maintenance' }, owner.auth);
     assert.equal(block.status, 201);
-    const blocked = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(date, '15:00'), durationMinutes: 60 }, renter.auth);
+    const blocked = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: istIso(date, '15:00'), durationMinutes: 60 }, renter.auth);
     assert.equal(blocked.status, 409);
 
     assert.equal((await post(ctx, url, { startsAt: istIso(date, '18:00'), endsAt: istIso(date, '17:00') }, owner.auth)).status, 400);
@@ -261,7 +353,7 @@ describe('owner blocks and calendar', () => {
     const other = await newOwner('Other');
     assert.equal((await send(ctx, 'DELETE', `${url}/${block.body.id}`, undefined, other.auth)).status, 404);
     assert.equal((await send(ctx, 'DELETE', `${url}/${block.body.id}`, undefined, owner.auth)).status, 204);
-    const after = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(date, '15:00'), durationMinutes: 60 }, renter.auth);
+    const after = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: istIso(date, '15:00'), durationMinutes: 60 }, renter.auth);
     assert.equal(after.status, 201);
   });
 
@@ -273,8 +365,8 @@ describe('owner blocks and calendar', () => {
     const renter = await createUser(ctx, 'renter');
     await ctx.db.execute("UPDATE users SET name = 'Ravi Demo' WHERE id = ?", [renter.id]);
     const date = futureDate(7);
-    const mine = await post(ctx, '/api/bookings/hold', { spaceId: mySpace.id, startsAt: istIso(date, '10:00'), durationMinutes: 60 }, renter.auth);
-    await post(ctx, '/api/bookings/hold', { spaceId: theirSpace.id, startsAt: istIso(date, '10:00'), durationMinutes: 60 }, renter.auth);
+    const mine = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: mySpace.id, startsAt: istIso(date, '10:00'), durationMinutes: 60 }, renter.auth);
+    await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: theirSpace.id, startsAt: istIso(date, '10:00'), durationMinutes: 60 }, renter.auth);
 
     const res = await get(ctx, '/api/owner/bookings', owner.auth);
     assert.equal(res.status, 200);
@@ -299,7 +391,7 @@ describe('owner expected rates', () => {
     assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }, owner.auth)).status, 200);
     assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, owner.auth, [await testJpeg()])).status, 201);
 
-    const blocked = await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth);
+    const blocked = await sendForReview(ctx, id, { acceptTerms: true }, owner.auth);
     assert.equal(blocked.status, 400);
     assert.equal(blocked.body.error, 'rates_missing');
     assert.match(blocked.body.message, /morning, afternoon, evening/);
@@ -329,7 +421,7 @@ describe('owner expected rates', () => {
     assert.equal((await send(ctx, 'PUT', url, { rates, acceptPricingTerms: true }, other.auth)).status, 404);
     assert.equal(saved.body.pricingTermsAccepted, true);
 
-    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth)).status, 200);
+    assert.equal((await sendForReview(ctx, id, { acceptTerms: true }, owner.auth)).status, 200);
     const adminView = await get(ctx, `/api/admin/spaces/${id}`, admin.auth);
     assert.deepEqual(adminView.body.ownerRates, rates);
 
@@ -369,7 +461,7 @@ describe('review conversation between owner and team', () => {
     assert.equal((await post(ctx, `/api/owner/spaces/${id}/notes`, { note: 'My OTP is 123456' }, owner.auth)).body.error, 'sensitive_info');
     const other = await newOwner('Other');
     assert.equal((await post(ctx, `/api/owner/spaces/${id}/notes`, { note: 'hello' }, other.auth)).status, 404);
-    const resent = await post(ctx, `/api/owner/spaces/${id}/submit`, { note: 'New, sharper photos uploaded.', acceptTerms: true }, owner.auth);
+    const resent = await sendForReview(ctx, id, { note: 'New, sharper photos uploaded.', acceptTerms: true }, owner.auth);
     assert.equal(resent.status, 200, JSON.stringify(resent.body));
 
     // Admins are told it was re-sent, with the owner's note.
@@ -421,12 +513,12 @@ describe('space owner terms', () => {
     assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }, owner.auth)).status, 200);
     assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, owner.auth, [await testJpeg()])).status, 201);
     assert.equal((await setOwnerRates(ctx, id, owner.auth)).status, 200);
-    const blocked = await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth);
+    const blocked = await sendForReview(ctx, id, {}, owner.auth);
     assert.equal(blocked.body.error, 'terms_not_accepted');
     const accepted = await send(ctx, 'PATCH', `/api/owner/spaces/${id}`, { acceptTerms: true }, owner.auth);
     assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
     assert.equal(accepted.body.ownerTermsAccepted, true);
-    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, {}, owner.auth)).status, 200);
+    assert.equal((await sendForReview(ctx, id, {}, owner.auth)).status, 200);
     const [[row]] = (await ctx.db.query('SELECT owner_terms_version, owner_terms_accepted_at FROM spaces WHERE id = ?', [id])) as any;
     assert.ok(row.owner_terms_version && row.owner_terms_accepted_at);
     // Accepting while creating works too.

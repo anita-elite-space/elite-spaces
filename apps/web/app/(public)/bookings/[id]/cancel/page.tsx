@@ -51,6 +51,7 @@ export default async function CancelBookingPage({ params, searchParams }: { para
             <div><span>Refund under the rule ({p.refundPercent}%)</span><strong>{rupees(Math.floor((p.amountPaise * p.refundPercent) / 100))}</strong></div>
             {p.refundPercent > 0 && <div><span>Razorpay payment fee (not refundable)</span><strong>− {rupees(Math.min(p.feePaise, Math.floor((p.amountPaise * p.refundPercent) / 100)))}</strong></div>}
             <div className="refund-total"><span>You get back</span><strong>{rupees(p.refundPaise)}</strong></div>
+            {p.depositRefundPaise > 0 && <div><span>Plus your security deposit back (minus its payment fee)</span><strong>{rupees(p.depositRefundPaise)}</strong></div>}
           </div>
           <p className="faint" style={{ margin: 0 }}>{b.status === 'awaiting_owner' ? 'The space has not confirmed yet, so the full amount is refundable (minus the payment fee).' : RULES[p.policy]}</p>
           {p.refundPaise === 0 && <div className="alert alert-warn">Under this space’s rule there is no refund any more. You can still cancel to free the time.</div>}

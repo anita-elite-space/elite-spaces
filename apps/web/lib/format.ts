@@ -25,6 +25,7 @@ export const SPACE_TYPE_LABELS: Record<string, string> = {
   photo: 'Photo',
   fitness: 'Fitness',
   workshop: 'Workshop',
+  events: 'Events hall',
   other: 'Other',
 };
 
@@ -207,5 +208,12 @@ export const SLOT_LABELS: Record<import('@elite/shared').PriceSlot, { title: str
   weekend: { title: 'Weekend', hint: 'Saturday and Sunday, any time', unit: 'per hour' },
   half_day: { title: 'Half day', hint: '4 hours in one go', unit: 'per half day' },
   full_day: { title: 'Full day', hint: '8 hours in one go', unit: 'per full day' },
+};
+
+
+/** Damage claim statuses (admin wording). */
+export const DAMAGE_STATUS_TEXT: Record<import('@elite/shared').DamageStatus, string> = {
+  with_team: 'To screen', with_customer: 'Waiting for customer', accepted: 'Customer accepted', disputed: 'Customer disputed',
+  rejected: 'Rejected', not_liable: 'Not liable', liable: 'Awaiting payment', paid: 'Settled',
 };
 

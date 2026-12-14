@@ -40,15 +40,19 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
   return (
     <div className="container section stack" style={{ gap: 24 }}>
       <div>
-        <span className={`chip type-${space.spaceType}`} style={{ marginBottom: 10 }}>
-          {SPACE_TYPE_LABELS[space.spaceType]} space
-        </span>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+          {space.activities.map((a) => (
+            <span key={a} className={`chip type-${a}`}>{SPACE_TYPE_LABELS[a]}</span>
+          ))}
+        </div>
         <h1 style={{ marginBottom: 4 }}>{space.name}</h1>
         {space.verifiedSpace && (
           <p className="verified-line"><span className="verified-badge">✔ Verified space</span> Our team checked the owner’s ID and property documents and visited this space.</p>
         )}
         <p className="muted" style={{ margin: 0 }}>
           {space.locality}, {space.city}
+          {space.areaSqft ? ` · ${space.areaSqft.toLocaleString('en-IN')} sq ft` : ''}
+          {space.capacity ? ` · seats up to ${space.capacity} people` : ''}
           {space.ratingAvg !== null && <span className="rating">{` · ★ ${space.ratingAvg.toFixed(1)} (${space.ratingCount} reviews)`}</span>}
         </p>
       </div>
@@ -153,10 +157,12 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
             {rupees(space.fromPricePerHourPaise)} <small>/ hour</small>
           </div>
           <PriceTable prices={space.prices} basePerHourPaise={space.pricePerHourPaise} />
+          {space.depositPaise > 0 && <p className="faint" style={{ margin: 0 }}>+ {rupees(space.depositPaise)} refundable security deposit, returned 48 hours after your booking if there is no damage.</p>}
           <BookingPicker
             spaceId={space.id}
             pricePerHourPaise={space.pricePerHourPaise}
             prices={space.prices}
+            depositPaise={space.depositPaise}
             minBookingMinutes={space.minBookingMinutes}
             initialDate={istToday(1)}
             signedIn={Boolean(me)}

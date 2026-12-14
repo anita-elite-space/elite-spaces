@@ -36,6 +36,9 @@ const schema = z.object({
   S3_ENDPOINT: z.preprocess(emptyToUndefined, z.string().url().optional()),
   S3_ACCESS_KEY_ID: z.preprocess(emptyToUndefined, z.string().optional()),
   S3_SECRET_ACCESS_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  /** ClamAV daemon (clamd) for the virus check on uploads. Required in production; empty = no scanning (development). */
+  CLAMAV_HOST: z.preprocess(emptyToUndefined, z.string().optional()),
+  CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
 });
 
 export const env = schema
@@ -48,6 +51,9 @@ export const env = schema
     }
     if (e.NODE_ENV === 'production' && e.STORAGE_DRIVER !== 's3') {
       ctx.addIssue({ code: 'custom', message: 'Production must use STORAGE_DRIVER=s3 (Lightsail Object Storage)', path: ['STORAGE_DRIVER'] });
+    }
+    if (e.NODE_ENV === 'production' && !e.CLAMAV_HOST) {
+      ctx.addIssue({ code: 'custom', message: 'Production needs CLAMAV_HOST (virus check on uploads, see docs/runbook.md)', path: ['CLAMAV_HOST'] });
     }
   })
   .parse(process.env);

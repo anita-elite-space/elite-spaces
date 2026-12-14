@@ -60,19 +60,19 @@ describe('customer prices by time slot', () => {
     // Weekday 11:00-13:00 = 1 h morning + 1 h afternoon.
     const renter = await createUser(ctx);
     const weekday = nextDate(false);
-    const a = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(weekday, '11:00'), durationMinutes: 120 }, renter.auth);
+    const a = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: istIso(weekday, '11:00'), durationMinutes: 120 }, renter.auth);
     assert.equal(a.status, 201, JSON.stringify(a.body));
     assert.equal(a.body.amountPaise, 110_000);
     // Weekday 16:30-17:30 = 30 min afternoon + 30 min evening.
-    const b = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(weekday, '16:30'), durationMinutes: 60 }, renter.auth);
+    const b = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: istIso(weekday, '16:30'), durationMinutes: 60 }, renter.auth);
     assert.equal(b.body.amountPaise, 30_000 + 40_000);
     // Weekend: weekend rate all day.
     const weekend = nextDate(true);
-    const c = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(weekend, '10:00'), durationMinutes: 60 }, renter.auth);
+    const c = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: istIso(weekend, '10:00'), durationMinutes: 60 }, renter.auth);
     assert.equal(c.body.amountPaise, 90_000);
     // 4 hours on a weekday: the half-day package (2,000) is cheaper than hourly (2 x 500 + 2 x 600 = 2,200).
     const renter2 = await createUser(ctx);
-    const d = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(weekday, '07:00'), durationMinutes: 240 }, renter2.auth);
+    const d = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: istIso(weekday, '07:00'), durationMinutes: 240 }, renter2.auth);
     assert.equal(d.status, 201, JSON.stringify(d.body));
     assert.equal(d.body.amountPaise, 200_000);
     const [[row]] = (await ctx.db.query('SELECT commission_paise FROM bookings WHERE public_id = ?', [d.body.id])) as any;
@@ -83,7 +83,7 @@ describe('customer prices by time slot', () => {
     const [[base]] = (await ctx.db.query('SELECT price_per_hour_paise AS p FROM spaces WHERE id = ?', [space.id])) as any;
     assert.equal(Number(base.p), 50_000);
     assert.equal((await send(ctx, 'PUT', url, { prices: [{ slot: 'morning', pricePaise: 55_000 }] }, admin.auth)).status, 200);
-    const e = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(weekday, '19:00'), durationMinutes: 60 }, renter2.auth);
+    const e = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: istIso(weekday, '19:00'), durationMinutes: 60 }, renter2.auth);
     assert.equal(e.body.amountPaise, 55_000, 'evening left empty uses the lowest hourly price');
   });
 });

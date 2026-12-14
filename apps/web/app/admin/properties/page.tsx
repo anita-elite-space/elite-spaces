@@ -16,7 +16,7 @@ export default async function PropertyQueuePage({ searchParams }: { searchParams
   return (
     <div className="stack">
       <h1 className="admin-title">Property verification</h1>
-      <p className="muted" style={{ margin: 0 }}>Owners’ ID, ownership documents, electricity bill and walkthrough video, plus a site visit by our team. A space cannot go live until verified.</p>
+      <p className="muted" style={{ margin: 0 }}>Owners’ ID, ownership documents, electricity bill and optional walkthrough video, plus a site visit by our team. A space cannot go live until verified.</p>
       <nav className="tabs" aria-label="Status" style={{ alignSelf: 'flex-start' }}>
         {['', 'submitted', 'changes_requested', 'verified', 'not_started'].map((s) => (
           <Link key={s || 'todo'} href={s ? `/admin/properties?status=${s}` : '/admin/properties'} className={`tab ${status === s ? 'on' : ''}`}>{TAB[s]}</Link>

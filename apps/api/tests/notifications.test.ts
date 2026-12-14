@@ -2,7 +2,7 @@
 // Rules: owners get first name + booking code only (no amounts, no contact details); every user sees only their own.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSpace, createUser, futureDate, get, istIso, post, send, setOwnerRates, startTestApp, testJpeg, uploadSpacePhotos, type TestContext, markPropertyVerified } from './helpers';
+import { createSpace, createUser, futureDate, get, istIso, post, send, setOwnerRates, startTestApp, testJpeg, uploadSpacePhotos, type TestContext, markPropertyVerified, sendForReview } from './helpers';
 
 let ctx: TestContext;
 let autoDeclineOverdue: () => Promise<number>;
@@ -41,7 +41,7 @@ async function paidBooking(instant: boolean) {
   await ctx.db.execute('UPDATE spaces SET instant_book = ? WHERE id = ?', [instant ? 1 : 0, space.id]);
   const renter = await createUser(ctx);
   await ctx.db.execute("UPDATE users SET name = 'Asha Customer' WHERE id = ?", [renter.id]);
-  const held = await post(ctx, '/api/bookings/hold', { spaceId: space.id, startsAt: istIso(futureDate(day++), '10:00'), durationMinutes: 60 }, renter.auth);
+  const held = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: space.id, startsAt: istIso(futureDate(day++), '10:00'), durationMinutes: 60 }, renter.auth);
   assert.equal(held.status, 201, JSON.stringify(held.body));
   const paid = await post(ctx, '/api/payments/simulate', { bookingId: held.body.id }, renter.auth);
   assert.equal(paid.status, 200, JSON.stringify(paid.body));
@@ -63,7 +63,7 @@ describe('studio review requests', () => {
     const other = await createUser(ctx, 'admin', ['support.manage']);
     const owner = await newOwner();
     const created = await post(ctx, '/api/owner/spaces', {
-      name: 'Review Bell Studio', description: 'Mirrors and a wooden floor.', spaceType: 'dance', locality: 'Aundh', address: '1 Bell Road, Pune',
+      name: 'Review Bell Studio', description: 'Mirrors and a wooden floor.', spaceType: 'dance', areaSqft: 700, capacity: 20, accessNote: 'Key at the reception desk.', locality: 'Aundh', address: '1 Bell Road, Pune',
     }, owner.auth);
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const id = created.body.id;
@@ -71,7 +71,7 @@ describe('studio review requests', () => {
     assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${id}/hours`, { hours: week }, owner.auth)).status, 200);
     assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, owner.auth, [await testJpeg()])).status, 201);
     assert.equal((await setOwnerRates(ctx, id, owner.auth)).status, 200);
-    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth)).status, 200);
+    assert.equal((await sendForReview(ctx, id, { acceptTerms: true }, owner.auth)).status, 200);
 
     const mine = (await bell(reviewer.auth)).filter((n) => n.link === `/admin/studios/${id}`);
     assert.equal(mine.length, 1);
@@ -86,7 +86,7 @@ describe('studio review requests', () => {
     assert.match(owners[0].body, /clearer cover photo/);
     assert.equal(owners[0].link, `/owner/studios/${id}#review-history`);
 
-    assert.equal((await post(ctx, `/api/owner/spaces/${id}/submit`, { acceptTerms: true }, owner.auth)).status, 200);
+    assert.equal((await sendForReview(ctx, id, { acceptTerms: true }, owner.auth)).status, 200);
     await ctx.db.execute('UPDATE spaces SET price_per_hour_paise = 60000 WHERE id = ?', [id]);
     await markPropertyVerified(ctx, id);
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, reviewer.auth)).status, 200);

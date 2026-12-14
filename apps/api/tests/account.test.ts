@@ -94,7 +94,7 @@ describe('account deletion', () => {
     const ownSpace = await createSpace(ctx, userId);
     const otherOwner = await createUser(ctx, 'owner');
     const other = await createSpace(ctx, otherOwner.id);
-    const hold = await post(ctx, '/api/bookings/hold', { spaceId: other.id, startsAt: istIso(futureDate(3), '10:00'), durationMinutes: 60 }, auth);
+    const hold = await post(ctx, '/api/bookings/hold', { acceptDamageTerms: true, spaceId: other.id, startsAt: istIso(futureDate(3), '10:00'), durationMinutes: 60 }, auth);
     assert.equal(hold.status, 201, JSON.stringify(hold.body));
     const talent = await post(ctx, '/api/talent/me', talentProfile, auth);
     assert.equal(talent.status, 201, JSON.stringify(talent.body));

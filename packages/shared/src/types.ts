@@ -1,6 +1,7 @@
 import type { CustomerPrices } from './pricing';
 import {
   PRICE_SLOTS,
+  DAMAGE_STATUSES,
   PROPERTY_ID_TYPES,
   OWNERSHIP_TYPES,
   PROPERTY_FILE_KINDS,
@@ -52,7 +53,14 @@ export interface SpaceSummary {
   name: string;
   locality: string;
   city: string;
+  /** Main activity (the first one ticked). */
   spaceType: SpaceType;
+  /** Every activity the space suits (at least one, includes spaceType). */
+  activities: SpaceType[];
+  /** Floor area in sq ft (null for older spaces not yet updated). */
+  areaSqft: number | null;
+  /** How many people the space seats. */
+  capacity: number | null;
   /** Base price per hour (used for any slot without its own price). */
   pricePerHourPaise: number;
   /** Lowest hourly price of any slot ("From Rs X / hour"). */
@@ -86,6 +94,8 @@ export interface SpaceDetail extends SpaceSummary {
   equipment: { name: string; quantity: number }[];
   rules: string[];
   openingHours: OpeningHours[];
+  /** Refundable security deposit paid with every booking (0 = none). */
+  depositPaise: number;
   /** Customer prices by slot set by Elite Spaces (paise). Missing slots use pricePerHourPaise. */
   prices: CustomerPrices;
 }
@@ -113,6 +123,8 @@ export interface BookingView {
   endsAt: string;
   durationMinutes: number;
   amountPaise: number;
+  /** "Key and entry" note of the space: only while the booking is confirmed and not yet over, else null. */
+  accessNote: string | null;
   status: BookingStatus;
   holdExpiresAt: string | null;
   createdAt: string;
@@ -130,6 +142,14 @@ export interface BookingView {
   dispute: { id: number; status: DisputeStatus } | null;
   /** True from 15 minutes before to 30 minutes after the start, when nothing was reported yet. */
   canReportIssue: boolean;
+  /** Refundable deposit paid with this booking (customer and admin views). */
+  depositPaise: number;
+  /** Where the deposit is: held until 48 h after the end (or a damage decision), then refunded. */
+  deposit: { status: 'held' | 'refund_pending' | 'refunded'; refundPaise: number | null; keptPaise: number } | null;
+  /** A damage claim our team forwarded to the customer (customer view only). */
+  damageClaimId: number | null;
+  /** Check-in photos can be added now (15 min before to 30 min after the start). */
+  canAddCheckinPhotos: boolean;
 }
 
 export interface BookingRefund {
@@ -151,6 +171,8 @@ export interface CancelPreview {
   amountPaise: number;
   feePaise: number;
   refundPaise: number;
+  /** The refundable deposit, always given back when cancelling (minus Razorpay's fee on it). */
+  depositRefundPaise: number;
 }
 
 /** What the browser needs to open Razorpay Checkout for a held booking. */
@@ -174,8 +196,10 @@ export interface Paginated<T> {
 
 /** A space as its owner (or an admin) sees it, in any status. */
 /** A studio as its owner sees it: no price (Elite Spaces sets the price customers pay). */
-export interface OwnerSpace extends Omit<SpaceDetail, 'pricePerHourPaise' | 'fromPricePerHourPaise' | 'prices'> {
+export interface OwnerSpace extends Omit<SpaceDetail, 'pricePerHourPaise' | 'fromPricePerHourPaise' | 'prices' | 'depositPaise'> {
   status: SpaceStatus;
+  /** "Key and entry": how customers get in. Customers see it only on a confirmed booking. */
+  accessNote: string | null;
   /** What the owner expects to earn per slot. Only the owner and admins see these; never customers. */
   ownerRates: OwnerRate[];
   /** The owner accepted the current space owner terms (Cleaning & readiness). */
@@ -201,6 +225,7 @@ export interface AdminSpace extends OwnerSpace {
   pricePerHourPaise: number;
   fromPricePerHourPaise: number;
   prices: CustomerPrices;
+  depositPaise: number;
   owner: { id: number; name: string | null; phone: string };
 }
 
@@ -216,9 +241,12 @@ export interface AvailabilityBlock {
  * A booking on one of the owner's studios. No amounts (owners are paid by Elite Spaces, not by customers)
  * and no customer contact details: the studio recognises the customer by first name and booking code.
  */
-export interface OwnerBooking extends Omit<BookingView, 'amountPaise' | 'refund'> {
+export interface OwnerBooking extends Omit<BookingView, 'amountPaise' | 'refund' | 'depositPaise' | 'deposit' | 'damageClaimId' | 'canAddCheckinPhotos'> {
   /** First name only. Owners never get the customer's phone, email or surname; contact goes through Elite Spaces. */
   renter: { firstName: string | null };
+  /** The owner's own damage claim on this booking (if any), and whether one can still be reported (24 h after the end). */
+  ownerDamageClaimId: number | null;
+  canReportDamage: boolean;
   /** Requests only: the owner must answer before this time, or the request is declined automatically. */
   respondBy: string | null;
   cancelledBy: 'renter' | 'owner' | 'admin' | 'system' | null;
@@ -699,6 +727,8 @@ export interface AdminPayout extends OwnerPayout {
   commissionPaise: number;
   /** Razorpay fees charged to the studio this week. */
   feesPaise: number;
+  /** Damage compensation collected for the owner this week (added to the payout). */
+  damagePaise: number;
   calculatedAt: string;
 }
 
@@ -796,7 +826,11 @@ export interface OwnerPropertyVerification {
   idLast4: string | null;
   ownership: OwnershipType | null;
   /** Kinds already uploaded (latest of each). */
-  uploaded: { kind: PropertyFileKind; uploadedAt: string }[];
+  uploaded: { kind: PropertyFileKind; uploadedAt: string; fileId: number }[];
+  /** Documents can be changed now (draft space not yet sent, or our team asked for changes). */
+  editable: boolean;
+  /** The card's own "Send" is used (live spaces, or documents sent back); drafts send them with "Send for review". */
+  sendSeparately: boolean;
   /** Kinds still needed before it can be sent. */
   missing: PropertyFileKind[];
   reasons: PropertyReason[];
@@ -819,4 +853,60 @@ export interface AdminPropertyVerification extends OwnerPropertyVerification {
   checklist: PropertyChecklistItem[];
   visit: { date: string | null; by: string | null; notes: string | null };
   verifiedBy: string | null;
+  /** When the owner declared all documents are correct (on sending them). */
+  declaredAt: string | null;
+}
+
+// ---------------------------------------------------------------- damage claims
+export type DamageStatus = (typeof DAMAGE_STATUSES)[number];
+/** What the owner sees: their claim and updates from our team only (never the customer's reply or details). */
+export interface OwnerDamageClaim {
+  id: number;
+  bookingCode: string;
+  spaceName: string;
+  startsAt: string;
+  endsAt: string;
+  description: string | null;
+  amountClaimedPaise: number;
+  status: DamageStatus;
+  decidedAmountPaise: number | null;
+  decisionNote: string | null;
+  createdAt: string;
+  paidAt: string | null;
+  files: { id: number; kind: 'photo' | 'bill' }[];
+}
+/** What the customer sees: only our team's message, the photos we chose to share, and their own reply. */
+export interface CustomerDamageClaim {
+  id: number;
+  bookingId: string;
+  bookingCode: string;
+  spaceName: string;
+  status: DamageStatus;
+  teamMessage: string | null;
+  amountClaimedPaise: number;
+  responseDueAt: string | null;
+  response: 'accept' | 'dispute' | null;
+  note: string | null;
+  decidedAmountPaise: number | null;
+  decisionNote: string | null;
+  paymentLinkUrl: string | null;
+  paidAt: string | null;
+  files: { id: number; by: 'owner' | 'customer' }[];
+}
+/** Admin (payments.manage): everything, including check-in photos and both sides. */
+export interface AdminDamageClaim extends OwnerDamageClaim {
+  bookingId: string;
+  teamMessage: string | null;
+  forwardedAt: string | null;
+  responseDueAt: string | null;
+  customerResponse: 'accept' | 'dispute' | null;
+  customerNote: string | null;
+  respondedAt: string | null;
+  decidedAt: string | null;
+  paymentLinkUrl: string | null;
+  owner: { id: number; name: string | null; phoneLast4: string };
+  customer: { id: number; name: string | null; phoneLast4: string; liableClaims90d: number };
+  ownerRejectedClaims90d: number;
+  adminFiles: { id: number; by: 'owner' | 'customer'; kind: 'photo' | 'bill'; mimeType: string; shared: boolean }[];
+  checkinFiles: { id: number; createdAt: string }[];
 }

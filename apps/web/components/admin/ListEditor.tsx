@@ -13,6 +13,7 @@ const EQUIPMENT_BY_TYPE: Record<string, string[]> = {
   photo: ['Backdrop paper', 'Cyclorama wall', 'Softbox lights', 'Strobe lights', 'LED panels', 'Light stands', 'Reflectors', 'Makeup mirror', 'Changing room', 'Props'],
   fitness: ['Yoga mats', 'Dumbbells', 'Kettlebells', 'Resistance bands', 'Mirror wall', 'Sound system', 'Changing room'],
   workshop: ['Chairs', 'Tables', 'Projector', 'Whiteboard', 'Sound system', 'Microphone'],
+  events: ['Chairs', 'Round tables', 'Stage', 'Sound system', 'Microphone', 'Decor lighting', 'Air conditioning', 'Generator backup', 'Parking', 'Changing room'],
   other: ['Chairs', 'Tables', 'Sound system'],
 };
 /** The full catalogue, shown under "Show more options". */

@@ -35,6 +35,7 @@ export const ADMIN_MENU: MenuItem[] = [
   { href: '/admin/owners', label: 'Owners', anyOf: ['owners.manage', 'studios.manage'] },
   { href: '/admin/bookings', label: 'Bookings', anyOf: ['payments.manage'] },
   { href: '/admin/disputes', label: 'Space reports', anyOf: ['payments.manage'] },
+  { href: '/admin/damage', label: 'Damage claims', anyOf: ['payments.manage'] },
   { href: '/admin/payouts', label: 'Payouts', anyOf: ['payments.manage'] },
   { href: '/admin/reviews', label: 'Reviews', anyOf: ['studios.review', 'studios.manage'] },
   { href: '/admin/talent', label: 'Talent', anyOf: ['talent.manage'] },

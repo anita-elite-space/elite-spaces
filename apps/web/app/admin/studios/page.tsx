@@ -64,7 +64,7 @@ export default async function StudiosPage({ searchParams }: { searchParams: Prom
                       )}
                       <div>
                         <Link href={`/admin/studios/${s.id}`} className="strong-link">{s.name}</Link>
-                        <div className="faint">{SPACE_TYPE_LABELS[s.spaceType]}</div>
+                        <div className="faint">{s.activities.map((a) => SPACE_TYPE_LABELS[a]).join(', ')}</div>
                       </div>
                     </div>
                   </td>
