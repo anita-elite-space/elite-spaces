@@ -21,6 +21,29 @@ Every business SMS in India must be registered on DLT (TRAI). Without MSG91 keys
 - Abuse limits stay: 60 s between codes, a few codes per number per window, 10 requests per 10 minutes per address,
   5 wrong tries per code. Keep a low balance alert in MSG91.
 
+## Android: install the website as an app (emulator) and the Play Store
+The website is an installable app (manifest `/manifest.webmanifest`, icons in `apps/web/public/icons/`). The Play
+Store version is the same website wrapped as a Trusted Web Activity (TWA); `apps/mobile` is not built yet.
+
+**Try it on an emulator (free):**
+1. Install Android Studio → Device Manager → create a Pixel phone (recent Android) → start it.
+2. On the PC, with the website running on port 3000: `adb reverse tcp:3000 tcp:3000`
+   (`adb` is in `%LOCALAPPDATA%\Android\Sdk\platform-tools`).
+3. In the emulator open Chrome → `http://localhost:3000` → menu ⋮ → **Install app**. It appears on the home screen.
+
+**Play Store (once the site is live on its domain with HTTPS):**
+1. PWABuilder.com → enter the live address → Android → package name e.g. `in.elitespaces.app` → download the
+   signed package (AAB) **and the signing key**. Keep the key and its passwords safe and offline; every update needs it.
+2. Google Play Console (one-time fee ~US$25) → create the app → upload the AAB to **Internal testing** first.
+   Turn on Play App Signing; copy the **SHA-256 certificate fingerprint** from Setup → App signing.
+3. In the website's server `.env`: `ANDROID_PACKAGE_NAME=in.elitespaces.app` and
+   `ANDROID_SHA256_FINGERPRINTS=<Play App Signing SHA-256>,<your upload key SHA-256>`, then restart the website.
+   Check `https://<domain>/.well-known/assetlinks.json` shows them (without this the app shows a browser bar).
+4. New **personal** developer accounts must run a **closed test with at least 12 testers for 14 days** before
+   production. Registering as an **organisation** (needs a D-U-N-S number) avoids this.
+5. Store listing: screenshots, short and full description, the privacy policy link (`/privacy`), the Data safety
+   form (phone number, name, email, photos, documents; data encrypted in transit; users can delete their account).
+
 ## Launch phases (BOOKINGS_OPEN / TALENT_OPEN)
 Two switches in the API server's `.env` decide what is open. Empty = open in development, **closed in production**.
 The website reads them from the API (`GET /api/config`), so they are set in one place only.
