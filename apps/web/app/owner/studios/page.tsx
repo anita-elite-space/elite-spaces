@@ -10,7 +10,10 @@ export const metadata = { title: 'My spaces' };
 
 const NEXT_STEP: Record<string, string> = {
   draft: 'Draft: finish the checklist and send it for review',
-  pending_review: 'Our team is reviewing it (usually within 2 working days)',
+  pending_review: 'With our verification team: documents, site visit and details (usually within 2 working days)',
+  bg_approved: 'Checked: waiting for final approval',
+  closing: 'Closing: hidden from search, no new bookings',
+  closed: 'Closed',
   verified: 'Live: customers can find and book it',
   suspended: 'Hidden from search. Contact our team.',
 };
@@ -24,7 +27,7 @@ export default async function OwnerStudiosPage({ searchParams }: { searchParams:
       <div className="page-head">
         <div>
           <h1 className="admin-title">My spaces</h1>
-          <p className="page-sub">Edit details, hours and photos any time. New spaces go live after our team checks them.</p>
+          <p className="page-sub">Edit details, hours and photos while a space is a draft. Spaces go live after our team checks them; after that, write to our team for changes.</p>
         </div>
         <div className="page-actions"><Link href="/owner/studios/new" className="btn btn-gradient">+ Add a space</Link></div>
       </div>
@@ -38,9 +41,9 @@ export default async function OwnerStudiosPage({ searchParams }: { searchParams:
         <div className="stack-sm">
           {items.map((s) => (
             <Link key={s.id} href={`/owner/studios/${s.id}`} className={`list-item type-${s.spaceType}`}>
-              {s.photos[0] ? (
+              {s.photoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={s.photos[0].url} alt="" className="studio-thumb" />
+                <img src={s.photoUrl} alt="" className="studio-thumb" />
               ) : (
                 <span className="studio-thumb studio-thumb-empty" aria-hidden></span>
               )}
@@ -54,7 +57,7 @@ export default async function OwnerStudiosPage({ searchParams }: { searchParams:
                 </span>
                 <span className="faint">{NEXT_STEP[s.status]}</span>
               </div>
-              <span aria-hidden className="view-link">{s.status === 'closed' ? 'View →' : 'Edit →'}</span>
+              <span aria-hidden className="view-link">{s.status === 'draft' ? 'Edit →' : 'View →'}</span>
             </Link>
           ))}
         </div>

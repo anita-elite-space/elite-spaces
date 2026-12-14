@@ -14,6 +14,8 @@ const KIND: Record<SpaceReviewEntry['kind'], { owner: string; admin: string; ton
   close_approved: { owner: 'Closure approved: closes after the last booking', admin: 'Closure approved (waits for upcoming bookings)', tone: 'tl-warn' },
   close_declined: { owner: 'Our team did not close the space', admin: 'Closure declined', tone: 'tl-muted' },
   closed: { owner: 'Space closed for good', admin: 'Space closed', tone: 'tl-bad' },
+  bg_approved: { owner: 'Checked by our verification team: waiting for final approval', admin: 'BG team sent it for final approval', tone: 'tl-blue' },
+  returned_to_bg: { owner: 'Our team is checking a few more things', admin: 'Final approver returned it to the BG team', tone: 'tl-warn' },
 };
 
 /** The latest send-back the owner has not answered by re-sending yet (null if none). */

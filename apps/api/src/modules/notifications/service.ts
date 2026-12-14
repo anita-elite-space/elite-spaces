@@ -206,7 +206,8 @@ export async function notifyBooking(conn: PoolConnection, bookingId: number, eve
 
 // ---------------------------------------------------------------- studio review events
 
-export type SpaceEvent = 'submitted' | 'resubmitted' | 'owner_note' | 'close_requested' | 'close_approved' | 'close_declined' | 'closed' | 'verify' | 'publish' | 'reject' | 'suspend' | 'unsuspend';
+export type SpaceEvent = 'submitted' | 'resubmitted' | 'owner_note' | 'close_requested' | 'close_approved' | 'close_declined' | 'closed' | 'verify' | 'publish' | 'reject' | 'suspend' | 'unsuspend'
+  | 'bg_approved' | 'return_to_bg';
 
 /** Studio review notifications: owners raise a review request (admins are told), admins answer it (the owner is told). */
 export async function notifySpace(conn: PoolConnection, spaceId: number, event: SpaceEvent, note?: string): Promise<void> {
@@ -220,11 +221,28 @@ export async function notifySpace(conn: PoolConnection, spaceId: number, event: 
   switch (event) {
     case 'submitted':
     case 'resubmitted':
-      await notifyAdmins(conn, 'studios.review', {
+      // First the BG team (background verification) checks it.
+      await notifyAdmins(conn, 'properties.verify', {
         kind: 'space_submitted',
-        title: event === 'resubmitted' ? 'Space re-sent for review' : 'Space waiting for review',
-        body: `${s.owner_name ?? 'An owner'} ${event === 'resubmitted' ? 're-sent' : 'sent'} "${s.name}" for review.${note ? ` Their note: "${note.slice(0, 200)}"` : ''} Please check it and approve or send it back.`,
+        title: event === 'resubmitted' ? 'Space re-sent for BG verification' : 'Space waiting for BG verification',
+        body: `${s.owner_name ?? 'An owner'} ${event === 'resubmitted' ? 're-sent' : 'sent'} "${s.name}" for review.${note ? ` Their note: "${note.slice(0, 200)}"` : ''} Please check the documents and every detail, then send it for final approval or back to the owner.`,
+        link: `/admin/properties/${s.id}`,
+      });
+      return;
+    case 'bg_approved':
+      await notifyAdmins(conn, 'studios.review', {
+        kind: 'space_bg_approved',
+        title: 'Space ready for final approval',
+        body: `The BG team checked "${s.name}" and sent it for final approval.${note ? ` Their note: "${note.slice(0, 200)}"` : ''} Please approve and publish it, or send it back.`,
         link: `/admin/studios/${s.id}`,
+      });
+      return;
+    case 'return_to_bg':
+      await notifyAdmins(conn, 'properties.verify', {
+        kind: 'space_returned_to_bg',
+        title: 'Space returned for another check',
+        body: `The final approver returned "${s.name}" to the BG team${note ? `: ${note.slice(0, 300)}` : '.'}`,
+        link: `/admin/properties/${s.id}`,
       });
       return;
     case 'close_requested':
@@ -254,9 +272,9 @@ export async function notifySpace(conn: PoolConnection, spaceId: number, event: 
     case 'closed':
       await notify(conn, Number(s.owner_id), {
         kind: 'space_closed',
-        title: 'Space closed',
-        body: `"${s.name}" is now closed for good. Your past bookings, payouts and reviews stay in your dashboard.`,
-        link: ownerLink,
+        title: 'Space closed: your closing statement is ready',
+        body: `"${s.name}" is now closed for good. Your closing statement shows your dates with Elite Spaces and your earnings month by month. Past bookings, payouts and reviews stay in your dashboard.`,
+        link: `/owner/close/${s.id}/statement`,
       });
       return;
     case 'owner_note':

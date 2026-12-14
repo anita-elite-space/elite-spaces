@@ -26,6 +26,7 @@ export async function dashboard(): Promise<AdminDashboard> {
     `SELECT
        (SELECT COUNT(*) FROM spaces WHERE status = 'draft') AS draft,
        (SELECT COUNT(*) FROM spaces WHERE status = 'pending_review') AS pending_review,
+       (SELECT COUNT(*) FROM spaces WHERE status = 'bg_approved') AS bg_approved,
        (SELECT COUNT(*) FROM spaces WHERE status = 'verified') AS verified,
        (SELECT COUNT(*) FROM spaces WHERE status = 'suspended') AS suspended,
        (SELECT COUNT(*) FROM localities WHERE is_active = 1) AS areas,
@@ -46,6 +47,7 @@ export async function dashboard(): Promise<AdminDashboard> {
     studios: {
       draft: Number(row.draft),
       pending_review: Number(row.pending_review),
+      bg_approved: Number(row.bg_approved),
       verified: Number(row.verified),
       suspended: Number(row.suspended),
     },
@@ -57,7 +59,8 @@ export async function dashboard(): Promise<AdminDashboard> {
 
 // ---------------------------------------------------------------- studios
 
-const ADMIN_COLUMNS = `${DETAIL_COLUMNS}, u.name AS owner_name, u.phone AS owner_phone`;
+const ADMIN_COLUMNS = `${DETAIL_COLUMNS}, u.name AS owner_name, u.phone AS owner_phone, s.bg_verified_at,
+  (SELECT bg.name FROM users bg WHERE bg.id = s.bg_verified_by) AS bg_verified_name`;
 
 async function toAdminSpace(r: RowDataPacket): Promise<AdminSpace> {
   return {
@@ -76,6 +79,7 @@ async function toAdminSpace(r: RowDataPacket): Promise<AdminSpace> {
     reviewNote: r.review_note,
     createdAt: (r.created_at as Date).toISOString(),
     updatedAt: (r.updated_at as Date).toISOString(),
+    bgVerified: r.bg_verified_at ? { at: (r.bg_verified_at as Date).toISOString(), byName: r.bg_verified_name ?? null } : null,
     owner: { id: Number(r.owner_id), name: r.owner_name, phone: r.owner_phone },
   };
 }
@@ -124,9 +128,13 @@ export async function createSpaceForOwner(adminId: number, body: AdminSpaceCreat
  * verify a draft the owner has not submitted.
  */
 const TRANSITIONS = {
-  publish: { from: ['draft', 'pending_review'], to: 'verified', keepNote: false, needsComplete: true },
-  verify: { from: ['pending_review'], to: 'verified', keepNote: false, needsComplete: true },
-  reject: { from: ['pending_review'], to: 'draft', keepNote: true, needsComplete: false },
+  // Final approval: only after the BG team sent it forward ('bg_approved'). Nothing goes live without the BG team.
+  publish: { from: ['bg_approved'], to: 'verified', keepNote: false, needsComplete: true },
+  verify: { from: ['bg_approved'], to: 'verified', keepNote: false, needsComplete: true },
+  // Send back to the owner (draft), while with the BG team or at final approval.
+  reject: { from: ['pending_review', 'bg_approved'], to: 'draft', keepNote: true, needsComplete: false },
+  // Final approver asks the BG team to check again.
+  return_to_bg: { from: ['bg_approved'], to: 'pending_review', keepNote: false, needsComplete: false },
   suspend: { from: ['verified'], to: 'suspended', keepNote: true, needsComplete: false },
   unsuspend: { from: ['suspended'], to: 'verified', keepNote: false, needsComplete: false },
 } as const satisfies Record<string, { from: readonly SpaceStatus[]; to: SpaceStatus; keepNote: boolean; needsComplete: boolean }>;
@@ -150,8 +158,15 @@ export async function changeStatus(adminId: number, spaceId: number, action: Spa
     // What the owner reads: the ticked reasons, then the note.
     const summary = [...reasons.map((r) => SEND_BACK_REASON_LABELS[r]), ...(reason ? [reason] : [])].join('. ') || undefined;
     await conn.execute('UPDATE spaces SET status = ?, review_note = ? WHERE id = ?', [t.to, t.keepNote ? summary ?? null : null, spaceId]);
+    if (action === 'reject' || action === 'return_to_bg') {
+      await conn.execute('UPDATE spaces SET bg_verified_by = NULL, bg_verified_at = NULL WHERE id = ?', [spaceId]);
+    }
+    if (action === 'return_to_bg') {
+      // The BG team checks it again: its documents are back in their queue.
+      await conn.execute("UPDATE space_verifications SET status = 'submitted' WHERE space_id = ? AND status = 'verified'", [spaceId]);
+    }
     await audit(conn, adminId, `space_${action}`, 'space', spaceId, { from: space.status, to: t.to, ...(reason ? { reason } : {}), ...(reasons.length ? { reasons } : {}) });
-    const kind = { publish: 'approved', verify: 'approved', reject: 'sent_back', suspend: 'suspended', unsuspend: 'unsuspended' } as const;
+    const kind = { publish: 'approved', verify: 'approved', reject: 'sent_back', suspend: 'suspended', unsuspend: 'unsuspended', return_to_bg: 'returned_to_bg' } as const;
     await addReviewEntry(conn, { spaceId, authorId: adminId, role: 'admin', kind: kind[action], reasons, text: reason ?? null });
     await notifySpace(conn, spaceId, action, summary);
   });

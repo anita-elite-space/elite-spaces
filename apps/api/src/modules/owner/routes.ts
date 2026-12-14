@@ -141,6 +141,9 @@ ownerRoutes.get('/spaces/:spaceId/verification/files/:fileId', asyncHandler(asyn
 ownerRoutes.post('/spaces/:spaceId/verification/submit', validateBody(pvSubmitSchema), mutate((s, id) => propertyVerification.submit(s, id)));
 
 ownerRoutes.post('/spaces/:spaceId/close', validateBody(closeSchema), mutate((s, id, body) => closing.requestClose(s, id, body)));
+ownerRoutes.get('/spaces/:spaceId/statement', asyncHandler(async (req, res) => {
+  res.json(await closing.closingStatement(scope(req), parseId(req.params.spaceId)));
+}));
 ownerRoutes.post('/spaces/:spaceId/close/cancel', mutate((s, id) => closing.cancelClose(s, id)));
 ownerRoutes.delete('/spaces/:spaceId', asyncHandler(async (req, res) => {
   await closing.deleteDraft(scope(req), parseId(req.params.spaceId));

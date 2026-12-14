@@ -4,7 +4,7 @@
 // - The owner can cancel the request until it is approved.
 // - Drafts (never live, never booked) can be deleted by their owner, with their photo files.
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
-import type { CloseReason } from '@elite/shared';
+import type { ClosingStatement, CloseReason, SpaceType } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { storage } from '../../integrations/storage';
 import { HttpError } from '../../middleware/error';
@@ -12,6 +12,7 @@ import { audit } from '../../utils/audit';
 import { findSensitiveInfo, SENSITIVE_MESSAGE } from '../../utils/sensitiveInfo';
 import { notifySpace } from '../notifications/service';
 import { addReviewEntry, scopedSpace, type SpaceScope } from './service';
+import { parseActivities } from '../spaces/service';
 
 type Db = PoolConnection | typeof pool;
 
@@ -25,7 +26,7 @@ export async function upcomingBookingCount(db: Db, spaceId: number): Promise<num
   return Number(row.n);
 }
 
-const CLOSABLE = ['verified', 'suspended', 'pending_review'];
+const CLOSABLE = ['verified', 'suspended', 'pending_review', 'bg_approved'];
 
 export async function requestClose(scope: SpaceScope, spaceId: number, body: { reason: CloseReason; note?: string }): Promise<void> {
   if (body.note && findSensitiveInfo(body.note)) throw new HttpError(400, SENSITIVE_MESSAGE, 'sensitive_info');
@@ -135,4 +136,84 @@ export async function deleteDraft(scope: SpaceScope, spaceId: number): Promise<v
     return photos.flatMap((p) => [p.storage_key, p.thumb_key].filter(Boolean).map(String));
   });
   await Promise.all(keys.map((k) => storage.remove(k).catch((err) => console.error('[spaces] could not remove photo file', k, err))));
+}
+
+// ---------------------------------------------------------------- closing statement
+
+/** UTC time -> India month "YYYY-MM" in SQL (fixed +05:30 offset; India has no daylight saving). */
+const IST_MONTH = (col: string) => `DATE_FORMAT(CONVERT_TZ(${col}, '+00:00', '+05:30'), '%Y-%m')`;
+
+/**
+ * The closing statement of a closed space. Owners: only their own (scope); admins: any. Month by month, counted like
+ * the weekly payouts: bookings by end (or dispute decision), fees charged to the space by refund date, damage
+ * compensation by decision (deposit) or payment (link). Only booking counts and net earnings are returned.
+ */
+export async function closingStatement(scope: SpaceScope, spaceId: number): Promise<ClosingStatement> {
+  const s = await scopedSpace(pool, scope, spaceId);
+  if (s.status !== 'closed') throw new HttpError(409, 'The closing statement is ready once the space is closed.', 'not_closed');
+
+  const earnedWhen = 'GREATEST(b.ends_at, COALESCE(d.decided_at, b.ends_at))';
+  const [earned] = await pool.query<RowDataPacket[]>(
+    `SELECT ${IST_MONTH(earnedWhen)} AS month, COUNT(*) AS n,
+            SUM(b.amount_paise - COALESCE((SELECT SUM(r.amount_paise) FROM refunds r WHERE r.booking_id = b.id AND r.purpose = 'booking'), 0)
+                - b.commission_paise) AS amount
+       FROM bookings b LEFT JOIN booking_disputes d ON d.booking_id = b.id
+      WHERE b.space_id = ? AND b.status IN ('completed', 'no_show') AND (d.id IS NULL OR d.status IN ('partial', 'rejected'))
+      GROUP BY month`,
+    [spaceId],
+  );
+  const [fees] = await pool.query<RowDataPacket[]>(
+    `SELECT ${IST_MONTH('r.created_at')} AS month, SUM(r.fee_paise) AS amount
+       FROM refunds r JOIN bookings b ON b.id = r.booking_id
+      WHERE b.space_id = ? AND r.fee_charged_to = 'owner'
+      GROUP BY month`,
+    [spaceId],
+  );
+  const [damage] = await pool.query<RowDataPacket[]>(
+    `SELECT month, SUM(amount) AS amount FROM (
+       SELECT ${IST_MONTH('dc.decided_at')} AS month, dc.deposit_used_paise AS amount
+         FROM damage_claims dc JOIN bookings b ON b.id = dc.booking_id WHERE b.space_id = ? AND dc.deposit_used_paise > 0
+       UNION ALL
+       SELECT ${IST_MONTH('dc.paid_at')} AS month, dc.link_amount_paise AS amount
+         FROM damage_claims dc JOIN bookings b ON b.id = dc.booking_id WHERE b.space_id = ? AND dc.status = 'paid' AND dc.link_amount_paise > 0
+     ) x GROUP BY month`,
+    [spaceId, spaceId],
+  );
+
+  const months = new Map<string, { bookings: number; earningsPaise: number }>();
+  const at = (m: string) => months.get(m) ?? months.set(m, { bookings: 0, earningsPaise: 0 }).get(m)!;
+  for (const r of earned) {
+    const m = at(String(r.month));
+    m.bookings += Number(r.n);
+    m.earningsPaise += Number(r.amount ?? 0);
+  }
+  for (const r of fees) at(String(r.month)).earningsPaise -= Number(r.amount ?? 0);
+  for (const r of damage) at(String(r.month)).earningsPaise += Number(r.amount ?? 0);
+  const list = [...months].sort(([a], [b]) => a.localeCompare(b)).map(([month, v]) => ({ month, ...v }));
+
+  const [[live]] = await pool.query<RowDataPacket[]>(
+    "SELECT MIN(created_at) AS at FROM audit_log WHERE entity = 'space' AND entity_id = ? AND action IN ('space_verify', 'space_publish')",
+    [spaceId],
+  );
+  const [[closed]] = await pool.query<RowDataPacket[]>(
+    "SELECT MAX(created_at) AS at FROM space_review_notes WHERE space_id = ? AND kind = 'closed'",
+    [spaceId],
+  );
+  const closedAt = (closed?.at ?? s.close_approved_at ?? s.updated_at) as Date;
+  return {
+    spaceId,
+    name: s.name,
+    address: s.address,
+    locality: s.locality,
+    city: s.city,
+    activities: parseActivities(s.activities, s.space_type) as SpaceType[],
+    areaSqft: s.area_sqft === null ? null : Number(s.area_sqft),
+    capacity: s.capacity === null ? null : Number(s.capacity),
+    liveFrom: live?.at ? (live.at as Date).toISOString() : null,
+    closedAt: closedAt.toISOString(),
+    closeReason: s.close_reason ?? null,
+    months: list,
+    totalBookings: list.reduce((n, m) => n + m.bookings, 0),
+    totalEarningsPaise: list.reduce((n, m) => n + m.earningsPaise, 0),
+  };
 }

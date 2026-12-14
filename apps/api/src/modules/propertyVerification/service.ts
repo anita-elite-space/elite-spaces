@@ -16,6 +16,8 @@ import {
   PROPERTY_DOC_RETENTION_DAYS,
   PROPERTY_GRACE_DAYS,
   PROPERTY_REASON_LABELS,
+  SEND_BACK_REASON_LABELS,
+  type SendBackReason,
   WALKTHROUGH_MAX_SECONDS,
   WALKTHROUGH_MIN_SECONDS,
   type AdminPropertyVerification,
@@ -33,8 +35,9 @@ import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import type { StoredFileInfo } from '../../utils/sendStoredFile';
 import { cleanImage, detectType, EXTENSION, isImage, isVideo, videoDurationSeconds, type DetectedType } from '../../utils/uploads';
-import { notify, notifyAdmins } from '../notifications/service';
-import { addReviewEntry, assertNotClosed, scopedSpace, type SpaceScope } from '../owner/service';
+import { notify, notifyAdmins, notifySpace } from '../notifications/service';
+import { addReviewEntry, assertComplete, assertNotClosed, scopedSpace, type SpaceScope } from '../owner/service';
+import { DETAIL_COLUMNS } from '../spaces/service';
 
 type Db = PoolConnection | typeof pool;
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -341,46 +344,87 @@ export async function saveReview(
 }
 
 /** Verify (every checklist item ticked and a site visit recorded) or send back with reasons. */
-export async function decide(adminId: number, spaceId: number, body: { decision: 'verify' | 'send_back'; reasons?: PropertyReason[]; note?: string }): Promise<AdminPropertyVerification> {
+/**
+ * BG team decision (permission properties.verify; read-only on the space itself).
+ * - Space with the BG team ('pending_review'): verify = documents verified (checklist + site visit) AND every detail
+ *   checked, so it goes to final approval ('bg_approved', admins told); send back = the space returns to the owner as a
+ *   draft (documents open for changes) with the reasons.
+ * - Any other space (e.g. a live space sending its documents before the 14-day deadline): documents only.
+ */
+export async function decide(
+  adminId: number,
+  spaceId: number,
+  body: { decision: 'verify' | 'send_back'; reasons?: PropertyReason[]; spaceReasons?: SendBackReason[]; note?: string },
+): Promise<AdminPropertyVerification> {
   await withTransaction(async (conn) => {
-    const [[s]] = await conn.query<RowDataPacket[]>('SELECT id, owner_id, name FROM spaces WHERE id = ? FOR UPDATE', [spaceId]);
+    const [[s]] = await conn.query<RowDataPacket[]>(`SELECT ${DETAIL_COLUMNS} FROM spaces s WHERE s.id = ? FOR UPDATE`, [spaceId]);
     if (!s) throw new HttpError(404, 'Space not found', 'space_not_found');
+    assertNotClosed(s);
+    const withBg = s.status === 'pending_review';
     const r = await row(conn, spaceId);
-    if (r?.status !== 'submitted') throw new HttpError(409, 'The owner has not sent the documents yet (or they were already decided).', 'not_submitted');
+    // With the BG team the documents may already be verified (e.g. re-sent after a photo fix).
+    const docsOk = r?.status === 'submitted' || (withBg && r?.status === 'verified');
+    if (!docsOk) throw new HttpError(409, 'The owner has not sent the documents yet (or they were already decided).', 'not_submitted');
+
     if (body.decision === 'verify') {
-      const ticked = new Set(json<string[]>(r.checklist, []));
-      // The walkthrough video is optional: its checklist item only counts when a video was uploaded.
-      const [[vid]] = await conn.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM space_verification_files WHERE space_id = ? AND kind = 'walkthrough' AND replaced = 0", [spaceId]);
-      const required = PROPERTY_CHECKLIST.filter((c) => c !== 'video_matches_photos' || Number(vid?.n) > 0);
-      const unticked = required.filter((c) => !ticked.has(c));
-      if (unticked.length || !r.visit_date) throw new HttpError(400, 'Tick every checklist item and record the site visit first.', 'checklist_incomplete');
-      await conn.execute(
-        "UPDATE space_verifications SET status = 'verified', verified_by = ?, verified_at = UTC_TIMESTAMP(), deadline_at = NULL, reasons = NULL, review_note = NULL WHERE space_id = ?",
-        [adminId, spaceId],
-      );
-      await addReviewEntry(conn, { spaceId, authorId: adminId, role: 'admin', kind: 'note', text: 'Owner and property verified (documents and site visit).' });
-      await audit(conn, adminId, 'property_verify', 'space', spaceId);
-      await notify(conn, Number(s.owner_id), {
-        kind: 'property_verified',
-        title: 'Owner & property verified',
-        body: `"${s.name}" is verified. Customers see the ✔ Verified space badge once it is live.`,
-        link: `/owner/studios/${spaceId}#verification`,
-      });
+      if (r!.status === 'submitted') {
+        const ticked = new Set(json<string[]>(r!.checklist, []));
+        // The walkthrough video is optional: its checklist item only counts when a video was uploaded.
+        const [[vid]] = await conn.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM space_verification_files WHERE space_id = ? AND kind = 'walkthrough' AND replaced = 0", [spaceId]);
+        const required = PROPERTY_CHECKLIST.filter((c) => c !== 'video_matches_photos' || Number(vid?.n) > 0);
+        const unticked = required.filter((c) => !ticked.has(c));
+        if (unticked.length || !r!.visit_date) throw new HttpError(400, 'Tick every checklist item and record the site visit first.', 'checklist_incomplete');
+      }
+      if (withBg) await assertComplete(conn, s, false);
+      if (r!.status === 'submitted') {
+        await conn.execute(
+          "UPDATE space_verifications SET status = 'verified', verified_by = ?, verified_at = UTC_TIMESTAMP(), deadline_at = NULL, reasons = NULL, review_note = NULL WHERE space_id = ?",
+          [adminId, spaceId],
+        );
+        await audit(conn, adminId, 'property_verify', 'space', spaceId);
+        await notify(conn, Number(s.owner_id), {
+          kind: 'property_verified',
+          title: 'Owner & property verified',
+          body: `"${s.name}" is verified. Customers see the ✔ Verified space badge once it is live.`,
+          link: `/owner/studios/${spaceId}#verification`,
+        });
+      }
+      if (withBg) {
+        await conn.execute("UPDATE spaces SET status = 'bg_approved', bg_verified_by = ?, bg_verified_at = UTC_TIMESTAMP(), review_note = NULL WHERE id = ?", [adminId, spaceId]);
+        await addReviewEntry(conn, { spaceId, authorId: adminId, role: 'admin', kind: 'bg_approved', text: body.note ?? null });
+        await audit(conn, adminId, 'space_bg_approve', 'space', spaceId, body.note ? { note: body.note } : undefined);
+        await notifySpace(conn, spaceId, 'bg_approved', body.note);
+      } else {
+        await addReviewEntry(conn, { spaceId, authorId: adminId, role: 'admin', kind: 'note', text: 'Owner and property verified (documents and site visit).' });
+      }
     } else {
       const reasons = body.reasons ?? [];
-      if (!reasons.length && !(body.note && body.note.length >= 3)) throw new HttpError(400, 'Tick a reason or write what to change.', 'reason_required');
+      const spaceReasons = withBg ? body.spaceReasons ?? [] : [];
+      if (!reasons.length && !spaceReasons.length && !(body.note && body.note.length >= 3)) {
+        throw new HttpError(400, 'Tick a reason or write what to change.', 'reason_required');
+      }
       await conn.execute("UPDATE space_verifications SET status = 'changes_requested', reasons = ?, review_note = ? WHERE space_id = ?", [
         JSON.stringify(reasons), body.note ?? null, spaceId,
       ]);
-      const text = [...reasons.map((x) => PROPERTY_REASON_LABELS[x]), ...(body.note ? [body.note] : [])].join('. ');
-      await addReviewEntry(conn, { spaceId, authorId: adminId, role: 'admin', kind: 'note', text: `Verification: please update your documents. ${text}` });
-      await audit(conn, adminId, 'property_send_back', 'space', spaceId, { reasons, note: body.note ?? null });
-      await notify(conn, Number(s.owner_id), {
-        kind: 'property_changes',
-        title: 'Please update your verification documents',
-        body: `"${s.name}": ${text}`,
-        link: `/owner/studios/${spaceId}#verification`,
-      });
+      const text = [...spaceReasons.map((x) => SEND_BACK_REASON_LABELS[x]), ...reasons.map((x) => PROPERTY_REASON_LABELS[x]), ...(body.note ? [body.note] : [])].join('. ');
+      await audit(conn, adminId, 'property_send_back', 'space', spaceId, { reasons, spaceReasons, note: body.note ?? null });
+      if (withBg) {
+        // Back to the owner as a draft: they fix the details and documents, then send it for review again.
+        await conn.execute('UPDATE spaces SET status = ?, review_note = ?, bg_verified_by = NULL, bg_verified_at = NULL WHERE id = ?', ['draft', text, spaceId]);
+        await addReviewEntry(conn, {
+          spaceId, authorId: adminId, role: 'admin', kind: 'sent_back', reasons: spaceReasons,
+          text: [...reasons.map((x) => PROPERTY_REASON_LABELS[x]), ...(body.note ? [body.note] : [])].join('. ') || null,
+        });
+        await notifySpace(conn, spaceId, 'reject', text);
+      } else {
+        await addReviewEntry(conn, { spaceId, authorId: adminId, role: 'admin', kind: 'note', text: `Verification: please update your documents. ${text}` });
+        await notify(conn, Number(s.owner_id), {
+          kind: 'property_changes',
+          title: 'Please update your verification documents',
+          body: `"${s.name}": ${text}`,
+          link: `/owner/studios/${spaceId}#verification`,
+        });
+      }
     }
   });
   return adminGet(spaceId);

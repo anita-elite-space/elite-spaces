@@ -70,9 +70,9 @@ describe('studios created by an admin', () => {
     assert.equal(created.body.status, 'draft');
     assert.equal(created.body.owner.id, ownerId);
 
-    // Incomplete listing cannot be published.
-    await markPropertyVerified(ctx, id);
-    const early = await post(ctx, `/api/admin/spaces/${id}/publish`, {}, superAdmin.auth);
+    // A draft cannot be published directly: it goes to the BG team first, and only when complete.
+    assert.equal((await post(ctx, `/api/admin/spaces/${id}/publish`, {}, superAdmin.auth)).body.error, 'invalid_status');
+    const early = await post(ctx, `/api/admin/spaces/${id}/submit`, {}, superAdmin.auth);
     assert.equal(early.status, 400);
     assert.equal(early.body.error, 'listing_incomplete');
 
@@ -81,7 +81,8 @@ describe('studios created by an admin', () => {
     const patched = await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { pricePerHourPaise: 70_000 }, superAdmin.auth);
     assert.equal(patched.body.pricePerHourPaise, 70_000);
 
-    await markPropertyVerified(ctx, id);
+    assert.equal((await post(ctx, `/api/admin/spaces/${id}/submit`, {}, superAdmin.auth)).body.status, 'pending_review');
+    await markPropertyVerified(ctx, id); // the BG team sends it for final approval
     const published = await post(ctx, `/api/admin/spaces/${id}/publish`, {}, superAdmin.auth);
     assert.equal(published.status, 200, JSON.stringify(published.body));
     assert.equal(published.body.status, 'verified');
@@ -191,6 +192,7 @@ describe('cities', () => {
 
     await send(ctx, 'PUT', `/api/admin/spaces/${id}/hours`, { hours: fullWeek }, superAdmin.auth);
     await uploadSpacePhotos(ctx, `/api/admin/spaces/${id}/photos`, superAdmin.auth, [await testJpeg()]);
+    await post(ctx, `/api/admin/spaces/${id}/submit`, {}, superAdmin.auth);
     await markPropertyVerified(ctx, id);
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/publish`, {}, superAdmin.auth)).status, 200);
 

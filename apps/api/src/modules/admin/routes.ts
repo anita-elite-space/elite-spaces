@@ -101,7 +101,8 @@ adminRoutes.get('/spaces', can('studios.manage', 'studios.review'), asyncHandler
   res.json(await admin.listSpaces(adminSpacesQuerySchema.parse(req.query)));
 }));
 
-adminRoutes.get('/spaces/:spaceId', can('studios.manage', 'studios.review'), asyncHandler(async (req, res) => {
+// The BG team (properties.verify) may read a space to check every detail; it cannot change anything.
+adminRoutes.get('/spaces/:spaceId', can('studios.manage', 'studios.review', 'properties.verify'), asyncHandler(async (req, res) => {
   res.json(await admin.getSpace(parseId(req.params.spaceId)));
 }));
 
@@ -150,6 +151,9 @@ const status = (action: admin.SpaceAction, withReason = false) =>
     res.json(await admin.changeStatus(me(req), parseId(req.params.spaceId), action, withReason ? req.body.reason : undefined));
   });
 
+adminRoutes.get('/spaces/:spaceId/statement', can('studios.manage', 'studios.review', 'payments.manage'), asyncHandler(async (req, res) => {
+  res.json(await closing.closingStatement(admin.adminScope(me(req)), parseId(req.params.spaceId)));
+}));
 adminRoutes.post('/spaces/:spaceId/close/approve', can('studios.manage'), asyncHandler(async (req, res) => {
   const spaceId = parseId(req.params.spaceId);
   await closing.approveClose(me(req), spaceId);
@@ -161,9 +165,16 @@ adminRoutes.post('/spaces/:spaceId/close/decline', can('studios.manage'), valida
   res.json(await admin.getSpace(spaceId));
 }));
 adminRoutes.post('/spaces/:spaceId/publish', can('studios.manage'), status('publish'));
+// A draft created by our team on an owner's behalf goes to the BG team like any other.
+adminRoutes.post('/spaces/:spaceId/submit', can('studios.manage'), asyncHandler(async (req, res) => {
+  const spaceId = parseId(req.params.spaceId);
+  await owner.submitForReview(admin.adminScope(me(req)), spaceId);
+  res.json(await admin.getSpace(spaceId));
+}));
 adminRoutes.post('/spaces/:spaceId/suspend', can('studios.manage'), validateBody(reasonSchema), status('suspend', true));
 adminRoutes.post('/spaces/:spaceId/unsuspend', can('studios.manage'), status('unsuspend'));
 adminRoutes.post('/spaces/:spaceId/verify', can('studios.review'), status('verify'));
+adminRoutes.post('/spaces/:spaceId/return-to-bg', can('studios.review'), validateBody(reasonSchema), status('return_to_bg', true));
 adminRoutes.post('/spaces/:spaceId/reject', can('studios.review'), validateBody(sendBackSchema), asyncHandler(async (req, res) => {
   res.json(await admin.changeStatus(me(req), parseId(req.params.spaceId), 'reject', req.body.reason || undefined, req.body.reasons));
 }));

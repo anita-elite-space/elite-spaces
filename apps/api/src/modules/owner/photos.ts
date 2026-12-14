@@ -16,7 +16,7 @@ import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import type { StoredFileInfo } from '../../utils/sendStoredFile';
 import { detectType, isImage, webpImage } from '../../utils/uploads';
-import { scopedSpace, type SpaceScope } from './service';
+import { editableSpace, type SpaceScope } from './service';
 
 /** Full photo: longest side and WebP quality. Thumbnail for cards and lists: smaller and lighter. */
 const FULL = { side: 1280, quality: 75 };
@@ -40,7 +40,7 @@ export async function addSpacePhotos(scope: SpaceScope, spaceId: number, filePat
   if (filePaths.length === 0) throw new HttpError(400, 'Choose at least one photo.', 'files_missing');
   // Check access and the limit before doing any work.
   await withTransaction(async (conn) => {
-    await scopedSpace(conn, scope, spaceId, true);
+    await editableSpace(conn, scope, spaceId);
     const { count } = await photoCount(conn, spaceId);
     if (count + filePaths.length > MAX_SPACE_PHOTOS) throw tooMany(count);
   });
@@ -73,7 +73,7 @@ export async function addSpacePhotos(scope: SpaceScope, spaceId: number, filePat
       }
     }
     await withTransaction(async (conn) => {
-      await scopedSpace(conn, scope, spaceId, true);
+      await editableSpace(conn, scope, spaceId);
       const { count, nextOrder } = await photoCount(conn, spaceId);
       if (count + stored.length > MAX_SPACE_PHOTOS) throw tooMany(count);
       for (const [i, s] of stored.entries()) {
@@ -94,7 +94,7 @@ export async function addSpacePhotos(scope: SpaceScope, spaceId: number, filePat
 
 export async function deleteSpacePhoto(scope: SpaceScope, spaceId: number, photoId: number): Promise<void> {
   const key = await withTransaction(async (conn) => {
-    await scopedSpace(conn, scope, spaceId, true);
+    await editableSpace(conn, scope, spaceId);
     const [rows] = await conn.query<RowDataPacket[]>('SELECT id, storage_key, thumb_key FROM space_photos WHERE id = ? AND space_id = ? FOR UPDATE', [photoId, spaceId]);
     if (!rows[0]) throw new HttpError(404, 'Photo not found', 'photo_not_found');
     await conn.execute('DELETE FROM space_photos WHERE id = ?', [photoId]);
@@ -108,7 +108,7 @@ export async function deleteSpacePhoto(scope: SpaceScope, spaceId: number, photo
 /** New order: every photo id of the studio, first = cover. */
 export async function reorderSpacePhotos(scope: SpaceScope, spaceId: number, ids: number[]): Promise<void> {
   await withTransaction(async (conn) => {
-    await scopedSpace(conn, scope, spaceId, true);
+    await editableSpace(conn, scope, spaceId);
     const [rows] = await conn.query<RowDataPacket[]>('SELECT id FROM space_photos WHERE space_id = ? FOR UPDATE', [spaceId]);
     const current = new Set(rows.map((r) => Number(r.id)));
     if (ids.length !== current.size || new Set(ids).size !== ids.length || !ids.every((id) => current.has(id))) {

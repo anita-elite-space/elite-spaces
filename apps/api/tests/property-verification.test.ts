@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { PROPERTY_CHECKLIST } from '@elite/shared';
-import { createSpace, createUser, get, post, setOwnerRates, startTestApp, testJpeg, type TestContext } from './helpers';
+import { createSpace, createUser, get, post, send, setOwnerRates, startTestApp, testJpeg, type TestContext } from './helpers';
 
 let ctx: TestContext;
 let pv: typeof import('../src/modules/propertyVerification/service');
@@ -96,7 +96,7 @@ describe('owner & property verification', () => {
     // The space cannot go live before verification.
     await ctx.db.execute('UPDATE spaces SET price_per_hour_paise = 60000, description = ? WHERE id = ?', ['A space', space.id]);
     await ctx.db.execute("INSERT INTO space_photos (space_id, url, sort_order) VALUES (?, 'https://example.com/p.jpg', 0)", [space.id]);
-    assert.equal((await post(ctx, `/api/admin/spaces/${space.id}/verify`, {}, reviewer.auth)).body.error, 'property_not_verified');
+    assert.equal((await post(ctx, `/api/admin/spaces/${space.id}/verify`, {}, reviewer.auth)).body.error, 'invalid_status', 'nothing goes live before the BG team');
 
     // Verify needs every checklist tick and a site visit.
     const decide = (body: object) => post(ctx, `/api/admin/properties/${space.id}/decide`, body, verifier.auth);
@@ -112,6 +112,7 @@ describe('owner & property verification', () => {
     const ok = await decide({ decision: 'verify' });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.status, 'verified');
+    assert.equal(ok.body.spaceStatus, 'bg_approved', 'the BG team sent it for final approval');
     assert.equal((await post(ctx, `/api/admin/spaces/${space.id}/verify`, {}, reviewer.auth)).status, 200, 'now it can go live');
     const pub = await get(ctx, `/api/spaces/${space.slug}`);
     assert.equal(pub.body.verifiedSpace, true);
@@ -167,6 +168,8 @@ describe('owner & property verification', () => {
     const owner = await createUser(ctx, 'owner');
     const verifier = await createUser(ctx, 'admin', ['properties.verify']);
     const space = await createSpace(ctx, owner.id, { status: 'pending_review' });
+    await ctx.db.execute("UPDATE spaces SET description = 'Hall' WHERE id = ?", [space.id]);
+    await ctx.db.execute("INSERT INTO space_photos (space_id, url, sort_order) VALUES (?, 'https://example.com/p.jpg', 0)", [space.id]);
     const up = await upload(space.id, owner.auth, { idType: 'pan', idLast4: 'CD34', ownership: 'owns' }, {
       id_front: await jpg(), index_ii: await jpg(), electricity_bill: await jpg(),
     });
@@ -218,5 +221,64 @@ describe('owner & property verification', () => {
     assert.ok((await pv.deleteExpiredFiles()) >= 1);
     const [[left]] = (await ctx.db.query('SELECT COUNT(*) AS n FROM space_verification_files WHERE space_id = ?', [closed.id])) as any;
     assert.equal(Number(left.n), 0);
+  });
+
+  test('BG team: read-only; sends back to the owner or forward; final approver approves or returns it to the BG team', async () => {
+    const owner = await createUser(ctx, 'owner');
+    const bg = await createUser(ctx, 'admin', ['properties.verify']);
+    const approver = await createUser(ctx, 'admin', ['studios.review', 'studios.manage']);
+    const space = await createSpace(ctx, owner.id, { status: 'pending_review' });
+    const id = space.id;
+    await ctx.db.execute("UPDATE spaces SET description = 'Big hall' WHERE id = ?", [id]);
+    await ctx.db.execute("INSERT INTO space_photos (space_id, url, sort_order) VALUES (?, 'https://example.com/p.jpg', 0)", [id]);
+    await ctx.db.execute("INSERT INTO space_verifications (space_id, status, id_type, id_last4, ownership, submitted_at) VALUES (?, 'submitted', 'pan', 'GH78', 'owns', UTC_TIMESTAMP())", [id]);
+    const spaceStatus = async () => (((await ctx.db.query('SELECT status FROM spaces WHERE id = ?', [id])) as any)[0][0].status);
+
+    // Read-only: the BG team can read every detail but change nothing.
+    assert.equal((await get(ctx, `/api/admin/spaces/${id}`, bg.auth)).status, 200);
+    assert.equal((await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { name: 'BG edit' }, bg.auth)).status, 403);
+    assert.equal((await send(ctx, 'PUT', `/api/admin/spaces/${id}/hours`, { hours: [] }, bg.auth)).status, 403);
+    assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, bg.auth)).status, 403, 'final approval is not the BG team');
+    assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, approver.auth)).body.error, 'invalid_status', 'approver waits for the BG team');
+
+    // BG sends it back to the owner: a draft again, details and documents open for changes.
+    const back = await post(ctx, `/api/admin/properties/${id}/decide`, { decision: 'send_back', spaceReasons: ['photo_quality'], reasons: ['bill_old'], note: 'Please add a recent bill and brighter photos' }, bg.auth);
+    assert.equal(back.status, 200, JSON.stringify(back.body));
+    assert.equal(await spaceStatus(), 'draft');
+    const mine = (await get(ctx, `/api/owner/spaces/${id}`, owner.auth)).body;
+    assert.equal(mine.propertyVerification.status, 'changes_requested');
+    assert.match(mine.reviewNote, /recent bill/);
+    assert.equal((await send(ctx, 'PATCH', `/api/owner/spaces/${id}`, { description: 'Big hall, brighter now' }, owner.auth)).status, 200, 'owner can edit again');
+    assert.equal((await get(ctx, '/api/notifications', owner.auth)).body.items[0].title, 'Your space needs a few changes');
+
+    // Owner re-sends (documents again with the declaration); BG ticks everything and sends it forward.
+    await ctx.db.execute("UPDATE space_verifications SET status = 'submitted' WHERE space_id = ?", [id]);
+    await ctx.db.execute("UPDATE spaces SET status = 'pending_review' WHERE id = ?", [id]);
+    const form = new FormData();
+    for (const c of PROPERTY_CHECKLIST.filter((c) => c !== 'video_matches_photos')) form.append('checklist', c);
+    form.append('visitDate', '2026-12-14');
+    assert.equal((await fetch(`${ctx.baseUrl}/api/admin/properties/${id}/review`, { method: 'POST', body: form, headers: bg.auth })).status, 200);
+    const fwd = await post(ctx, `/api/admin/properties/${id}/decide`, { decision: 'verify', note: 'All checked on site' }, bg.auth);
+    assert.equal(fwd.status, 200, JSON.stringify(fwd.body));
+    assert.equal(await spaceStatus(), 'bg_approved');
+    const approverBell = (await get(ctx, '/api/notifications', approver.auth)).body.items;
+    assert.ok(approverBell.some((n: { title: string }) => n.title === 'Space ready for final approval'));
+    const adminView = (await get(ctx, `/api/admin/spaces/${id}`, approver.auth)).body;
+    assert.ok(adminView.bgVerified?.at, 'who and when the BG team checked it');
+
+    // The final approver returns it to the BG team (documents back in their queue), then BG forwards it again.
+    assert.equal((await post(ctx, `/api/admin/spaces/${id}/return-to-bg`, { reason: 'Please re-check the address' }, approver.auth)).status, 200);
+    assert.equal(await spaceStatus(), 'pending_review');
+    assert.equal((await get(ctx, `/api/admin/properties/${id}`, bg.auth)).body.status, 'submitted');
+    assert.ok((await get(ctx, '/api/notifications', bg.auth)).body.items.some((n: { title: string }) => n.title === 'Space returned for another check'));
+    assert.equal((await post(ctx, `/api/admin/properties/${id}/decide`, { decision: 'verify' }, bg.auth)).status, 200);
+
+    // Final approval: live.
+    await ctx.db.execute('UPDATE spaces SET price_per_hour_paise = 60000 WHERE id = ?', [id]);
+    const live = await post(ctx, `/api/admin/spaces/${id}/verify`, {}, approver.auth);
+    assert.equal(live.status, 200, JSON.stringify(live.body));
+    assert.equal(live.body.status, 'verified');
+    const kinds = (await get(ctx, `/api/owner/spaces/${id}`, owner.auth)).body.reviewHistory.map((e: { kind: string }) => e.kind);
+    for (const k of ['sent_back', 'bg_approved', 'returned_to_bg', 'approved']) assert.ok(kinds.includes(k), `history has ${k}`);
   });
 });

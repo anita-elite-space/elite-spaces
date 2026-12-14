@@ -58,8 +58,9 @@ function assertOwnerSafe(items: unknown[], renterPhoneDigits?: string) {
 }
 
 describe('studio review requests', () => {
-  test('when an owner sends a studio for review, reviewing admins are notified; the answer goes back to the owner', async () => {
+  test('when an owner sends a studio for review, the BG team is notified; the answer goes back to the owner', async () => {
     const reviewer = await createUser(ctx, 'admin', ['studios.review']);
+    const bgTeam = await createUser(ctx, 'admin', ['properties.verify']);
     const other = await createUser(ctx, 'admin', ['support.manage']);
     const owner = await newOwner();
     const created = await post(ctx, '/api/owner/spaces', {
@@ -73,11 +74,13 @@ describe('studio review requests', () => {
     assert.equal((await setOwnerRates(ctx, id, owner.auth)).status, 200);
     assert.equal((await sendForReview(ctx, id, { acceptTerms: true }, owner.auth)).status, 200);
 
-    const mine = (await bell(reviewer.auth)).filter((n) => n.link === `/admin/studios/${id}`);
+    // The BG team checks it first; final approvers are told only once the BG team sends it forward.
+    const mine = (await bell(bgTeam.auth)).filter((n) => n.link === `/admin/properties/${id}`);
     assert.equal(mine.length, 1);
     assert.equal(mine[0].kind, 'space_submitted');
     assert.match(mine[0].body, /Ravi Studiowala sent "Review Bell Studio" for review/);
-    assert.equal((await bell(other.auth)).filter((n) => n.link === `/admin/studios/${id}`).length, 0, 'only admins who can review studios');
+    assert.equal((await bell(reviewer.auth)).length, 0, 'final approvers wait for the BG team');
+    assert.equal((await bell(other.auth)).filter((n) => n.link === `/admin/properties/${id}`).length, 0, 'only the BG team');
     assert.equal((await bell(owner.auth)).length, 0);
 
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/reject`, { reason: 'Please add a clearer cover photo' }, reviewer.auth)).status, 200);
@@ -92,7 +95,7 @@ describe('studio review requests', () => {
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/verify`, {}, reviewer.auth)).status, 200);
     owners = await bell(owner.auth);
     assert.equal(owners[0].kind, 'space_approved');
-    assert.equal((await bell(reviewer.auth)).filter((n) => n.link === `/admin/studios/${id}`).length, 2, 'second review request too');
+    assert.equal((await bell(bgTeam.auth)).filter((n) => n.link === `/admin/properties/${id}`).length, 2, 'second review request too');
   });
 });
 

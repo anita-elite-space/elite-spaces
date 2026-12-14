@@ -20,7 +20,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       ? [{ label: d.overdueIncidents > 0 ? `Safety reports (${d.overdueIncidents} overdue)` : 'Safety reports open', value: d.openIncidents, href: '/admin/safety', tone: 'type-dance' }]
       : []),
     { label: 'Live spaces', value: d.studios.verified, href: '/admin/studios?status=verified', tone: 'type-fitness' },
-    { label: 'Waiting for review', value: d.studios.pending_review, href: '/admin/review', tone: 'type-podcast' },
+    { label: 'With BG team', value: d.studios.pending_review, href: '/admin/properties', tone: 'type-podcast' },
+    { label: 'Waiting for final approval', value: d.studios.bg_approved, href: '/admin/review', tone: 'type-podcast' },
     { label: 'Drafts', value: d.studios.draft, href: '/admin/studios?status=draft', tone: 'type-other' },
     { label: 'Suspended', value: d.studios.suspended, href: '/admin/studios?status=suspended', tone: 'type-dance' },
     { label: 'Active areas', value: d.areas, href: '/admin/areas', tone: 'type-music' },
@@ -46,15 +47,20 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
           <span className="admin-hero-date">{today}</span>
           <h1 className="admin-hero-title">{greeting}, {firstName}</h1>
           <p className="admin-hero-sub">
-            {d.studios.pending_review > 0
-              ? `${d.studios.pending_review} space${d.studios.pending_review === 1 ? ' is' : 's are'} waiting for review.`
-              : 'Everything is up to date. Find your space. Unleash your talent.'}
+            {d.studios.bg_approved > 0
+              ? `${d.studios.bg_approved} space${d.studios.bg_approved === 1 ? ' is' : 's are'} waiting for final approval.`
+              : d.studios.pending_review > 0
+                ? `${d.studios.pending_review} space${d.studios.pending_review === 1 ? ' is' : 's are'} with the BG team.`
+                : 'Everything is up to date. Find your space. Unleash your talent.'}
           </p>
         </div>
         <div className="row">
           {has(perms, 'studios.manage') && <Link href="/admin/studios/new" className="btn btn-white">+ Add a space</Link>}
-          {has(perms, 'studios.review') && d.studios.pending_review > 0 && (
-            <Link href="/admin/review" className="btn btn-glass">Review now →</Link>
+          {has(perms, 'studios.review') && d.studios.bg_approved > 0 && (
+            <Link href="/admin/review" className="btn btn-glass">Final approval →</Link>
+          )}
+          {has(perms, 'properties.verify') && d.studios.pending_review > 0 && (
+            <Link href="/admin/properties" className="btn btn-glass">BG verification →</Link>
           )}
         </div>
       </section>

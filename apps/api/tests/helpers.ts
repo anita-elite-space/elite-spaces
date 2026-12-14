@@ -186,12 +186,17 @@ export async function setOwnerRates(ctx: TestContext, spaceId: number, headers: 
   return send(ctx, 'PUT', `/api/owner/spaces/${spaceId}/rates`, { rates: SAMPLE_OWNER_RATES, acceptPricingTerms: true }, headers);
 }
 
-/** Marks a space's owner & property as verified (tests skip the document upload and site visit). */
+/**
+ * Marks a space's owner & property as verified (tests skip the document upload and site visit). A space that is
+ * with the BG team ('pending_review') moves on to final approval ('bg_approved'), as if the BG team sent it forward.
+ * property-verification.test.ts covers the real BG flow.
+ */
 export async function markPropertyVerified(ctx: TestContext, spaceId: number) {
   await ctx.db.execute(
     "INSERT INTO space_verifications (space_id, status, verified_at) VALUES (?, 'verified', UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE status = 'verified', verified_at = UTC_TIMESTAMP()",
     [spaceId],
   );
+  await ctx.db.execute("UPDATE spaces SET status = 'bg_approved', bg_verified_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'pending_review'", [spaceId]);
 }
 
 /**

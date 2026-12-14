@@ -36,7 +36,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   const menu = ADMIN_MENU.filter((item) => has(permissions, ...item.anyOf));
   // Red badge on Enquiries: new "I'm interested" requests waiting for an admin.
-  const counts = has(permissions, 'talent.manage', 'safety.manage', 'support.manage')
+  const counts = has(permissions, 'talent.manage', 'safety.manage', 'support.manage', 'studios.review')
     ? await api<AdminDashboard>('/api/admin/dashboard').catch(() => null)
     : null;
   const bell = await unreadNotifications();
@@ -49,7 +49,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const damageOpen = has(permissions, 'payments.manage')
     ? (await api<{ items: { status: string }[] }>('/api/admin/damage').catch(() => ({ items: [] }))).items.filter((c) => ['with_team', 'accepted', 'disputed'].includes(c.status)).length
     : 0;
-  const badges: Record<string, number | undefined> = { '/admin/damage': damageOpen, '/admin/properties': toVerify, '/admin/disputes': openReports, '/admin/notifications': bell, '/admin/enquiries': counts?.newEnquiries, '/admin/matches': counts?.openMatches, '/admin/gigs': counts?.gigApplications, '/admin/safety': counts?.openIncidents, '/admin/support': counts?.supportWaiting };
+  const badges: Record<string, number | undefined> = { '/admin/review': counts?.studios.bg_approved, '/admin/damage': damageOpen, '/admin/properties': toVerify, '/admin/disputes': openReports, '/admin/notifications': bell, '/admin/enquiries': counts?.newEnquiries, '/admin/matches': counts?.openMatches, '/admin/gigs': counts?.gigApplications, '/admin/safety': counts?.openIncidents, '/admin/support': counts?.supportWaiting };
 
   return (
     <div className="admin-shell">

@@ -1,13 +1,7 @@
-import { CANCELLATION_POLICIES, CITIES, MAX_AREA_SQFT, MAX_SPACE_CAPACITY, MIN_AREA_SQFT, SPACE_TYPES, type AdminSpace, type Locality, type OwnerSpace } from '@elite/shared';
-import { minutesLabel, SPACE_TYPE_LABELS } from '@/lib/format';
+import { CITIES, MAX_AREA_SQFT, MAX_SPACE_CAPACITY, MIN_AREA_SQFT, SPACE_TYPES, type AdminSpace, type Locality, type OwnerSpace } from '@elite/shared';
+import { SPACE_TYPE_LABELS } from '@/lib/format';
 import { OwnerTerms } from '@/components/owner/OwnerTerms';
 import { AccessNoteField } from '@/components/owner/AccessNoteField';
-
-const POLICY_LABELS: Record<string, string> = {
-  flexible: 'Flexible: full refund up to 24 hours before',
-  moderate: 'Moderate: full refund up to 48 hours before, 50% up to 24 hours',
-  strict: 'Strict: full refund up to 7 days before',
-};
 
 /** Short examples next to some activity tick boxes. */
 const ACTIVITY_HINTS: Partial<Record<string, string>> = {
@@ -15,13 +9,13 @@ const ACTIVITY_HINTS: Partial<Record<string, string>> = {
   workshop: 'classes, meetups',
 };
 
-const MIN_BOOKING = [30, 60, 90, 120, 180, 240];
 /** Cleaning time after every booking: at least 15 minutes (Cleaning & readiness terms). */
 const BUFFERS = [15, 30, 45, 60];
 
 /**
  * The studio's main details. Used by "Add a studio" and the edit page, in the admin console and the owner dashboard.
- * Prices are not here: admins set them in "Customer prices by time" on the admin space page.
+ * Prices are not here: admins set them in "Customer prices by time" on the admin space page. Shortest booking (1 hour)
+ * and the cancellation policy (moderate) are standard for every space and not shown in the form.
  */
 export function StudioDetailsFields({ space, areas, admin = false }: { space?: OwnerSpace | AdminSpace; areas: Pick<Locality, 'name' | 'city'>[]; admin?: boolean }) {
   // Keep the studio's current area selectable even if it has since been switched off.
@@ -92,23 +86,6 @@ export function StudioDetailsFields({ space, areas, admin = false }: { space?: O
           <label className="check">
             <input type="checkbox" name="acceptTerms" value="yes" required defaultChecked={space?.ownerTermsAccepted ?? false} /> I accept the space owner terms above <span className="req">*</span>
           </label>
-        </div>
-      )}
-      {/* Shortest booking: set by Elite Spaces (admins only); new spaces start at 1 hour. */}
-      {admin && (
-        <div className="field">
-          <label htmlFor="minBookingMinutes">Shortest booking</label>
-          <select id="minBookingMinutes" name="minBookingMinutes" defaultValue={String(space?.minBookingMinutes ?? 60)}>
-            {MIN_BOOKING.map((m) => <option key={m} value={m}>{minutesLabel(m)}</option>)}
-          </select>
-        </div>
-      )}
-      {admin && (
-        <div className="field">
-          <label htmlFor="cancellationPolicy">Cancellation policy</label>
-          <select id="cancellationPolicy" name="cancellationPolicy" defaultValue={space?.cancellationPolicy ?? 'moderate'}>
-            {CANCELLATION_POLICIES.map((p) => <option key={p} value={p}>{POLICY_LABELS[p] ?? p}</option>)}
-          </select>
         </div>
       )}
       <label className="check span-2">

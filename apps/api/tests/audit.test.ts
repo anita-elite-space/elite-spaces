@@ -25,13 +25,15 @@ describe('audit history', () => {
     await ctx.db.execute("UPDATE users SET name = 'Priya Staffname' WHERE id = ?", [boss.id]);
     const owner = await newOwner('Kiran Owner');
     const other = await newOwner('Other Owner');
-    const space = await createSpace(ctx, owner.id, { name: 'Activity Test Space' });
-    const otherSpace = await createSpace(ctx, other.id, { name: 'Not Mine Space' });
+    // Drafts first: owners change a space only while it is a draft.
+    const space = await createSpace(ctx, owner.id, { name: 'Activity Test Space', status: 'draft' });
+    const otherSpace = await createSpace(ctx, other.id, { name: 'Not Mine Space', status: 'draft' });
 
     // Owner edits; admin changes prices (hidden from owners) and suspends.
     const week = Array.from({ length: 7 }, (_, weekday) => ({ weekday, open: '08:00', close: '21:00' }));
     assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${space.id}/hours`, { hours: week }, owner.auth)).status, 200);
     assert.equal((await send(ctx, 'PUT', `/api/owner/spaces/${otherSpace.id}/hours`, { hours: week }, other.auth)).status, 200);
+    await ctx.db.execute("UPDATE spaces SET status = 'verified' WHERE id IN (?, ?)", [space.id, otherSpace.id]);
     assert.equal((await send(ctx, 'PUT', `/api/admin/spaces/${space.id}/prices`, { prices: [{ slot: 'evening', pricePaise: 99_000 }] }, boss.auth)).status, 200);
     assert.equal((await post(ctx, `/api/admin/spaces/${space.id}/suspend`, { reason: 'Checking a complaint' }, boss.auth)).status, 200);
     assert.equal((await post(ctx, `/api/admin/spaces/${space.id}/unsuspend`, {}, boss.auth)).status, 200);

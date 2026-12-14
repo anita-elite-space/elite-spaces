@@ -20,6 +20,7 @@ const MENU = [
   { href: '/owner/bookings', label: 'Bookings' },
   { href: '/owner/calendar', label: 'Calendar' },
   { href: '/owner/studios', label: 'My spaces' },
+  { href: '/owner/close', label: 'Close a space' },
   { href: '/owner/reviews', label: 'Reviews' },
   { href: '/owner/earnings', label: 'Earnings' },
   { href: '/owner/notifications', label: 'Notifications' },

@@ -55,7 +55,8 @@ export const paiseToRupeesInput = (paise: number) =>
 
 export const SPACE_STATUS_LABELS: Record<string, string> = {
   draft: 'Draft',
-  pending_review: 'Waiting for review',
+  pending_review: 'With BG team',
+  bg_approved: 'Final approval',
   verified: 'Live',
   suspended: 'Suspended',
   closing: 'Closing',

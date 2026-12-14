@@ -438,6 +438,7 @@ describe('owner expected rates', () => {
 
 describe('review conversation between owner and team', () => {
   test('submit with a note, send back with reasons, reply, re-send, approve; history visible to owner and admins only', async () => {
+    const bgTeam = await createUser(ctx, 'admin', ['properties.verify']);
     const reviewer = await createUser(ctx, 'admin', ['studios.review']);
     const owner = await newOwner('Meera Owner');
     const id = await submittedSpace(owner.auth);
@@ -464,9 +465,10 @@ describe('review conversation between owner and team', () => {
     const resent = await sendForReview(ctx, id, { note: 'New, sharper photos uploaded.', acceptTerms: true }, owner.auth);
     assert.equal(resent.status, 200, JSON.stringify(resent.body));
 
-    // Admins are told it was re-sent, with the owner's note.
+    // The BG team is told it was re-sent, with the owner's note; reviewing admins see the owner's note.
+    const bgBell = await get(ctx, '/api/notifications', bgTeam.auth);
+    assert.ok(bgBell.body.items.some((n: { title: string; body: string }) => n.title === 'Space re-sent for BG verification' && n.body.includes('New, sharper photos uploaded.')));
     const bell = await get(ctx, '/api/notifications', reviewer.auth);
-    assert.ok(bell.body.items.some((n: { title: string; body: string }) => n.title === 'Space re-sent for review' && n.body.includes('New, sharper photos uploaded.')));
     assert.ok(bell.body.items.some((n: { title: string }) => n.title === 'New note from a space owner'));
 
     await ctx.db.execute('UPDATE spaces SET price_per_hour_paise = 60000 WHERE id = ?', [id]);
@@ -524,5 +526,45 @@ describe('space owner terms', () => {
     // Accepting while creating works too.
     const withTerms = await post(ctx, '/api/owner/spaces', { ...validSpace, name: 'Terms On Create', acceptTerms: true }, owner.auth);
     assert.equal(withTerms.body.ownerTermsAccepted, true);
+  });
+});
+
+describe('owners change a space only while it is a draft', () => {
+  test('locked after Send for review and when live; admins can still edit; editable again after a send-back', async () => {
+    const owner = await newOwner();
+    const id = await submittedSpace(owner.auth);
+    const [[photo]] = (await ctx.db.query('SELECT id FROM space_photos WHERE space_id = ?', [id])) as any;
+    const tries: [string, string, unknown][] = [
+      ['PATCH', `/api/owner/spaces/${id}`, { name: 'Changed name' }],
+      ['PUT', `/api/owner/spaces/${id}/hours`, { hours: fullWeek }],
+      ['PUT', `/api/owner/spaces/${id}/equipment`, { equipment: [{ name: 'Mirror', quantity: 1 }] }],
+      ['PUT', `/api/owner/spaces/${id}/rules`, { rules: ['No shoes'] }],
+      ['PUT', `/api/owner/spaces/${id}/rates`, { rates: [{ slot: 'morning', expectedPaise: 50_000, maxDiscountPercent: 10 }, { slot: 'afternoon', expectedPaise: 50_000, maxDiscountPercent: 10 }, { slot: 'evening', expectedPaise: 60_000, maxDiscountPercent: 5 }], acceptPricingTerms: true }],
+      ['PUT', `/api/owner/spaces/${id}/photos/order`, { ids: [Number(photo.id)] }],
+      ['DELETE', `/api/owner/spaces/${id}/photos/${photo.id}`, undefined],
+    ];
+    const expectLocked = async (label: string) => {
+      for (const [method, path, body] of tries) {
+        const res = await send(ctx, method, path, body, owner.auth);
+        assert.equal(res.body?.error, 'space_locked', `${label}: ${method} ${path} -> ${res.status}`);
+      }
+      assert.equal((await uploadSpacePhotos(ctx, `/api/owner/spaces/${id}/photos`, owner.auth, [await testJpeg()])).body.error, 'space_locked');
+    };
+    await expectLocked('in review');
+
+    // Our team can still edit it, and the owner can still write to the team.
+    assert.equal((await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { name: 'Team Fixed Name' }, admin.auth)).status, 200);
+    assert.equal((await post(ctx, `/api/owner/spaces/${id}/notes`, { note: 'Please change the hours to 9-9' }, owner.auth)).status, 200);
+
+    // Sent back: a draft again, so the owner can edit.
+    assert.equal((await post(ctx, `/api/admin/spaces/${id}/reject`, { reason: 'Please add a clearer cover photo' }, admin.auth)).status, 200);
+    assert.equal((await send(ctx, 'PATCH', `/api/owner/spaces/${id}`, { name: 'Owner Fixed Name' }, owner.auth)).status, 200);
+
+    // Live: locked for the owner again, but calendar blocks and notes still work.
+    await ctx.db.execute("UPDATE spaces SET status = 'verified' WHERE id = ?", [id]);
+    await expectLocked('live');
+    const block = await post(ctx, `/api/owner/spaces/${id}/blocks`, { startsAt: istIso(futureDate(9), '10:00'), endsAt: istIso(futureDate(9), '11:00'), reason: 'Repairs' }, owner.auth);
+    assert.equal(block.status, 201, JSON.stringify(block.body));
+    assert.equal((await post(ctx, `/api/owner/spaces/${id}/notes`, { note: 'New photos coming' }, owner.auth)).status, 200);
   });
 });

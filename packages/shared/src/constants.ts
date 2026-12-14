@@ -25,7 +25,11 @@ export const ACCOUNT_DELETION_GRACE_DAYS = 14;
  */
 export const CITIES = ['Pune'] as const;
 
-export const SPACE_STATUSES = ['draft', 'pending_review', 'verified', 'suspended', 'closing', 'closed'] as const;
+/**
+ * pending_review = with the BG team (background verification: documents, site visit, every detail);
+ * bg_approved = the BG team sent it for final approval (an admin approves and publishes it: 'verified' = live).
+ */
+export const SPACE_STATUSES = ['draft', 'pending_review', 'bg_approved', 'verified', 'suspended', 'closing', 'closed'] as const;
 
 /** Admin permissions. `admins.manage` makes someone a super admin (can manage other admins). */
 export const ADMIN_PERMISSIONS = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'talent.kyc', 'safety.manage', 'support.manage', 'payments.manage', 'properties.verify', 'admins.manage'] as const;

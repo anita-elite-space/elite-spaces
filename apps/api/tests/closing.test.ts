@@ -88,7 +88,7 @@ describe('closing a space', () => {
     const mine = await get(ctx, url, owner.auth);
     const kinds = mine.body.reviewHistory.map((e: { kind: string }) => e.kind);
     assert.deepEqual(kinds, ['close_requested', 'close_cancelled', 'close_requested', 'close_declined', 'close_requested', 'close_approved', 'closed']);
-    assert.ok((await get(ctx, '/api/notifications', owner.auth)).body.items.some((n: { title: string }) => n.title === 'Space closed'));
+    assert.ok((await get(ctx, '/api/notifications', owner.auth)).body.items.some((n: { title: string }) => n.title.startsWith('Space closed')));
     assert.equal((await post(ctx, `${url}/close`, { reason: 'sold' }, owner.auth)).body.error, 'space_closed', 'a closed space cannot be closed again');
   });
 
@@ -158,5 +158,79 @@ describe('a closed space is frozen', () => {
     assert.equal((await get(ctx, `/api/admin/spaces/${id}`, admin.auth)).status, 200);
     const [[still]] = (await ctx.db.query('SELECT name FROM spaces WHERE id = ?', [id])) as any;
     assert.equal(still.name, 'Test Studio', 'nothing changed');
+  });
+});
+
+describe('closing statement', () => {
+  test('once closed, the owner gets a statement: dates, space data and net earnings month by month', async () => {
+    const owner = await newOwner();
+    const admin = await createUser(ctx, 'admin');
+    const renter = await createUser(ctx);
+    const space = await createSpace(ctx, owner.id, { name: 'Statement Hall' });
+    const id = space.id;
+    await ctx.db.execute("INSERT INTO audit_log (actor_id, action, entity, entity_id, created_at) VALUES (?, 'space_verify', 'space', ?, '2026-01-02 06:00:00')", [admin.id, id]);
+
+    let n = 0;
+    const booking = async (endsAtUtc: string, amount: number, status = 'completed') => {
+      const ends = new Date(`${endsAtUtc}Z`);
+      const [res] = (await ctx.db.execute(
+        `INSERT INTO bookings (public_id, renter_id, space_id, starts_at, ends_at, duration_minutes, amount_paise, commission_paise, status)
+         VALUES (?, ?, ?, ?, ?, 60, ?, ?, ?)`,
+        [`00000000-0000-4000-8000-${String(++n).padStart(12, '0')}${id}`.slice(0, 36), renter.id, id, new Date(ends.getTime() - 3_600_000), ends, amount, Math.floor((amount * 15) / 100), status],
+      )) as any;
+      return Number(res.insertId);
+    };
+    await booking('2026-01-10T06:00:00', 60_000);
+    await booking('2026-01-20T06:00:00', 60_000);
+    await booking('2026-02-12T06:00:00', 100_000);
+    await booking('2026-02-14T06:00:00', 60_000, 'cancelled'); // not counted
+    // A refund in February whose payment fee (Rs 14.16) is charged to the space.
+    const refunded = await booking('2026-02-15T06:00:00', 60_000, 'refunded');
+    const [pay] = (await ctx.db.execute(
+      "INSERT INTO payments (booking_id, razorpay_order_id, razorpay_payment_id, amount_paise, fee_paise, status) VALUES (?, ?, ?, 60000, 1416, 'refunded')",
+      [refunded, `order_S${refunded}`, `pay_S${refunded}`],
+    )) as any;
+    await ctx.db.execute(
+      "INSERT INTO refunds (payment_id, booking_id, amount_paise, fee_paise, fee_charged_to, requested_by, status, created_at) VALUES (?, ?, 60000, 1416, 'owner', 'owner', 'processed', '2026-02-16 06:00:00')",
+      [pay.insertId, refunded],
+    );
+    // Damage compensation kept from a deposit in March.
+    const damaged = await booking('2026-01-25T06:00:00', 60_000, 'cancelled');
+    await ctx.db.execute(
+      "INSERT INTO damage_claims (booking_id, owner_id, renter_id, amount_claimed_paise, status, deposit_used_paise, decided_at) VALUES (?, ?, ?, 50000, 'liable', 50000, '2026-03-03 06:00:00')",
+      [damaged, owner.id, renter.id],
+    );
+
+    assert.equal((await get(ctx, `/api/owner/spaces/${id}/statement`, owner.auth)).body.error, 'not_closed');
+
+    assert.equal((await post(ctx, `/api/owner/spaces/${id}/close`, { reason: 'sold' }, owner.auth)).status, 200);
+    assert.equal((await post(ctx, `/api/admin/spaces/${id}/close/approve`, {}, admin.auth)).status, 200);
+    assert.equal(await status(id), 'closed');
+
+    const st = await get(ctx, `/api/owner/spaces/${id}/statement`, owner.auth);
+    assert.equal(st.status, 200, JSON.stringify(st.body));
+    assert.deepEqual(st.body.months, [
+      { month: '2026-01', bookings: 2, earningsPaise: 102_000 }, // 2 x (600 - 90 commission)
+      { month: '2026-02', bookings: 1, earningsPaise: 83_584 }, // 1000 - 150, minus the Rs 14.16 fee
+      { month: '2026-03', bookings: 0, earningsPaise: 50_000 }, // damage compensation
+    ]);
+    assert.equal(st.body.totalBookings, 3);
+    assert.equal(st.body.totalEarningsPaise, 235_584);
+    assert.equal(st.body.liveFrom, '2026-01-02T06:00:00.000Z');
+    assert.ok(st.body.closedAt);
+    assert.equal(st.body.closeReason, 'sold');
+    assert.equal(st.body.name, 'Statement Hall');
+    const text = JSON.stringify(st.body);
+    for (const hidden of ['commission', 'amountPaise', 'pricePerHourPaise', 'renter', 'phone']) assert.ok(!text.includes(hidden), `no ${hidden}`);
+
+    // Only the owner and admins.
+    const other = await newOwner('Someone Else');
+    assert.equal((await get(ctx, `/api/owner/spaces/${id}/statement`, other.auth)).status, 404);
+    assert.equal((await get(ctx, `/api/admin/spaces/${id}/statement`, admin.auth)).body.totalEarningsPaise, 235_584);
+
+    // One notification, pointing at the statement.
+    const bell = (await get(ctx, '/api/notifications', owner.auth)).body.items.filter((i: { title: string }) => i.title.startsWith('Space closed'));
+    assert.equal(bell.length, 1);
+    assert.equal(bell[0].link, `/owner/close/${id}/statement`);
   });
 });

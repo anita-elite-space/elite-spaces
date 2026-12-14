@@ -16,9 +16,6 @@ import {
   saveOwnerHoursAction,
   saveOwnerRulesAction,
   submitOwnerStudioAction,
-  closeOwnerSpaceAction,
-  cancelCloseOwnerSpaceAction,
-  deleteOwnerSpaceAction,
   addOwnerSpaceNoteAction,
   updateOwnerStudioAction,
 } from '@/lib/owner-actions';
@@ -29,9 +26,8 @@ import { OwnerRatesFields } from '@/components/owner/OwnerRatesFields';
 import { REQUIRED_PRICE_SLOTS } from '@elite/shared';
 import { openSendBack, ReviewTimeline } from '@/components/ReviewTimeline';
 import { REVIEW_NOTE_MAX, SEND_BACK_REASON_LABELS, SEND_BACK_REASON_SECTIONS } from '@elite/shared';
-import { CLOSE_REASONS, CLOSE_REASON_LABELS } from '@elite/shared';
-import { istDateTime } from '@/lib/format';
 import { PropertyVerificationCard } from '@/components/owner/PropertyVerificationCard';
+import { DeleteDraftCard } from '@/components/owner/DeleteDraftCard';
 
 export const metadata = { title: 'Space' };
 
@@ -65,6 +61,8 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
   const hidden = <input type="hidden" name="id" value={space.id} />;
   // A closed space is frozen: everything stays visible for the owner's records, but nothing can be changed.
   const closed = space.status === 'closed';
+  // Owners change the listing only while it is a draft (new, or sent back). After that our team makes changes.
+  const locked = space.status !== 'draft';
 
   return (
     <div className="stack">
@@ -112,8 +110,19 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
         </section>
       )}
 
-      {closed && <div className="alert alert-info">This space is closed. Its details are kept for your records and can&apos;t be changed.</div>}
-      <fieldset disabled={closed} className="plain-fieldset stack frozen-able">
+      {closed && (
+        <div className="alert alert-info">
+          This space is closed. Its details are kept for your records and can&apos;t be changed.{' '}
+          <Link href={`/owner/close/${space.id}/statement`}>View closing statement</Link>
+        </div>
+      )}
+      {locked && !closed && (
+        <div className="alert alert-info">
+          {space.status === 'pending_review' || space.status === 'bg_approved' ? 'Sent for review' : 'Your space is live'}: you can&apos;t change it here now.
+          Need a change? <a href="#review-history">Write to our team</a> and we will update it for you.
+        </div>
+      )}
+      <fieldset disabled={locked} className="plain-fieldset stack frozen-able">
       <form id="details" action={updateOwnerStudioAction} className="card stack">
         <h2>Details</h2>
         {hidden}
@@ -121,7 +130,14 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
         <div><button className="btn" type="submit">Save details</button></div>
       </form>
 
-      <PropertyVerificationCard spaceId={space.id} v={space.propertyVerification} />
+      </fieldset>
+
+      {/* Verification has its own rules: live spaces may still need to send documents (or resend ones sent back). */}
+      <fieldset disabled={closed} className="plain-fieldset stack">
+        <PropertyVerificationCard spaceId={space.id} v={space.propertyVerification} />
+      </fieldset>
+
+      <fieldset disabled={locked} className="plain-fieldset stack frozen-able">
 
       <form id="hours" action={saveOwnerHoursAction} className="card stack">
         <h2>Opening hours</h2>
@@ -175,7 +191,7 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
       {/* ---------------------------------------------------------- status */}
       <section id="submit" className="card stack">
         <h2 className="card-title">
-          {({ draft: 'Send for review', pending_review: 'In review', verified: 'Live', suspended: 'Suspended', closing: 'Closing', closed: 'Closed' } as Record<string, string>)[space.status] ?? space.status}
+          {({ draft: 'Send for review', pending_review: 'With our verification team', bg_approved: 'Final approval', verified: 'Live', suspended: 'Suspended', closing: 'Closing', closed: 'Closed' } as Record<string, string>)[space.status] ?? space.status}
         </h2>
         {space.status === 'draft' && (
           <form action={submitOwnerStudioAction} className="stack" style={{ gap: 10 }}>
@@ -186,7 +202,7 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
             </div>
             {space.propertyVerification.editable && (
               <label className="check">
-                <input type="checkbox" name="declaration" value="yes" required /> I agree that all the provided verification documents are correct, genuine and belong to me and this property. They are sent with this space and locked after sending. <span className="req">*</span>
+                <input type="checkbox" name="declaration" value="yes" required /> I agree that all the provided verification documents and detail about space are correct, genuine and belong to me and this property. They are sent with this space and locked after sending. <span className="req">*</span>
               </label>
             )}
             <div className="row">
@@ -195,76 +211,21 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
             </div>
           </form>
         )}
-        {space.status === 'pending_review' && <p className="muted" style={{ margin: 0 }}>Thanks! Our team is checking your space. You can still edit it.</p>}
+        {space.status === 'pending_review' && <p className="muted" style={{ margin: 0 }}>Thanks! Our verification team is checking your documents and every detail, and will plan a site visit. Need a change meanwhile? Write to our team below.</p>}
+        {space.status === 'bg_approved' && <p className="muted" style={{ margin: 0 }}>Our verification team checked your space. It is now waiting for final approval, then it goes live.</p>}
         {space.status === 'verified' && <p className="muted" style={{ margin: 0 }}>Customers can find and book this space. Changes show on the live page straight away.</p>}
         {space.status === 'suspended' && <p className="muted" style={{ margin: 0 }}>This space is hidden from search. Please contact us in Help &amp; support.</p>}
-        {space.status === 'closing' && <p className="muted" style={{ margin: 0 }}>Hidden from search and taking no new bookings. See <a href="#closing">Close this space</a> below.</p>}
+        {space.status === 'closing' && <p className="muted" style={{ margin: 0 }}>Hidden from search and taking no new bookings. See <Link href={`/owner/close/${space.id}`}>Close a space</Link>.</p>}
         {space.status === 'closed' && <p className="muted" style={{ margin: 0 }}>This space is closed for good. Past bookings, payouts and reviews stay in your dashboard.</p>}
       </section>
 
-      <section id="closing" className="card stack danger-card">
-        {space.status === 'draft' ? (
-          <>
-            <h2>Delete this draft</h2>
-            <p className="faint" style={{ margin: 0 }}>This space was never live, so you can delete it with its photos. This cannot be undone.</p>
-            <form action={deleteOwnerSpaceAction} className="stack" style={{ gap: 10 }}>
-              {hidden}
-              <label className="check"><input type="checkbox" name="confirm" value="yes" required /> Yes, delete “{space.name}” for good</label>
-              <div><button className="btn btn-danger" type="submit">Delete space</button></div>
-            </form>
-          </>
-        ) : space.status === 'closing' || space.status === 'closed' ? (
-          <>
-            <h2>{space.status === 'closed' ? 'Space closed' : 'Closing this space'}</h2>
-            {space.closeRequest && (
-              <p className="muted" style={{ margin: 0 }}>
-                Reason: <strong>{CLOSE_REASON_LABELS[space.closeRequest.reason]}</strong>
-                {space.closeRequest.note && <> · “{space.closeRequest.note}”</>} · asked {istDateTime(space.closeRequest.requestedAt)}
-              </p>
-            )}
-            {space.status === 'closing' && !space.closeRequest?.approvedAt && (
-              <>
-                <p className="muted" style={{ margin: 0 }}>Waiting for our team to confirm. The space is hidden from search and takes no new bookings.</p>
-                <form action={cancelCloseOwnerSpaceAction}>
-                  {hidden}
-                  <button className="btn btn-ghost" type="submit">Cancel closure request</button>
-                </form>
-              </>
-            )}
-            {space.status === 'closing' && space.closeRequest?.approvedAt && (
-              <p className="muted" style={{ margin: 0 }}>
-                Approved. {space.upcomingBookings > 0
-                  ? `Your ${space.upcomingBookings} upcoming booking${space.upcomingBookings === 1 ? '' : 's'} still go${space.upcomingBookings === 1 ? 'es' : ''} ahead; the space closes for good after the last one.`
-                  : 'It closes for good within a few minutes.'}
-              </p>
-            )}
-          </>
-        ) : (
-          <>
-            <h2>Close this space</h2>
-            <p className="faint" style={{ margin: 0 }}>
-              Sold the space or no longer renting it out? It is hidden from search and takes no new bookings straight away.
-              {space.upcomingBookings > 0 ? ` Your ${space.upcomingBookings} upcoming booking${space.upcomingBookings === 1 ? '' : 's'} still go${space.upcomingBookings === 1 ? 'es' : ''} ahead` : ' Bookings already made still go ahead'}; it closes for good after the last one, once our team confirms.
-              Past bookings, payouts and reviews stay in your dashboard.
-            </p>
-            <form action={closeOwnerSpaceAction} className="stack" style={{ gap: 10 }}>
-              {hidden}
-              <fieldset className="plain-fieldset stack" style={{ gap: 6 }}>
-                <legend className="hours-quick-label">Why are you closing it?</legend>
-                {CLOSE_REASONS.map((r, i) => (
-                  <label key={r} className="check"><input type="radio" name="reason" value={r} required defaultChecked={i === 0} /> {CLOSE_REASON_LABELS[r]}</label>
-                ))}
-              </fieldset>
-              <div className="field">
-                <label htmlFor="close-note">Note for our team <span className="faint">(optional)</span></label>
-                <textarea id="close-note" name="note" rows={2} maxLength={500} placeholder="e.g. Sold on 31 Dec; the new owner may contact you." />
-              </div>
-              <label className="check"><input type="checkbox" name="confirm" value="yes" required /> I understand the space stops taking new bookings now</label>
-              <div><button className="btn btn-danger" type="submit">Close this space</button></div>
-            </form>
-          </>
-        )}
-      </section>
+      {space.status === 'draft' ? (
+        <DeleteDraftCard spaceId={space.id} name={space.name} />
+      ) : space.status !== 'closed' && space.status !== 'closing' ? (
+        <p className="faint" style={{ margin: 0 }}>
+          Sold the space or stopping? <Link href={`/owner/close/${space.id}`}>Close this space</Link>
+        </p>
+      ) : null}
 
       <section id="review-history" className="card stack">
         <h2>Messages with our team</h2>

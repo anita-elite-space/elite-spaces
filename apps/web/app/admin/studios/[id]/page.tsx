@@ -26,6 +26,7 @@ import { OwnerRatesTable } from '@/components/admin/OwnerRatesTable';
 import { CustomerPricesFields } from '@/components/admin/CustomerPricesFields';
 import { ReviewTimeline } from '@/components/ReviewTimeline';
 import { SendBackForm } from '@/components/admin/SendBackForm';
+import { ReturnToBgForm } from '@/components/admin/ReturnToBgForm';
 import { SpaceActivity } from '@/components/admin/SpaceActivity';
 import type { AdminAuditEntry } from '@elite/shared';
 import { CLOSE_REASON_LABELS } from '@elite/shared';
@@ -84,7 +85,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
         <Link href={`/admin/properties/${space.id}`} className="strong-link">Owner &amp; property: {space.propertyVerification.status === 'verified' ? '✔ verified' : space.propertyVerification.status.replace('_', ' ')}</Link>
       </p>
       <Flash {...flash} />
-      {ownerNote && space.status === 'pending_review' && (
+      {ownerNote && (space.status === 'pending_review' || space.status === 'bg_approved') && (
         <div className="fix-box fix-box-info"><strong>Owner&apos;s note with this review</strong><p>“{ownerNote}”</p></div>
       )}
       {space.reviewNote && space.status === 'draft' && <div className="alert alert-warn">Sent back to the owner: {space.reviewNote}</div>}
@@ -98,18 +99,23 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
           ))}
         </ul>
         <div className="row">
-          {canManage && (space.status === 'draft' || space.status === 'pending_review') && (
+          {canManage && space.status === 'draft' && (
             <form action={studioStatusAction}>
               {hidden}
-              <input type="hidden" name="action" value="publish" />
-              <button className="btn" type="submit" disabled={!ready} title={ready ? undefined : 'Complete the checklist first'}>Publish now</button>
+              <input type="hidden" name="action" value="submit" />
+              <button className="btn" type="submit" title="Every space is checked by the BG team before final approval">Send to BG team</button>
             </form>
           )}
-          {canReview && space.status === 'pending_review' && (
+          {space.status === 'pending_review' && (
+            <span className="muted">
+              With the BG team: documents, site visit and every detail. <Link href={`/admin/properties/${space.id}`}>Open BG verification</Link>
+            </span>
+          )}
+          {canReview && space.status === 'bg_approved' && (
             <form action={studioStatusAction}>
               {hidden}
               <input type="hidden" name="action" value="verify" />
-              <button className="btn" type="submit">Approve</button>
+              <button className="btn" type="submit" disabled={!ready} title={ready ? undefined : 'Complete the checklist first'}>Approve &amp; publish</button>
             </form>
           )}
           {canManage && space.status === 'suspended' && (
@@ -120,7 +126,17 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
             </form>
           )}
         </div>
-        {canReview && space.status === 'pending_review' && <SendBackForm spaceId={space.id} />}
+        {space.status === 'bg_approved' && space.bgVerified && (
+          <p className="faint" style={{ margin: 0 }}>
+            Checked by {space.bgVerified.byName ?? 'the BG team'} on {istDateTime(space.bgVerified.at)}.
+          </p>
+        )}
+        {canReview && (space.status === 'pending_review' || space.status === 'bg_approved') && (
+          <div className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
+            <SendBackForm spaceId={space.id} />
+            {space.status === 'bg_approved' && <ReturnToBgForm spaceId={space.id} />}
+          </div>
+        )}
         {space.status === 'closing' && space.closeRequest && (
           <div id="closing" className="fix-box">
             <strong>{space.closeRequest.approvedAt ? 'Closure approved: waiting for upcoming bookings' : 'The owner wants to close this space'}</strong>
@@ -159,7 +175,12 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
         )}
       </section>
 
-      {closed && <div className="alert alert-info">This space is closed. Everything is kept for the records and can&apos;t be changed.</div>}
+      {closed && (
+        <div className="alert alert-info">
+          This space is closed. Everything is kept for the records and can&apos;t be changed.{' '}
+          <Link href={`/admin/studios/${space.id}/statement`}>View closing statement</Link>
+        </div>
+      )}
       <OwnerRatesTable rates={space.ownerRates} pricePerHourPaise={space.pricePerHourPaise} />
 
       <form id="prices" action={saveCustomerPricesAction} className="card stack">

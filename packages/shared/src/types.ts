@@ -226,6 +226,8 @@ export interface AdminSpace extends OwnerSpace {
   fromPricePerHourPaise: number;
   prices: CustomerPrices;
   depositPaise: number;
+  /** The BG team member who sent it for final approval, and when (admins only). */
+  bgVerified: { at: string; byName: string | null } | null;
   owner: { id: number; name: string | null; phone: string };
 }
 
@@ -294,7 +296,7 @@ export interface AdminUser {
 }
 
 export interface AdminDashboard {
-  studios: Record<'draft' | 'pending_review' | 'verified' | 'suspended', number>;
+  studios: Record<'draft' | 'pending_review' | 'bg_approved' | 'verified' | 'suspended', number>;
   areas: number;
   owners: number;
   upcomingBookings: number;
@@ -762,7 +764,8 @@ export interface SpaceReviewEntry {
   /** "team" for admins (owners never see which staff member). */
   by: 'owner' | 'team' | 'system';
   kind: 'submitted' | 'sent_back' | 'approved' | 'note' | 'suspended' | 'unsuspended'
-    | 'close_requested' | 'close_cancelled' | 'close_approved' | 'close_declined' | 'closed';
+    | 'close_requested' | 'close_cancelled' | 'close_approved' | 'close_declined' | 'closed'
+    | 'bg_approved' | 'returned_to_bg';
   reasons: SendBackReason[];
   text: string | null;
   createdAt: string;
@@ -909,4 +912,28 @@ export interface AdminDamageClaim extends OwnerDamageClaim {
   ownerRejectedClaims90d: number;
   adminFiles: { id: number; by: 'owner' | 'customer'; kind: 'photo' | 'bill'; mimeType: string; shared: boolean }[];
   checkinFiles: { id: number; createdAt: string }[];
+}
+
+/**
+ * Closing statement of a closed space (owner and admins). Earnings are the owner's NET amounts (after refunds,
+ * Elite Spaces' commission and fees charged to the space, plus damage compensation), month by month (India time),
+ * counted the same way as weekly payouts. No customer prices, commission or customer details.
+ */
+export interface ClosingStatement {
+  spaceId: number;
+  name: string;
+  address: string;
+  locality: string;
+  city: string;
+  activities: SpaceType[];
+  areaSqft: number | null;
+  capacity: number | null;
+  /** First time the space went live (null if it never did). */
+  liveFrom: string | null;
+  closedAt: string;
+  closeReason: CloseReason | null;
+  /** "YYYY-MM", oldest first; only months with something in them. */
+  months: { month: string; bookings: number; earningsPaise: number }[];
+  totalBookings: number;
+  totalEarningsPaise: number;
 }

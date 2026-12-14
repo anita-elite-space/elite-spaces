@@ -82,6 +82,8 @@ const STATUS_ACTIONS = {
   reject: 'Space sent back to the owner as a draft',
   suspend: 'Space suspended. It is hidden from search.',
   unsuspend: 'Space is live again',
+  'return-to-bg': 'Returned to the BG team for another check',
+  submit: 'Sent to the BG team for verification',
 } as const;
 
 export async function studioStatusAction(f: FormData) {
@@ -92,7 +94,7 @@ export async function studioStatusAction(f: FormData) {
   const body =
     action === 'reject'
       ? { reasons: f.getAll('reasons').map(String), ...(str(f, 'reason') ? { reason: str(f, 'reason') } : {}) }
-      : action === 'suspend'
+      : action === 'suspend' || action === 'return-to-bg'
         ? { reason: str(f, 'reason') }
         : {};
   await finish(back, STATUS_ACTIONS[action], () => api(`/api/admin/spaces/${spaceId}/${action}`, { method: 'POST', body }));
@@ -586,10 +588,13 @@ export async function decideDisputeAction(f: FormData) {
 export async function decidePropertyAction(f: FormData) {
   const spaceId = id(f, 'spaceId');
   const verify = str(f, 'decision') === 'verify';
-  await finish(`/admin/properties/${spaceId}`, verify ? 'Owner and property verified' : 'Sent back to the owner', () =>
+  const note = str(f, 'note');
+  await finish(`/admin/properties/${spaceId}`, verify ? 'Done: verified (and sent for final approval if it was with the BG team)' : 'Sent back to the owner', () =>
     api(`/api/admin/properties/${spaceId}/decide`, {
       method: 'POST',
-      body: verify ? { decision: 'verify' } : { decision: 'send_back', reasons: f.getAll('reasons').map(String), ...(str(f, 'note') ? { note: str(f, 'note') } : {}) },
+      body: verify
+        ? { decision: 'verify', ...(note ? { note } : {}) }
+        : { decision: 'send_back', reasons: f.getAll('reasons').map(String), spaceReasons: f.getAll('spaceReasons').map(String), ...(note ? { note } : {}) },
     }),
   );
 }

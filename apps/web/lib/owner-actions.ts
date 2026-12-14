@@ -207,16 +207,16 @@ export async function deleteOwnerPhotoAction(f: FormData) {
 /** Ask to close a space for good (sold / no longer renting). */
 export async function closeOwnerSpaceAction(f: FormData) {
   const spaceId = numericId(f);
-  if (f.get('confirm') !== 'yes') redirect(`/owner/studios/${spaceId}?error=${encodeURIComponent('Please tick the box to confirm.')}#closing`);
+  if (f.get('confirm') !== 'yes') redirect(`/owner/close/${spaceId}?error=${encodeURIComponent('Please tick the box to confirm.')}`);
   const note = str(f, 'note');
-  await finish(`/owner/studios/${spaceId}#closing`, 'Closure requested. The space is hidden from search; our team will confirm.', () =>
+  await finish(`/owner/close/${spaceId}`, 'Closure requested. The space is hidden from search; our team will confirm.', () =>
     api(`/api/owner/spaces/${spaceId}/close`, { method: 'POST', body: { reason: str(f, 'reason'), ...(note ? { note } : {}) } }),
   );
 }
 
 export async function cancelCloseOwnerSpaceAction(f: FormData) {
   const spaceId = numericId(f);
-  await finish(`/owner/studios/${spaceId}#closing`, 'Closure request cancelled', () =>
+  await finish(`/owner/close/${spaceId}`, 'Closure request cancelled', () =>
     api(`/api/owner/spaces/${spaceId}/close/cancel`, { method: 'POST' }),
   );
 }
@@ -224,8 +224,8 @@ export async function cancelCloseOwnerSpaceAction(f: FormData) {
 /** Delete a draft space (never live). */
 export async function deleteOwnerSpaceAction(f: FormData) {
   const spaceId = numericId(f);
-  if (f.get('confirm') !== 'yes') redirect(`/owner/studios/${spaceId}?error=${encodeURIComponent('Please tick the box to confirm.')}#closing`);
-  await finish(`/owner/studios/${spaceId}#closing`, 'Space deleted', () => api(`/api/owner/spaces/${spaceId}`, { method: 'DELETE' }), () => '/owner/studios');
+  if (f.get('confirm') !== 'yes') redirect(`/owner/studios/${spaceId}?error=${encodeURIComponent('Please tick the box to confirm.')}#delete`);
+  await finish(`/owner/studios/${spaceId}#delete`, 'Space deleted', () => api(`/api/owner/spaces/${spaceId}`, { method: 'DELETE' }), () => '/owner/studios');
 }
 
 /** Sends the owner & property documents to our verification team. */

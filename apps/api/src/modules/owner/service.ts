@@ -118,6 +118,27 @@ export async function scopedSpace(db: PoolConnection | typeof pool, scope: Space
   return rows[0];
 }
 
+/**
+ * Owners change a space only while it is a draft (new, or sent back by our team). Once it is sent for review or
+ * live, changes go through our team ("Messages with our team"); admins can still edit. Closed: nobody (scopedSpace).
+ */
+export function assertOwnerCanEdit(scope: SpaceScope, space: RowDataPacket): void {
+  if (scope.ownerId !== null && space.status !== 'draft') {
+    throw new HttpError(
+      409,
+      'Your space is with our team or live, so it cannot be changed here. Write to our team in Messages with our team and we will make the change.',
+      'space_locked',
+    );
+  }
+}
+
+/** Locks a space for a change to its listing (details, hours, rates, photos, equipment, rules). */
+export async function editableSpace(conn: PoolConnection, scope: SpaceScope, spaceId: number): Promise<RowDataPacket> {
+  const space = await scopedSpace(conn, scope, spaceId, true);
+  assertOwnerCanEdit(scope, space);
+  return space;
+}
+
 export async function listSpaces(ownerId: number): Promise<OwnerSpace[]> {
   const [rows] = await pool.query<RowDataPacket[]>(
     `SELECT ${DETAIL_COLUMNS} FROM spaces s WHERE s.owner_id = ? ORDER BY s.created_at DESC, s.id DESC`,
@@ -221,7 +242,7 @@ export async function createSpace(ownerId: number, input: SpaceCreateBody | Owne
 export async function updateSpace(scope: SpaceScope, spaceId: number, patch: SpaceUpdateBody | OwnerSpaceUpdateBody): Promise<void> {
   assertAccessNoteClean(patch.accessNote);
   await withTransaction(async (conn) => {
-    await scopedSpace(conn, scope, spaceId, true);
+    await editableSpace(conn, scope, spaceId);
     if (patch.locality !== undefined || patch.city !== undefined) {
       // The (possibly new) area must be an active area of the (possibly new) city.
       const [[current]] = await conn.query<RowDataPacket[]>('SELECT locality, city FROM spaces WHERE id = ?', [spaceId]);
@@ -256,7 +277,7 @@ async function replaceList(
   rows: unknown[][],
 ): Promise<void> {
   await withTransaction(async (conn) => {
-    await scopedSpace(conn, scope, spaceId, true);
+    await editableSpace(conn, scope, spaceId);
     await conn.execute(`DELETE FROM ${table} WHERE space_id = ?`, [spaceId]);
     if (rows.length > 0) {
       await conn.query(`INSERT INTO ${table} (space_id, ${columns.join(', ')}) VALUES ?`, [rows.map((r) => [spaceId, ...r])]);
@@ -344,7 +365,7 @@ export async function ownerRates(db: PoolConnection | typeof pool, spaceId: numb
 /** Replaces the owner's expected rates (slots left out are removed). Audited without the amounts. */
 export async function replaceOwnerRates(scope: SpaceScope, spaceId: number, { rates }: OwnerRatesBody): Promise<void> {
   await withTransaction(async (conn) => {
-    await scopedSpace(conn, scope, spaceId, true);
+    await editableSpace(conn, scope, spaceId);
     await conn.execute('DELETE FROM space_owner_rates WHERE space_id = ?', [spaceId]);
     if (rates.length) {
       await conn.query('INSERT INTO space_owner_rates (space_id, slot, expected_paise, max_discount_percent) VALUES ?', [
@@ -379,8 +400,9 @@ export async function assertComplete(conn: PoolConnection, s: RowDataPacket, req
   if (missing.length) throw new HttpError(400, `Add ${missing.join(', ')} first`, 'listing_incomplete');
 }
 
-/** Draft -> pending_review, only when the listing is complete. The owner may add a note for our team. */
 /**
+ * Draft -> pending_review (with the BG team), only when the listing is complete. The owner may add a note for our team.
+ * Admins can send a draft they created on an owner's behalf (no expected rates or owner documents needed then).
  * Owners also send their verification documents here (same transaction): they stay changeable until this moment and
  * are locked afterwards. Already sent or verified documents are left as they are.
  */
@@ -393,7 +415,7 @@ export async function submitForReview(scope: SpaceScope, spaceId: number, note?:
     // Owners state what they expect to earn (at least morning, afternoon and evening) so we can price the studio.
     const have = new Set((await ownerRates(conn, spaceId)).map((r) => r.slot));
     const missing = REQUIRED_PRICE_SLOTS.filter((slot) => !have.has(slot));
-    if (missing.length) {
+    if (scope.ownerId !== null && missing.length) {
       throw new HttpError(400, `Add your expected rates for ${missing.join(', ')} first`, 'rates_missing');
     }
     if (scope.ownerId !== null && s.pricing_terms_version !== PRICING_TERMS_VERSION) {

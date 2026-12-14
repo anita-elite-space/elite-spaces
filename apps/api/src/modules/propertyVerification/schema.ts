@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { OWNERSHIP_TYPES, PROPERTY_CHECKLIST, PROPERTY_DOC_KINDS, PROPERTY_ID_TYPES, PROPERTY_REASONS, PROPERTY_VERIFICATION_STATUSES } from '@elite/shared';
+import { OWNERSHIP_TYPES, PROPERTY_CHECKLIST, PROPERTY_DOC_KINDS, PROPERTY_ID_TYPES, PROPERTY_REASONS, PROPERTY_VERIFICATION_STATUSES, SEND_BACK_REASONS } from '@elite/shared';
 import { isValidDate } from '../../utils/time';
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : undefined));
@@ -19,7 +19,13 @@ export const reviewSchema = z.object({
   visitNotes: optionalText(1000),
 });
 export const decideSchema = z
-  .object({ decision: z.enum(['verify', 'send_back']), reasons: z.array(z.enum(PROPERTY_REASONS)).optional(), note: z.string().trim().max(1000).optional() })
+  .object({
+    decision: z.enum(['verify', 'send_back']),
+    reasons: z.array(z.enum(PROPERTY_REASONS)).optional(),
+    /** BG team sending a space back to the owner: what to change in the space itself. */
+    spaceReasons: z.array(z.enum(SEND_BACK_REASONS)).optional(),
+    note: z.string().trim().max(1000).optional(),
+  })
   .strict();
 /** "Send for verification": the owner declares the documents are correct. */
 export const submitSchema = z

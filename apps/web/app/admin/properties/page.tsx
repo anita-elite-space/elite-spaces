@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { requirePagePermission } from '@/lib/admin';
 import { istDateTime, SPACE_STATUS_LABELS } from '@/lib/format';
 
-export const metadata = { title: 'Property verification' };
+export const metadata = { title: 'BG verification' };
 
 const TAB: Record<string, string> = { '': 'To check', submitted: 'Sent', changes_requested: 'Changes asked', verified: 'Verified', not_started: 'Not started' };
 
@@ -15,8 +15,11 @@ export default async function PropertyQueuePage({ searchParams }: { searchParams
   const { items } = await api<{ items: AdminPropertyVerification[] }>(`/api/admin/properties${status ? `?status=${status}` : ''}`);
   return (
     <div className="stack">
-      <h1 className="admin-title">Property verification</h1>
-      <p className="muted" style={{ margin: 0 }}>Owners’ ID, ownership documents, electricity bill and optional walkthrough video, plus a site visit by our team. A space cannot go live until verified.</p>
+      <h1 className="admin-title">BG verification</h1>
+      <p className="muted" style={{ margin: 0 }}>
+        Background verification of new spaces: the owner&apos;s ID, ownership documents, electricity bill and optional walkthrough
+        video, a site visit, and every space detail (read-only). Send each space for final approval, or back to the owner.
+      </p>
       <nav className="tabs" aria-label="Status" style={{ alignSelf: 'flex-start' }}>
         {['', 'submitted', 'changes_requested', 'verified', 'not_started'].map((s) => (
           <Link key={s || 'todo'} href={s ? `/admin/properties?status=${s}` : '/admin/properties'} className={`tab ${status === s ? 'on' : ''}`}>{TAB[s]}</Link>
