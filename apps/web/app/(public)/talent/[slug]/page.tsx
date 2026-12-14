@@ -16,6 +16,7 @@ import { InterestForm } from '@/components/InterestForm';
 import { ConductGate } from '@/components/ConductGate';
 import { ReportLink } from '@/components/ReportLink';
 import { BackButton } from '@/components/BackButton';
+import { requireTalentOpen } from '@/lib/launch';
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -42,6 +43,7 @@ const PROMISES = [
 ];
 
 export default async function TalentProfilePage({ params }: Params) {
+  await requireTalentOpen();
   const { slug } = await params;
   const [t, me] = await Promise.all([load(slug), getMe()]);
   if (!t) notFound();

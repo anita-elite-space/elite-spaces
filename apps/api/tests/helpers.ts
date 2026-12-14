@@ -24,6 +24,10 @@ export interface TestContext {
 }
 
 export async function startTestApp(): Promise<TestContext> {
+  // Tests do not depend on the local launch phase in .env: bookings and talent are open unless a test closes them.
+  const { env } = await import('../src/config/env');
+  env.BOOKINGS_OPEN = undefined;
+  env.TALENT_OPEN = undefined;
   const { app } = await import('../src/app');
   const { pool } = await import('../src/config/db');
   const { testOutbox } = await import('../src/integrations/sms');

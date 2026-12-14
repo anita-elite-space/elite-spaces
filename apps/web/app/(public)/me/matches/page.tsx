@@ -13,6 +13,7 @@ import {
 } from '@/lib/format';
 import { TalentCard } from '@/components/TalentCard';
 import { ReportLink } from '@/components/ReportLink';
+import { requireTalentOpen } from '@/lib/launch';
 
 export const metadata: Metadata = { title: 'My match requests', robots: { index: false } };
 
@@ -20,6 +21,7 @@ const eventDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 export default async function MyMatchesPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+  await requireTalentOpen();
   const me = await getMe();
   if (!me) redirect('/signin?next=/me/matches');
   const sp = await searchParams;

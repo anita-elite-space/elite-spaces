@@ -5,6 +5,7 @@ import { Stars } from '@/components/Stars';
 import { api, ApiError, getMe } from '@/lib/api';
 import { istToday, minutesLabel, rupees, SPACE_TYPE_LABELS } from '@/lib/format';
 import { BookingPicker } from '@/components/BookingPicker';
+import { getLaunch } from '@/lib/launch';
 import { PriceTable } from '@/components/PriceTable';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -29,6 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function SpacePage({ params }: { params: Promise<{ slug: string }> }) {
+  const launch = await getLaunch();
   const { slug } = await params;
   const [space, me, reviews] = await Promise.all([
     loadSpace(slug),
@@ -158,6 +160,7 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
           </div>
           <PriceTable prices={space.prices} basePerHourPaise={space.pricePerHourPaise} />
           {space.depositPaise > 0 && <p className="faint" style={{ margin: 0 }}>+ {rupees(space.depositPaise)} refundable security deposit, returned 48 hours after your booking if there is no damage.</p>}
+          {launch.bookingsOpen ? (
           <BookingPicker
             spaceId={space.id}
             pricePerHourPaise={space.pricePerHourPaise}
@@ -168,6 +171,12 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
             signedIn={Boolean(me)}
             returnTo={`/spaces/${space.slug}`}
           />
+          ) : (
+            <div className="fix-box fix-box-info">
+              <strong>Bookings open soon</strong>
+              <span style={{ fontStyle: 'normal' }}>We are adding and verifying spaces in Pune. You can book this space in a few days.</span>
+            </div>
+          )}
         </aside>
       </div>
     </div>

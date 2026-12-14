@@ -1326,3 +1326,18 @@ fieldset:disabled input, fieldset:disabled select, fieldset:disabled textarea { 
 
 .booking-when-row { gap: 10px; flex-wrap: wrap; }
 .booking-reschedule { margin-top: 6px; align-self: flex-start; display: inline-flex; }
+
+/* ---------------------------------------------------------------- FAQ chat */
+.faq-chat { display: flex; flex-direction: column; gap: 14px; }
+.faq-log { display: flex; flex-direction: column; gap: 12px; }
+.faq-bubble { max-width: 85%; padding: 10px 14px; border-radius: 16px; font-size: 0.95rem; line-height: 1.5; }
+.faq-team { align-self: flex-start; background: #f2f2ef; color: #0b0b0b; border-bottom-left-radius: 4px; }
+.faq-you { align-self: flex-end; background: #0b0b0b; color: #fff; border-bottom-right-radius: 4px; }
+.faq-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.faq-choices .chip-btn { text-align: left; }
+.faq-link { display: inline-block; margin-top: 6px; font-weight: 700; color: #0b0b0b; }
+.faq-feedback { gap: 6px; }
+.faq-search input { width: 100%; }
+.faq-team-row { display: flex; align-items: center; gap: 10px; justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+
+.table .num { text-align: right; }

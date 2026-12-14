@@ -4,6 +4,7 @@ import { EVENT_TYPES, TALENT_CATEGORIES, type Paginated, type TalentSummary } fr
 import { api } from '@/lib/api';
 import { EVENT_TYPE_LABELS, TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE } from '@/lib/format';
 import { TalentCard } from '@/components/TalentCard';
+import { requireTalentOpen } from '@/lib/launch';
 
 export const metadata: Metadata = {
   title: 'Find talent',
@@ -15,6 +16,7 @@ type Query = { q?: string; category?: string; eventType?: string };
 const pick = <T extends string>(list: readonly T[], v?: string) => (v && (list as readonly string[]).includes(v) ? (v as T) : undefined);
 
 export default async function TalentPage({ searchParams }: { searchParams: Promise<Query> }) {
+  await requireTalentOpen();
   const sp = await searchParams;
   const values = {
     q: sp.q?.trim().slice(0, 100) || undefined,

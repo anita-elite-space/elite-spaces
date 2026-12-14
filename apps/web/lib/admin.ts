@@ -22,7 +22,7 @@ export const PERMISSION_LABELS: Record<AdminPermission, { title: string; help: s
   'gigs.manage': { title: 'Gigs', help: 'Open gigs board: create gigs and select applicants' },
   'enquiries.manage': { title: 'Enquiries', help: '“I’m interested” enquiries for talent' },
   'safety.manage': { title: 'Safety', help: 'Safety reports and investigations (suspends the accused); sees who reported' },
-  'support.manage': { title: 'Support chats', help: 'Read and answer Help & support chats' },
+  'support.manage': { title: 'Support chats', help: 'Read and answer Help & support chats, and see FAQ insights' },
   'admins.manage': { title: 'Role management', help: 'Add staff, assign roles and screens, and create roles (super admin)' },
   'audit.view': { title: 'Audit log', help: 'Read and export the audit log of every important change' },
 };
@@ -53,6 +53,7 @@ export const ADMIN_MENU: MenuItem[] = [
   { href: '/admin/enquiries', label: 'Enquiries', anyOf: ['enquiries.manage'] },
   { href: '/admin/safety', label: 'Safety', anyOf: ['safety.manage'] },
   { href: '/admin/support', label: 'Support chats', anyOf: ['support.manage'] },
+  { href: '/admin/faq', label: 'FAQ insights', anyOf: ['support.manage'] },
   { href: '/admin/admins', label: 'Role management', anyOf: ['admins.manage'] },
   { href: '/admin/audit', label: 'Audit log', anyOf: ['audit.view'] },
 ];

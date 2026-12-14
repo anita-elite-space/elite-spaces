@@ -1,22 +1,23 @@
 import { Router } from 'express';
 import { env } from '../../config/env';
 import { asyncHandler } from '../../middleware/asyncHandler';
-import { requireAuth } from '../../middleware/auth';
+import { requireAuth, requireNotSuspended } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
 import { validateBody } from '../../middleware/validate';
 import { gateway } from '../../integrations/razorpay';
 import { orderSchema } from './schema';
 import * as payments from './service';
+import { requireBookingsOpen } from '../../config/launch';
 
 export const paymentRoutes = Router();
 
 // POST /api/payments/order { bookingId } -> what the browser needs to open Razorpay Checkout
-paymentRoutes.post('/order', requireAuth, validateBody(orderSchema), asyncHandler(async (req, res) => {
+paymentRoutes.post('/order', requireAuth, requireNotSuspended, requireBookingsOpen, validateBody(orderSchema), asyncHandler(async (req, res) => {
   res.json(await payments.createOrder(req.user!.id, req.body.bookingId));
 }));
 
 // Development only, without Razorpay keys: pay with the fake Razorpay (a signed test webhook).
-paymentRoutes.post('/simulate', requireAuth, validateBody(orderSchema), asyncHandler(async (req, res) => {
+paymentRoutes.post('/simulate', requireAuth, requireBookingsOpen, validateBody(orderSchema), asyncHandler(async (req, res) => {
   if (env.NODE_ENV === 'production' || !gateway.isFake) throw new HttpError(404, 'Not found', 'not_found');
   res.json({ result: await payments.simulatePayment(req.user!.id, req.body.bookingId) });
 }));

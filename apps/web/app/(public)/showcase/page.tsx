@@ -5,6 +5,7 @@ import { SHOWCASE_ENABLED, TALENT_CATEGORIES, type ShowcaseItem } from '@elite/s
 import { api, getMe } from '@/lib/api';
 import { TALENT_CATEGORY_LABELS, TALENT_CATEGORY_TONE } from '@/lib/format';
 import { ShowcaseFeed } from '@/components/ShowcaseFeed';
+import { requireTalentOpen } from '@/lib/launch';
 
 export const metadata: Metadata = {
   title: SHOWCASE_ENABLED ? 'Showcase' : 'Page not found',
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ShowcasePage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
+  await requireTalentOpen();
   if (!SHOWCASE_ENABLED) notFound();
   const { category: raw } = await searchParams;
   const category = raw && (TALENT_CATEGORIES as readonly string[]).includes(raw) ? raw : undefined;

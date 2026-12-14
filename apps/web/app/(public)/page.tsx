@@ -7,6 +7,7 @@ import { SearchForm } from '@/components/SearchForm';
 import { SpaceCard } from '@/components/SpaceCard';
 import { NotifyMe } from '@/components/NotifyMe';
 import { TalentCard } from '@/components/TalentCard';
+import { getLaunch } from '@/lib/launch';
 import type { TalentSummary } from '@elite/shared';
 
 const ACTIVITY_TEXT: Record<string, string> = {
@@ -35,9 +36,10 @@ const PERKS = [
 ];
 
 export default async function HomePage() {
+  const launch = await getLaunch();
   const [featured, talent, me] = await Promise.all([
     api<Paginated<SpaceSummary>>('/api/spaces?pageSize=6', { auth: false }).catch(() => null),
-    api<Paginated<TalentSummary>>('/api/talent?pageSize=4', { auth: false }).catch(() => null),
+    launch.talentOpen ? api<Paginated<TalentSummary>>('/api/talent?pageSize=4', { auth: false }).catch(() => null) : Promise.resolve(null),
     getMe(),
   ]);
   // Signed-out visitors sign in first and land on the studio sign-up page.
@@ -158,7 +160,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ------------------------------------------------------------ talent */}
+      {/* ------------------------------------------------------------ talent (once talent is open) */}
+      {launch.talentOpen && (
       <section className="talent-band">
         <div className="hero-glow g1" aria-hidden />
         <div className="hero-glow g2" aria-hidden />
@@ -189,6 +192,7 @@ export default async function HomePage() {
           )}
         </div>
       </section>
+      )}
 
       {/* ------------------------------------------------------------ how it works */}
       <section className="section-x">

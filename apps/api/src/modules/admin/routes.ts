@@ -34,6 +34,7 @@ import {
 } from './schema';
 import * as admin from './service';
 import * as roles from './roles';
+import { faqStats } from '../faq/routes';
 import {
   TALENT_ACTIONS,
   adminTalentQuerySchema,
@@ -613,6 +614,12 @@ adminRoutes.put('/admins/:userId/permissions', can('admins.manage'), validateBod
 adminRoutes.delete('/admins/:userId', can('admins.manage'), asyncHandler(async (req, res) => {
   await roles.removeAdmin(me(req), parseId(req.params.userId, 'Admin'));
   res.status(204).end();
+}));
+
+// ---------------------------------------------------------------- FAQ chat insights (customer care)
+
+adminRoutes.get('/faq-stats', can('support.manage'), asyncHandler(async (_req, res) => {
+  res.json({ items: await faqStats() });
 }));
 
 // ---------------------------------------------------------------- roles (super admin)

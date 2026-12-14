@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { asyncHandler } from '../../middleware/asyncHandler';
-import { requireAuth } from '../../middleware/auth';
+import { requireAuth, requireNotSuspended } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
 import { validateBody } from '../../middleware/validate';
 import { bookingIdSchema, holdSchema, rescheduleOptionsSchema, rescheduleSchema, type HoldBody } from './schema';
@@ -10,6 +10,7 @@ import * as payments from '../payments/service';
 import { cancelPaidSchema } from '../payments/schema';
 import { reportHandlers } from '../disputes/routes';
 import { checkinHandlers } from '../damageClaims/routes';
+import { requireBookingsOpen } from '../../config/launch';
 
 export const bookingRoutes = Router();
 bookingRoutes.use(requireAuth);
@@ -28,6 +29,8 @@ const parseId = (value: string) => {
 // POST /api/bookings/hold  { spaceId, startsAt, durationMinutes } -> 201 held for 10 minutes, or 409 slot_taken
 bookingRoutes.post(
   '/hold',
+  requireBookingsOpen,
+  requireNotSuspended,
   validateBody(holdSchema),
   asyncHandler(async (req, res) => {
     const body = req.body as HoldBody;
@@ -59,6 +62,8 @@ bookingRoutes.get(
 );
 bookingRoutes.post(
   '/:id/reschedule',
+  requireBookingsOpen,
+  requireNotSuspended,
   validateBody(rescheduleSchema),
   asyncHandler(async (req, res) => {
     const id = parseId(req.params.id);

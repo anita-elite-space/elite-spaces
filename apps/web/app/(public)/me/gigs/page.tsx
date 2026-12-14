@@ -7,6 +7,7 @@ import { applyGigAction, declineGigAction, withdrawGigAction } from '@/lib/actio
 import { ConductGate } from '@/components/ConductGate';
 import { ReportLink } from '@/components/ReportLink';
 import { EVENT_TYPE_LABELS, istDayTime, minutesLabel, paiseToRupeesInput, rupees, TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { requireTalentOpen } from '@/lib/launch';
 
 export const metadata: Metadata = { title: 'Gigs for you', robots: { index: false } };
 
@@ -22,6 +23,7 @@ const eventDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 export default async function GigsForYouPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; conduct_error?: string }> }) {
+  await requireTalentOpen();
   const me = await getMe();
   if (!me) redirect('/signin?next=/me/gigs');
   const sp = await searchParams;

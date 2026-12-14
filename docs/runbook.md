@@ -4,6 +4,20 @@
 - OTP not arriving: check the SMS provider dashboard and DLT template approval; use the test number for store reviewers.
 - Restore test: once a quarter, restore the latest backup to a scratch database and run a few queries.
 
+## Launch phases (BOOKINGS_OPEN / TALENT_OPEN)
+Two switches in the API server's `.env` decide what is open. Empty = open in development, **closed in production**.
+The website reads them from the API (`GET /api/config`), so they are set in one place only.
+
+| Phase | Who uses it | `.env` |
+|---|---|---|
+| 1. Now | Space owners, admins, BG team. Visitors can look at live spaces; "Bookings open soon". Talent hidden. | `BOOKINGS_OPEN=false`, `TALENT_OPEN=false` |
+| 2. ~15 days later | + customers search, book, pay, cancel and reschedule | `BOOKINGS_OPEN=true`, `TALENT_OPEN=false` |
+| 3. Last | + Elite Talent, Get Matched, gigs | `BOOKINGS_OPEN=true`, `TALENT_OPEN=true` |
+
+To open a phase: edit the API's `.env`, then `pm2 reload elite-api`. Before phase 2, make sure Razorpay live keys and the
+webhook (including `payment_link.paid`) are set and tested. Closing bookings again stops new bookings only; existing
+bookings, refunds, payouts and the Razorpay webhook keep working.
+
 ## File storage (talent ID documents, selfies, auditions, portfolio)
 - Development and tests: files are saved in `apps/api/storage/` and `apps/api/storage-test/` (git-ignored). Never commit them.
 - Production: a **private** Lightsail Object Storage bucket in Mumbai (`ap-south-1`). Never enable public access on the bucket.

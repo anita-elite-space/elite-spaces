@@ -23,6 +23,8 @@ import { supportRoutes } from './modules/support/routes';
 import { notificationRoutes } from './modules/notifications/routes';
 import { disputeRoutes } from './modules/disputes/routes';
 import { damageRoutes } from './modules/damageClaims/routes';
+import { faqRoutes } from './modules/faq/routes';
+import { launch, requireTalentOpen } from './config/launch';
 
 export const app = express();
 // Nginx and the website's server run on the same machine and pass the visitor's IP in X-Forwarded-For.
@@ -38,17 +40,20 @@ app.use(express.json({ limit: '1mb' }));
 app.use(generalLimiter);
 
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'elite-spaces-api' }));
+// Which launch phases are open (the website shows or hides booking and talent from this).
+app.get('/api/config', (_req, res) => res.json({ bookingsOpen: launch.bookingsOpen, talentOpen: launch.talentOpen }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/localities', localityRoutes);
 app.use('/api/spaces', spaceRoutes);
-app.use('/api/talent', talentRoutes);
-app.use('/api/matches', matchRoutes);
-app.use('/api/gigs', gigRoutes);
-app.use('/api/showcase', showcaseRoutes);
+app.use('/api/talent', requireTalentOpen, talentRoutes);
+app.use('/api/matches', requireTalentOpen, matchRoutes);
+app.use('/api/gigs', requireTalentOpen, gigRoutes);
+app.use('/api/showcase', requireTalentOpen, showcaseRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/support', supportRoutes);
+app.use('/api/faq', faqRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/disputes', disputeRoutes);
 app.use('/api/damage', damageRoutes);

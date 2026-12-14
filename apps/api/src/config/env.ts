@@ -39,6 +39,12 @@ const schema = z.object({
   /** ClamAV daemon (clamd) for the virus check on uploads. Required in production; empty = no scanning (development). */
   CLAMAV_HOST: z.preprocess(emptyToUndefined, z.string().optional()),
   CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
+  /**
+   * Launch phases (see docs/runbook.md): customers can book spaces / talent and Get Matched are public.
+   * "true" or "false". Not set: open in development and tests, CLOSED in production (so nothing opens by mistake).
+   */
+  BOOKINGS_OPEN: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).optional()),
+  TALENT_OPEN: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).optional()),
 });
 
 export const env = schema

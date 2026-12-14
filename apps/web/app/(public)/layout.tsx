@@ -7,20 +7,24 @@ import { MenuCloser } from '@/components/MenuCloser';
 import { Icon } from '@/components/Icon';
 import { unreadNotifications } from '@/lib/notifications';
 import { firstName, formatPhone } from '@/lib/format';
+import { getLaunch } from '@/lib/launch';
 
-const NAV = [
-  { href: '/spaces', label: 'Spaces', isNew: false, desc: 'Dance, music, podcast and photo spaces by the hour' },
+const SPACES_NAV = { href: '/spaces', label: 'Spaces', isNew: false, desc: 'Dance, music, podcast and photo spaces by the hour' };
+const TALENT_NAV = [
   { href: '/talent', label: 'Talent', isNew: true, desc: 'Verified dancers, singers, DJs and anchors' },
   { href: '/talent/match', label: 'Get Matched', isNew: false, desc: 'Tell us about your event, we shortlist talent' },
   ...(SHOWCASE_ENABLED ? [{ href: '/showcase', label: 'Showcase', isNew: false, desc: 'Short videos from our talent' }] : []),
 ];
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const me = await getMe();
+  const [me, launch] = await Promise.all([getMe(), getLaunch()]);
+  // Launch phases: talent links appear only once talent is open.
+  const NAV = [SPACES_NAV, ...(launch.talentOpen ? TALENT_NAV : [])];
   // Unread replies from our support team (badge in the menu and on the chat button).
   const unread = me ? ((await api<{ unread: number }>('/api/support/unread').catch(() => null))?.unread ?? 0) : 0;
   const bellCount = me ? await unreadNotifications() : 0;
-  const helpHref = me ? '/me/support' : '/signin?next=/me/support';
+  // Help opens the FAQ chat first; from there "Chat with our team" opens the human support chat.
+  const helpHref = '/help';
   // Staff (admin accounts, e.g. the BG team) get a short menu: no customer bookings, reports or support chats.
   const staff = me?.role === 'admin';
   // Studio owners sign up from /owner (sign-in first if needed); owners see their dashboard instead.
@@ -43,7 +47,7 @@ export default async function PublicLayout({ children }: { children: React.React
               </Link>
             ))}
             {!staff && <Link href={helpHref}>Help</Link>}
-            {!me && <Link href="/talent/join">Join as talent</Link>}
+            {!me && launch.talentOpen && <Link href="/talent/join">Join as talent</Link>}
             {studioLink && <Link href={studioLink.href} className="nav-studio">{studioLink.label}</Link>}
           </nav>
           <div className="spacer" />
@@ -81,11 +85,15 @@ export default async function PublicLayout({ children }: { children: React.React
                   <>
                     <span className="user-menu-label">Bookings</span>
                     <Link href="/bookings">My bookings</Link>
-                    <Link href="/me/matches">My match requests</Link>
-                    {SHOWCASE_ENABLED && <Link href="/me/saved">Saved videos</Link>}
-                    <span className="user-menu-label">Talent</span>
-                    <Link href="/me/talent">My talent profile</Link>
-                    <Link href="/me/gigs">Gigs for me</Link>
+                    {launch.talentOpen && (
+                      <>
+                        <Link href="/me/matches">My match requests</Link>
+                        {SHOWCASE_ENABLED && <Link href="/me/saved">Saved videos</Link>}
+                        <span className="user-menu-label">Talent</span>
+                        <Link href="/me/talent">My talent profile</Link>
+                        <Link href="/me/gigs">Gigs for me</Link>
+                      </>
+                    )}
                     <span className="user-menu-label">Help</span>
                     <Link href="/me/notifications">
                       Notifications
@@ -149,7 +157,7 @@ export default async function PublicLayout({ children }: { children: React.React
                 ) : (
                   <>
                     <Link href="/signin" className="btn btn-gradient btn-block">Sign in</Link>
-                    <Link href="/talent/join" className="btn btn-ghost btn-block">Join as talent</Link>
+                    {launch.talentOpen && <Link href="/talent/join" className="btn btn-ghost btn-block">Join as talent</Link>}
                   </>
                 )}
                 {!staff && <Link href={helpHref} className="btn btn-ghost btn-block"><Icon name="chat" size={18} /> Help &amp; support</Link>}
@@ -180,8 +188,8 @@ export default async function PublicLayout({ children }: { children: React.React
             <Link href="/spaces?type=music">Music rooms</Link>
             <Link href="/spaces?type=podcast">Podcast spaces</Link>
             <Link href="/spaces?type=photo">Photo spaces</Link>
-            <Link href="/talent">Find talent</Link>
-            <Link href="/talent/join">Join as talent</Link>
+            {launch.talentOpen && <Link href="/talent">Find talent</Link>}
+            {launch.talentOpen && <Link href="/talent/join">Join as talent</Link>}
             <Link href="/owner">List your space</Link>
           </div>
           <div className="stack-sm">

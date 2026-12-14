@@ -6,6 +6,7 @@ import { getMe } from '@/lib/api';
 import { createMatchAction } from '@/lib/actions';
 import { ConductGate } from '@/components/ConductGate';
 import { EVENT_TYPE_LABELS, istToday, minutesLabel, TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { requireTalentOpen } from '@/lib/launch';
 
 export const metadata: Metadata = {
   title: 'Get Matched',
@@ -15,6 +16,7 @@ export const metadata: Metadata = {
 const DURATIONS = [60, 90, 120, 180, 240, 360, 480];
 
 export default async function GetMatchedPage({ searchParams }: { searchParams: Promise<{ error?: string; conduct_error?: string }> }) {
+  await requireTalentOpen();
   const me = await getMe();
   if (!me) redirect('/signin?next=/talent/match');
   const { error, conduct_error } = await searchParams;

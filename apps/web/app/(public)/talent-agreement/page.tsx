@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { TALENT_AGREEMENT_VERSION } from '@elite/shared';
+import { requireTalentOpen } from '@/lib/launch';
 
 export const metadata: Metadata = { title: 'Talent Agreement' };
 
 // DRAFT based on docs/product/elite-talent-business-rules.md. Must be reviewed by a lawyer before launch.
 // When this text changes, change TALENT_AGREEMENT_VERSION in @elite/shared so talent accept the new version.
-export default function TalentAgreementPage() {
+export default async function TalentAgreementPage() {
+  await requireTalentOpen();
   return (
     <div className="container section legal" style={{ maxWidth: 820 }}>
       <div className="alert alert-warn" style={{ marginBottom: 20 }}>

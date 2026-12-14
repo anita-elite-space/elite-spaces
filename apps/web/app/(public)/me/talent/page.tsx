@@ -11,6 +11,7 @@ import { EmergencyContactsFields } from '@/components/EmergencyContactsForm';
 import type { EmergencyContact } from '@elite/shared';
 import { VerificationPanel } from '@/components/VerificationPanel';
 import { PortfolioManager } from '@/components/PortfolioManager';
+import { requireTalentOpen } from '@/lib/launch';
 
 export const metadata: Metadata = { title: 'My talent profile', robots: { index: false } };
 
@@ -41,6 +42,7 @@ const STATUS_HELP: Record<string, string> = {
 };
 
 export default async function MyTalentPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; conduct_error?: string }> }) {
+  await requireTalentOpen();
   const me = await getMe();
   if (!me) redirect('/signin?next=/me/talent');
   if (me.role === 'admin') {

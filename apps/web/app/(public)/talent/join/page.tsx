@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getMe } from '@/lib/api';
 import { TALENT_CATEGORY_LABELS } from '@/lib/format';
+import { requireTalentOpen } from '@/lib/launch';
 
 const TALENT_HERO_TEXT: Record<string, string> = {
   choreographer: 'Sangeet, stage and wedding routines',
@@ -35,6 +36,7 @@ const STEPS = [
 ];
 
 export default async function JoinTalentPage() {
+  await requireTalentOpen();
   const me = await getMe();
   const isAdmin = me?.role === 'admin';
   const start = me ? '/me/talent' : `/signin?next=${encodeURIComponent('/me/talent')}`;
