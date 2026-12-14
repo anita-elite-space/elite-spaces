@@ -71,6 +71,9 @@ export function BookingPicker({ spaceId, pricePerHourPaise, prices, depositPaise
   const inRange = (i: number) => start !== null && i > start && i < start + duration / SLOT_MINUTES;
   const chosen = start !== null && slots ? slots[start] : null;
   const fits = durations.includes(duration);
+  // When the booking ends: the next slot is NOT part of it (it stays free for the next customer).
+  const endsAt = chosen && fits ? new Date(new Date(chosen.startsAt).getTime() + duration * 60_000).toISOString() : null;
+  const endsHere = (s: AvailabilitySlot) => endsAt !== null && s.startsAt === endsAt;
   // Same rules as the server (time of day, weekend, packages), so the customer sees exactly what they will pay.
   const quote = useMemo(() => {
     if (!chosen) return null;
@@ -106,6 +109,7 @@ export function BookingPicker({ spaceId, pricePerHourPaise, prices, depositPaise
 
       <div>
         <label>Start time</label>
+        <p className="faint slot-help">Pick your start time. Each slot is 30 minutes; your booking ends at the time shown.</p>
         {loading || slots === null ? (
           <p className="faint">Loading times…</p>
         ) : slots.length === 0 ? (
@@ -116,12 +120,14 @@ export function BookingPicker({ spaceId, pricePerHourPaise, prices, depositPaise
               <button
                 key={s.startsAt}
                 type="button"
-                className={`slot${inRange(i) ? ' in-range' : ''}`}
+                className={`slot${inRange(i) ? ' in-range' : ''}${endsHere(s) ? ' ends-here' : ''}`}
                 disabled={!s.available}
                 aria-pressed={start === i}
                 onClick={() => pick(i)}
+                title={endsHere(s) ? 'Your booking ends here; this slot is not included' : undefined}
               >
                 {istTime(s.startsAt)}
+                {endsHere(s) && <span className="slot-ends">ends</span>}
               </button>
             ))}
           </div>
@@ -141,6 +147,11 @@ export function BookingPicker({ spaceId, pricePerHourPaise, prices, depositPaise
                 </option>
               ))}
             </select>
+          )}
+          {endsAt && chosen && (
+            <p className="booking-range">
+              Your booking: <strong>{istTime(chosen.startsAt)} – {istTime(endsAt)}</strong> ({minutesLabel(duration)})
+            </p>
           )}
         </div>
       )}

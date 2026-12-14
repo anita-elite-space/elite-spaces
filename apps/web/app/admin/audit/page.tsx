@@ -15,7 +15,7 @@ const VALID: Record<(typeof KEYS)[number], RegExp> = {
 
 /** Every recorded action on the platform (read-only). Only for admins with "Manage admins". */
 export default async function AuditLogPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requirePagePermission('/admin/audit', 'admins.manage');
+  await requirePagePermission('/admin/audit', 'audit.view');
   const sp = await searchParams;
   const filters: Record<string, string> = {};
   for (const k of KEYS) if (sp[k] && VALID[k].test(sp[k]!.trim())) filters[k] = sp[k]!.trim();

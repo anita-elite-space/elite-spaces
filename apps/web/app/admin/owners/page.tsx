@@ -55,7 +55,7 @@ export default async function OwnersPage({ searchParams }: { searchParams: Promi
                   <td>{o.phone}</td>
                   <td>{o.studioCount}</td>
                   <td>
-                    {has(perms, 'admins.manage') && (
+                    {has(perms, 'audit.view') && (
                       <Link href={`/admin/audit?actorId=${o.id}`} className="btn btn-ghost btn-small">View activity</Link>
                     )}{' '}
                     {has(perms, 'support.manage') && (

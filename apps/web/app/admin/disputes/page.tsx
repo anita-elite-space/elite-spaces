@@ -8,7 +8,7 @@ import { istDateTime } from '@/lib/format';
 export const metadata = { title: 'Space reports' };
 
 export default async function AdminDisputesPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  await requirePagePermission('/admin/disputes', 'payments.manage');
+  await requirePagePermission('/admin/disputes', 'disputes.manage');
   const sp = await searchParams;
   const status = (DISPUTE_STATUSES as readonly string[]).includes(sp.status ?? '') ? sp.status! : 'open';
   const { items } = await api<{ items: AdminBookingDispute[] }>(`/api/admin/disputes?status=${status}`);

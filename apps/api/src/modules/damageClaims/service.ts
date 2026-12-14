@@ -1,7 +1,7 @@
 // Damage claims (decisions 2026-12-12). Owners and customers never deal with each other: everything goes through
 // Elite Spaces.
 // - Owner reports to our team only, within 24 h of the booking end: what happened, Rs 100 - 25,000, 1-5 photos, bill.
-// - Our team (payments.manage) screens it: rejects, or forwards to the customer ONLY the photos it ticks and ITS OWN
+// - Our team (damage.manage) screens it: rejects, or forwards to the customer ONLY the photos it ticks and ITS OWN
 //   message. The owner's text never reaches the customer.
 // - The customer accepts or disputes within 48 h, to our team only (the owner never sees the reply).
 // - Our team decides: not liable, or liable for up to the claim -> Razorpay payment link; no new bookings until paid.
@@ -261,7 +261,7 @@ export async function report(ownerId: number, publicId: string, body: { descript
         stored.map((f) => [res.insertId, 'owner', f.kind, f.key, f.mime, f.size]),
       ]);
       await audit(conn, ownerId, 'damage_report', 'booking', Number(b.id), { claim: res.insertId, amountPaise: body.amountPaise });
-      await notifyAdmins(conn, 'payments.manage', {
+      await notifyAdmins(conn, 'damage.manage', {
         kind: 'damage_reported',
         title: 'Damage reported by an owner',
         body: `Booking ${bookingCode(publicId)}: ${formatPaise(body.amountPaise)} claimed. Please screen it before anything goes to the customer.`,
@@ -386,7 +386,7 @@ async function depositAvailable(db: Db, bookingId: number): Promise<number> {
 
 async function flagCustomer(conn: PoolConnection, renterId: number) {
   if ((await liableClaims(conn, renterId)) < DAMAGE_CUSTOMER_FLAG_LIMIT) return;
-  await notifyAdmins(conn, 'payments.manage', {
+  await notifyAdmins(conn, 'damage.manage', {
     kind: 'damage_flag',
     title: 'Customer flagged: repeated damage',
     body: `A customer has ${DAMAGE_CUSTOMER_FLAG_LIMIT} or more upheld damage claims in ${DAMAGE_FLAG_DAYS} days. Please review their account.`,
@@ -395,7 +395,7 @@ async function flagCustomer(conn: PoolConnection, renterId: number) {
 }
 async function flagOwner(conn: PoolConnection, ownerId: number) {
   if ((await rejectedClaims(conn, ownerId)) < DAMAGE_OWNER_FLAG_LIMIT) return;
-  await notifyAdmins(conn, 'payments.manage', {
+  await notifyAdmins(conn, 'damage.manage', {
     kind: 'damage_flag',
     title: 'Owner flagged: repeated rejected damage claims',
     body: `An owner has ${DAMAGE_OWNER_FLAG_LIMIT} or more rejected damage claims in ${DAMAGE_FLAG_DAYS} days. Please review.`,
@@ -430,7 +430,7 @@ export async function respond(userId: number, id: number, body: { response: 'acc
         ]);
       }
       await audit(conn, userId, 'damage_response', 'booking', Number(r.booking_id), { claim: id, response: body.response });
-      await notifyAdmins(conn, 'payments.manage', {
+      await notifyAdmins(conn, 'damage.manage', {
         kind: 'damage_response',
         title: `Customer ${body.response === 'accept' ? 'accepted' : 'disputed'} a damage claim`,
         body: `Booking ${bookingCode(r.public_id)}. Please decide.`,

@@ -21,6 +21,8 @@ export default async function PublicLayout({ children }: { children: React.React
   const unread = me ? ((await api<{ unread: number }>('/api/support/unread').catch(() => null))?.unread ?? 0) : 0;
   const bellCount = me ? await unreadNotifications() : 0;
   const helpHref = me ? '/me/support' : '/signin?next=/me/support';
+  // Staff (admin accounts, e.g. the BG team) get a short menu: no customer bookings, reports or support chats.
+  const staff = me?.role === 'admin';
   // Studio owners sign up from /owner (sign-in first if needed); owners see their dashboard instead.
   const studioLink = me?.role === 'owner'
     ? { href: '/owner', label: 'Space dashboard', desc: 'Your bookings, calendar and spaces' }
@@ -40,7 +42,7 @@ export default async function PublicLayout({ children }: { children: React.React
                 {n.isNew && <span className="new-dot">New</span>}
               </Link>
             ))}
-            <Link href={helpHref}>Help</Link>
+            {!staff && <Link href={helpHref}>Help</Link>}
             {!me && <Link href="/talent/join">Join as talent</Link>}
             {studioLink && <Link href={studioLink.href} className="nav-studio">{studioLink.label}</Link>}
           </nav>
@@ -66,32 +68,40 @@ export default async function PublicLayout({ children }: { children: React.React
                   {!me.name && <Link href="/account" className="user-menu-addname">Add your name</Link>}
                   <span className="faint">{formatPhone(me.phone)}</span>
                 </div>
-                <span className="user-menu-label">Bookings</span>
-                <Link href="/bookings">My bookings</Link>
-                <Link href="/me/matches">My match requests</Link>
-                {SHOWCASE_ENABLED && <Link href="/me/saved">Saved videos</Link>}
-                {me.role !== 'admin' && (
+                {staff ? (
                   <>
+                    <Link href="/admin" className="nav-admin">Admin console</Link>
+                    <Link href="/admin/notifications">
+                      Notifications
+                      {bellCount > 0 && <span className="badge badge-bad">{bellCount}</span>}
+                    </Link>
+                    <Link href="/account">Profile and settings</Link>
+                  </>
+                ) : (
+                  <>
+                    <span className="user-menu-label">Bookings</span>
+                    <Link href="/bookings">My bookings</Link>
+                    <Link href="/me/matches">My match requests</Link>
+                    {SHOWCASE_ENABLED && <Link href="/me/saved">Saved videos</Link>}
                     <span className="user-menu-label">Talent</span>
                     <Link href="/me/talent">My talent profile</Link>
                     <Link href="/me/gigs">Gigs for me</Link>
+                    <span className="user-menu-label">Help</span>
+                    <Link href="/me/notifications">
+                      Notifications
+                      {bellCount > 0 && <span className="badge badge-bad">{bellCount}</span>}
+                    </Link>
+                    <Link href="/me/support">
+                      Support chats
+                      {unread > 0 && <span className="badge badge-bad">{unread}</span>}
+                    </Link>
+                    <Link href="/me/reports">My reports</Link>
+                    <span className="user-menu-label">Account</span>
+                    <Link href="/account">Profile and settings</Link>
+                    {me.role === 'owner' && <Link href="/owner">Space dashboard</Link>}
+                    {me.role === 'renter' && <Link href="/owner">List your space</Link>}
                   </>
                 )}
-                <span className="user-menu-label">Help</span>
-                <Link href="/me/notifications">
-                  Notifications
-                  {bellCount > 0 && <span className="badge badge-bad">{bellCount}</span>}
-                </Link>
-                <Link href="/me/support">
-                  Support chats
-                  {unread > 0 && <span className="badge badge-bad">{unread}</span>}
-                </Link>
-                <Link href="/me/reports">My reports</Link>
-                <span className="user-menu-label">Account</span>
-                <Link href="/account">Profile and settings</Link>
-                {me.role === 'owner' && <Link href="/owner">Space dashboard</Link>}
-                {me.role === 'renter' && <Link href="/owner">List your space</Link>}
-                {me.role === 'admin' && <Link href="/admin" className="nav-admin">Admin console</Link>}
                 <form action={signOutAction}>
                   <button className="user-menu-signout" type="submit">Sign out</button>
                 </form>
@@ -132,7 +142,9 @@ export default async function PublicLayout({ children }: { children: React.React
                 </>
               )}
               <div className="menu-actions">
-                {me ? (
+                {staff ? (
+                  <Link href="/admin" className="btn btn-gradient btn-block">Admin console</Link>
+                ) : me ? (
                   <Link href="/bookings" className="btn btn-gradient btn-block">My bookings</Link>
                 ) : (
                   <>
@@ -140,7 +152,7 @@ export default async function PublicLayout({ children }: { children: React.React
                     <Link href="/talent/join" className="btn btn-ghost btn-block">Join as talent</Link>
                   </>
                 )}
-                <Link href={helpHref} className="btn btn-ghost btn-block"><Icon name="chat" size={18} /> Help &amp; support</Link>
+                {!staff && <Link href={helpHref} className="btn btn-ghost btn-block"><Icon name="chat" size={18} /> Help &amp; support</Link>}
               </div>
             </nav>
           </details>
@@ -148,11 +160,13 @@ export default async function PublicLayout({ children }: { children: React.React
       </header>
       <main>{children}</main>
       {/* Customer care chat, on every page. */}
-      <Link href={helpHref} className="chat-fab">
-        <Icon name="chat" size={20} />
-        <span className="chat-fab-text">Chat with us</span>
-        {unread > 0 && <span className="chat-fab-badge">{unread}</span>}
-      </Link>
+      {!staff && (
+        <Link href={helpHref} className="chat-fab">
+          <Icon name="chat" size={20} />
+          <span className="chat-fab-text">Chat with us</span>
+          {unread > 0 && <span className="chat-fab-badge">{unread}</span>}
+        </Link>
+      )}
       <footer className="site-footer">
         <div className="container footer-grid">
           <div className="stack-sm">

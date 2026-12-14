@@ -292,7 +292,24 @@ export interface AdminUser {
   id: number;
   name: string | null;
   phone: string;
+  roles: { id: number; name: string }[];
+  /** Screens given to this person on top of their roles. */
+  extraPermissions: AdminPermission[];
+  /** Everything they may do: their roles' screens + extras. */
   permissions: AdminPermission[];
+}
+
+/** A named bundle of screen permissions (Role management). */
+export interface AdminRole {
+  id: number;
+  name: string;
+  description: string | null;
+  /** Built-in roles keep their name and cannot be deleted. */
+  builtin: boolean;
+  /** The Super admin role: always every permission. */
+  locked: boolean;
+  permissions: AdminPermission[];
+  memberCount: number;
 }
 
 export interface AdminDashboard {

@@ -45,7 +45,7 @@ damageRoutes.post('/:id/simulate-pay', asyncHandler(async (req, res) => {
 }));
 
 damageRoutes.get('/:id/files/:fileId', asyncHandler(async (req, res) => {
-  const isPaymentsAdmin = req.user!.role === 'admin' && (await loadPermissions(req.user!.id)).includes('payments.manage');
+  const isPaymentsAdmin = req.user!.role === 'admin' && (await loadPermissions(req.user!.id)).includes('damage.manage');
   const file = await damage.claimFile({ id: req.user!.id, role: req.user!.role, isPaymentsAdmin }, idOf(req.params.id), idOf(req.params.fileId, 'File'));
   await sendStoredFile(req, res, file, 'private, no-store');
 }));

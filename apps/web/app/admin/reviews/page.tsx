@@ -9,7 +9,7 @@ import { reviewVisibilityAction } from '@/lib/admin-actions';
 export const metadata = { title: 'Reviews' };
 
 export default async function AdminReviewsPage({ searchParams }: { searchParams: Promise<{ hidden?: string; ok?: string; error?: string }> }) {
-  await requirePagePermission('/admin/reviews', 'studios.review', 'studios.manage');
+  await requirePagePermission('/admin/reviews', 'reviews.manage');
   const sp = await searchParams;
   const hidden = sp.hidden === 'yes' ? 'yes' : sp.hidden === 'no' ? 'no' : undefined;
   const { items } = await api<{ items: AdminReview[] }>(`/api/admin/reviews${hidden ? `?hidden=${hidden}` : ''}`);

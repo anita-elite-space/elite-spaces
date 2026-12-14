@@ -22,7 +22,7 @@ type Query = FlashMessage & { q?: string; category?: string };
 
 export default async function MatchRequestPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Query> }) {
   const { id } = await params;
-  await requirePagePermission(`/admin/matches/${id}`, 'talent.manage');
+  await requirePagePermission(`/admin/matches/${id}`, 'matches.manage');
   const sp = await searchParams;
   if (!/^\d{1,15}$/.test(id)) notFound();
 

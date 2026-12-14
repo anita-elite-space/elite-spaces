@@ -43,11 +43,23 @@ export const ownerCreateSchema = z.object({ phone: phoneSchema, name: z.string()
 
 const permissions = z.array(z.enum(ADMIN_PERMISSIONS)).max(ADMIN_PERMISSIONS.length).transform((p) => [...new Set(p)]);
 
+const roleIds = z.array(z.number().int().positive()).max(30).transform((r) => [...new Set(r)]);
+
 export const adminCreateSchema = z
-  .object({ phone: phoneSchema, name: z.string().trim().min(2).max(120).optional(), permissions })
+  .object({ phone: phoneSchema, name: z.string().trim().min(2).max(120).optional(), roleIds: roleIds.default([]), permissions: permissions.default([]) })
   .strict();
 
 export const permissionsSchema = z.object({ permissions }).strict();
+/** A person's roles and extra screen permissions. */
+export const accessSchema = z.object({ roleIds, permissions }).strict();
+
+const roleName = z.string().trim().min(2).max(80);
+export const roleCreateSchema = z
+  .object({ name: roleName, description: z.string().trim().max(255).nullable().optional(), permissions: permissions.refine((p) => p.length > 0, 'Choose at least one screen') })
+  .strict();
+export const roleUpdateSchema = z
+  .object({ name: roleName.optional(), description: z.string().trim().max(255).nullable().optional(), permissions: permissions.optional() })
+  .strict();
 
 export type AdminSpacesQuery = z.infer<typeof adminSpacesQuerySchema>;
 export type AdminSpaceCreateBody = z.infer<typeof adminSpaceCreateSchema>;

@@ -20,7 +20,7 @@ const APP_LABELS: Record<string, { text: string; tone: string }> = {
 
 export default async function GigPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<FlashMessage> }) {
   const { id } = await params;
-  await requirePagePermission(`/admin/gigs/${id}`, 'talent.manage');
+  await requirePagePermission(`/admin/gigs/${id}`, 'gigs.manage');
   const sp = await searchParams;
   if (!/^\d{1,15}$/.test(id)) notFound();
   let g: AdminGig;

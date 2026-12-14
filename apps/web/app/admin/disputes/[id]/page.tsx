@@ -13,7 +13,7 @@ export const metadata = { title: 'Space report' };
 
 export default async function AdminDisputePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { id } = await params;
-  await requirePagePermission(`/admin/disputes/${id}`, 'payments.manage');
+  await requirePagePermission(`/admin/disputes/${id}`, 'disputes.manage');
   if (!/^\d{1,15}$/.test(id)) notFound();
   const sp = await searchParams;
   let d: AdminBookingDispute;

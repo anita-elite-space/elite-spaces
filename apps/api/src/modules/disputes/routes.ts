@@ -10,7 +10,7 @@ import { HttpError } from '../../middleware/error';
 import { ownerReplySchema, reportSchema } from './schema';
 import * as disputes from './service';
 
-/** Reading a report and its photos (customer, owner of the space, or admins with payments.manage). */
+/** Reading a report and its photos (customer, owner of the space, or admins with disputes.manage). */
 export const disputeRoutes = Router();
 
 // Own copy (importing the owner router's helper would create an import cycle).
@@ -22,7 +22,7 @@ function parseId(raw: string | undefined, what: string): number {
 disputeRoutes.use(requireAuth);
 
 const isPaymentsAdmin = async (user: { id: number; role: string }) =>
-  user.role === 'admin' && (await loadPermissions(user.id)).includes('payments.manage');
+  user.role === 'admin' && (await loadPermissions(user.id)).includes('disputes.manage');
 
 disputeRoutes.get('/:id', asyncHandler(async (req, res) => {
   res.json(await disputes.getDispute(req.user!, parseId(req.params.id, 'Report'), await isPaymentsAdmin(req.user!)));

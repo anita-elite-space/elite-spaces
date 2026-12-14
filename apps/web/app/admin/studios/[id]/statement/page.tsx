@@ -11,7 +11,7 @@ export const metadata = { title: 'Closing statement' };
 export default async function AdminClosingStatementPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^\d{1,15}$/.test(id)) notFound();
-  await requirePagePermission(`/admin/studios/${id}/statement`, 'studios.manage', 'studios.review', 'payments.manage');
+  await requirePagePermission(`/admin/studios/${id}/statement`, 'studios.manage', 'studios.review', 'payouts.manage');
   let st: ClosingStatement | null = null;
   let ownerName: string | null = null;
   try {

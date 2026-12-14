@@ -1,11 +1,11 @@
 // "Space not ready / not clean" disputes (decisions 2026-12-12):
 // - The customer reports from 15 min before to 30 min after the start of a confirmed booking, with 1-3 photos.
 // - The owner can reply once (text, optional photos). Owners never see amounts or contact details.
-// - An admin (payments.manage) decides: uphold = booking cancelled, full refund, owner gets nothing and pays
+// - An admin (disputes.manage) decides: uphold = booking cancelled, full refund, owner gets nothing and pays
 //   Razorpay's fee; partial = part refunded, owner paid on the rest; reject = booking stands.
 // - Open disputes hold the booking out of payouts. 3 upheld/partial disputes in 90 days suspend the space.
 // - Photos are re-encoded (location data removed), stored privately and shown only to the customer, the owner
-//   of the space and admins with payments.manage. Notes and files are removed when the author deletes their account.
+//   of the space and admins with disputes.manage. Notes and files are removed when the author deletes their account.
 import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
@@ -133,7 +133,7 @@ async function toAdmin(r: RowDataPacket): Promise<AdminBookingDispute> {
   };
 }
 
-/** One report, for the customer who made it, the owner of the space, or an admin with payments.manage. */
+/** One report, for the customer who made it, the owner of the space, or an admin with disputes.manage. */
 export async function getDispute(user: AuthUser, id: number, isPaymentsAdmin: boolean): Promise<BookingDispute | AdminBookingDispute> {
   const [rows] = await pool.query<RowDataPacket[]>(`${SELECT} WHERE d.id = ?`, [id]);
   const r = rows[0];
@@ -336,14 +336,14 @@ async function notifyDispute(conn: PoolConnection, id: number, event: 'opened' |
       body: `Booking ${code} at "${r.space_name}": ${issue}. Please reply with your side; our team decides soon.`,
       link: ownerLink,
     });
-    await notifyAdmins(conn, 'payments.manage', {
+    await notifyAdmins(conn, 'disputes.manage', {
       kind: 'dispute_opened',
       title: 'New report: space not ready',
       body: `Booking ${code} at "${r.space_name}": ${issue}.`,
       link: `/admin/disputes/${id}`,
     });
   } else if (event === 'replied') {
-    await notifyAdmins(conn, 'payments.manage', {
+    await notifyAdmins(conn, 'disputes.manage', {
       kind: 'dispute_replied',
       title: 'Owner replied to a report',
       body: `Booking ${code} at "${r.space_name}".`,

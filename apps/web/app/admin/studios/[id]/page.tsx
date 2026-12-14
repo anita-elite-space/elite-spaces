@@ -181,34 +181,36 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
           <Link href={`/admin/studios/${space.id}/statement`}>View closing statement</Link>
         </div>
       )}
-      <OwnerRatesTable rates={space.ownerRates} pricePerHourPaise={space.pricePerHourPaise} />
-
-      <form id="prices" action={saveCustomerPricesAction} className="card stack">
-        <h2 style={{ margin: 0 }}>Customer prices by time</h2>
-        <p className="faint" style={{ margin: 0 }}>
-          What customers pay for each slot. Weekdays: morning before 12 pm, afternoon 12–5 pm, evening from 5 pm; weekend all day Sat and Sun.
-          Packages apply automatically when cheaper. Owners never see these prices.
-        </p>
-        <fieldset disabled={!canEdit} className="plain-fieldset stack">
-          {hidden}
-          <CustomerPricesFields prices={space.prices} ownerRates={space.ownerRates} basePerHourPaise={space.pricePerHourPaise} depositPaise={space.depositPaise} />
-          <div><button className="btn" type="submit">Save customer prices</button></div>
-        </fieldset>
-      </form>
 
       <fieldset disabled={!canEdit} className="plain-fieldset stack">
         {!canManage && !closed && <div className="alert alert-warn">You can view this space but not edit it.</div>}
 
         {/* ---------------------------------------------------------- details */}
-        <form action={updateStudioAction} className="card stack">
+        <form id="details" action={updateStudioAction} className="card stack">
           <h2 style={{ margin: 0 }}>Details</h2>
           {hidden}
           <StudioDetailsFields space={space} areas={areas} admin />
           <div><button className="btn" type="submit">Save details</button></div>
         </form>
 
+        {/* ---------------------------------------------------------- customer prices (below Details) */}
+        <OwnerRatesTable rates={space.ownerRates} pricePerHourPaise={space.pricePerHourPaise} />
+
+        <form id="prices" action={saveCustomerPricesAction} className="card stack">
+          <h2 style={{ margin: 0 }}>Customer prices by time</h2>
+          <p className="faint" style={{ margin: 0 }}>
+            What customers pay for each slot. Weekdays: morning before 12 pm, afternoon 12–5 pm, evening from 5 pm; weekend all day Sat and Sun.
+            Packages apply automatically when cheaper. Owners never see these prices.
+          </p>
+          <fieldset disabled={!canEdit} className="plain-fieldset stack">
+            {hidden}
+            <CustomerPricesFields prices={space.prices} ownerRates={space.ownerRates} basePerHourPaise={space.pricePerHourPaise} depositPaise={space.depositPaise} />
+            <div><button className="btn" type="submit">Save customer prices</button></div>
+          </fieldset>
+        </form>
+
         {/* ---------------------------------------------------------- hours */}
-        <form action={saveHoursAction} className="card stack">
+        <form id="hours" action={saveHoursAction} className="card stack">
           <h2 style={{ margin: 0 }}>Opening hours</h2>
           <p className="faint" style={{ margin: 0 }}>India time. Choose “Closed” for days the space is shut.</p>
           {hidden}
@@ -230,7 +232,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
 
         <div className="two-col">
           {/* ---------------------------------------------------------- equipment */}
-          <form action={saveEquipmentAction} className="card stack">
+          <form id="equipment" action={saveEquipmentAction} className="card stack">
             <h2 style={{ margin: 0 }}>Equipment</h2>
             <p className="faint" style={{ margin: 0 }}>Tap what the space has, or add your own. Use − and + for quantities.</p>
             {hidden}
@@ -239,7 +241,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
           </form>
 
           {/* ---------------------------------------------------------- rules */}
-          <form action={saveRulesAction} className="card stack">
+          <form id="rules" action={saveRulesAction} className="card stack">
             <h2 style={{ margin: 0 }}>House rules</h2>
             <p className="faint" style={{ margin: 0 }}>Tap common rules, or add your own.</p>
             {hidden}
@@ -252,7 +254,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
         <h2 style={{ margin: 0 }}>Review history and notes</h2>
         <ReviewTimeline entries={space.reviewHistory} viewer="admin" />
       </section>
-      <SpaceActivity items={activity} spaceId={space.id} canSeeFullLog={has(perms, 'admins.manage')} />
+      <SpaceActivity items={activity} spaceId={space.id} canSeeFullLog={has(perms, 'audit.view')} />
     </div>
   );
 }

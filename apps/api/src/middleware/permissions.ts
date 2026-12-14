@@ -13,7 +13,7 @@ declare module 'express-serve-static-core' {
 /** Current permissions of an admin, read fresh from the database (revocations apply immediately). */
 export async function loadPermissions(userId: number): Promise<AdminPermission[]> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    "SELECT p.permission FROM admin_permissions p JOIN users u ON u.id = p.user_id WHERE p.user_id = ? AND u.role = 'admin' AND u.deleted_at IS NULL",
+    "SELECT p.permission FROM admin_effective_permissions p JOIN users u ON u.id = p.user_id WHERE p.user_id = ? AND u.role = 'admin' AND u.deleted_at IS NULL",
     [userId],
   );
   return rows.map((r) => r.permission as AdminPermission);

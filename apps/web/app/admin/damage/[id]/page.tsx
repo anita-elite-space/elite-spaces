@@ -12,7 +12,7 @@ export const metadata = { title: 'Damage claim' };
 
 export default async function DamageClaimPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { id } = await params;
-  await requirePagePermission(`/admin/damage/${id}`, 'payments.manage');
+  await requirePagePermission(`/admin/damage/${id}`, 'damage.manage');
   if (!/^\d{1,15}$/.test(id)) notFound();
   const sp = await searchParams;
   let c: AdminDamageClaim;

@@ -1,6 +1,6 @@
 // Business logic for admins. Keep SQL here, not in routes. Every change is written to audit_log.
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { AdminDashboard, AdminPermission, AdminSpace, AdminUser, OwnerSummary, Paginated, SpaceStatus } from '@elite/shared';
+import type { AdminDashboard, AdminSpace, OwnerSummary, Paginated, SpaceStatus } from '@elite/shared';
 import { OWNER_TERMS_VERSION, PRICING_TERMS_VERSION, SEND_BACK_REASON_LABELS, type SendBackReason } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
@@ -239,93 +239,4 @@ export async function createOwner(adminId: number, body: OwnerCreateBody): Promi
   return { id, name: rows[0].name, phone: rows[0].phone, studioCount: 0 };
 }
 
-// ---------------------------------------------------------------- admins and permissions
-
-export async function listAdmins(): Promise<AdminUser[]> {
-  const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT u.id, u.name, u.phone, GROUP_CONCAT(p.permission ORDER BY p.permission) AS perms
-       FROM users u LEFT JOIN admin_permissions p ON p.user_id = u.id
-      WHERE u.role = 'admin' AND u.deleted_at IS NULL
-      GROUP BY u.id ORDER BY u.name IS NULL, u.name, u.id`,
-  );
-  return rows.map((r) => ({
-    id: Number(r.id),
-    name: r.name,
-    phone: r.phone,
-    permissions: r.perms ? (String(r.perms).split(',') as AdminPermission[]) : [],
-  }));
-}
-
-async function getAdmin(userId: number): Promise<AdminUser> {
-  const admin = (await listAdmins()).find((a) => a.id === userId);
-  if (!admin) throw new HttpError(404, 'Admin not found', 'admin_not_found');
-  return admin;
-}
-
-/** There must always be at least one admin who can manage admins. */
-async function assertAnotherSuperAdmin(conn: import('mysql2/promise').PoolConnection, excludingUserId: number) {
-  const [[row]] = await conn.query<RowDataPacket[]>(
-    `SELECT COUNT(*) AS n FROM admin_permissions p JOIN users u ON u.id = p.user_id
-      WHERE p.permission = 'admins.manage' AND u.role = 'admin' AND u.deleted_at IS NULL AND p.user_id <> ?`,
-    [excludingUserId],
-  );
-  if (Number(row.n) === 0) throw new HttpError(409, 'At least one admin must be able to manage admins', 'last_super_admin');
-}
-
-/** Makes a person an admin with the given permissions (creating the account for the phone if needed). */
-export async function createAdmin(actorId: number, body: AdminCreateBody): Promise<AdminUser> {
-  const userId = await withTransaction(async (conn) => {
-    const [rows] = await conn.query<RowDataPacket[]>('SELECT id, role, deleted_at FROM users WHERE phone = ? FOR UPDATE', [body.phone]);
-    const existing = rows[0];
-    if (existing?.deleted_at) throw new HttpError(409, 'This number belongs to a deleted account', 'account_deleted');
-    if (existing?.role === 'admin') throw new HttpError(409, 'This person is already an admin', 'already_admin');
-    let id: number;
-    if (existing) {
-      id = Number(existing.id);
-      const [[owns]] = await conn.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM spaces WHERE owner_id = ?', [id]);
-      if (Number(owns.n) > 0) throw new HttpError(409, 'This person owns spaces. Use a different number for their admin account.', 'owns_studios');
-      await conn.execute("UPDATE users SET role = 'admin', name = COALESCE(?, name) WHERE id = ?", [body.name ?? null, id]);
-    } else {
-      const [res] = await conn.execute<ResultSetHeader>("INSERT INTO users (phone, name, role) VALUES (?, ?, 'admin')", [body.phone, body.name ?? null]);
-      id = res.insertId;
-    }
-    if (body.permissions.length) {
-      await conn.query('INSERT INTO admin_permissions (user_id, permission, granted_by) VALUES ?', [body.permissions.map((p) => [id, p, actorId])]);
-    }
-    await audit(conn, actorId, 'admin_create', 'user', id, { permissions: body.permissions, previous_role: existing?.role ?? null });
-    return id;
-  });
-  return getAdmin(userId);
-}
-
-export async function setPermissions(actorId: number, userId: number, permissions: AdminPermission[]): Promise<AdminUser> {
-  await withTransaction(async (conn) => {
-    const [rows] = await conn.query<RowDataPacket[]>("SELECT id FROM users WHERE id = ? AND role = 'admin' AND deleted_at IS NULL FOR UPDATE", [userId]);
-    if (!rows[0]) throw new HttpError(404, 'Admin not found', 'admin_not_found');
-    if (!permissions.includes('admins.manage')) {
-      if (userId === actorId) throw new HttpError(409, 'You cannot remove your own permission to manage admins', 'own_super_admin');
-      await assertAnotherSuperAdmin(conn, userId);
-    }
-    await conn.execute('DELETE FROM admin_permissions WHERE user_id = ?', [userId]);
-    if (permissions.length) {
-      await conn.query('INSERT INTO admin_permissions (user_id, permission, granted_by) VALUES ?', [permissions.map((p) => [userId, p, actorId])]);
-    }
-    await audit(conn, actorId, 'admin_permissions', 'user', userId, { permissions });
-  });
-  return getAdmin(userId);
-}
-
-/** Removes admin access. The account stays as a normal user. */
-export async function removeAdmin(actorId: number, userId: number): Promise<void> {
-  await withTransaction(async (conn) => {
-    if (userId === actorId) throw new HttpError(409, 'You cannot remove your own admin access', 'remove_self');
-    const [rows] = await conn.query<RowDataPacket[]>("SELECT id FROM users WHERE id = ? AND role = 'admin' AND deleted_at IS NULL FOR UPDATE", [userId]);
-    if (!rows[0]) throw new HttpError(404, 'Admin not found', 'admin_not_found');
-    await assertAnotherSuperAdmin(conn, userId);
-    await conn.execute('DELETE FROM admin_permissions WHERE user_id = ?', [userId]);
-    await conn.execute("UPDATE users SET role = 'renter' WHERE id = ?", [userId]);
-    // End their sessions so the old admin token cannot be refreshed.
-    await conn.execute('UPDATE refresh_tokens SET revoked_at = UTC_TIMESTAMP() WHERE user_id = ? AND revoked_at IS NULL', [userId]);
-    await audit(conn, actorId, 'admin_remove', 'user', userId);
-  });
-}
+// Admins, roles and permissions: see ./roles.ts

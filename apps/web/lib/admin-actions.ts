@@ -50,28 +50,28 @@ export async function createStudioAction(f: FormData) {
 
 export async function updateStudioAction(f: FormData) {
   const spaceId = id(f);
-  await finish(`/admin/studios/${spaceId}`, 'Details saved', () =>
+  await finish(`/admin/studios/${spaceId}#details`, 'Details saved', () =>
     api(`/api/admin/spaces/${spaceId}`, { method: 'PATCH', body: studioDetails(f) }),
   );
 }
 
 export async function saveHoursAction(f: FormData) {
   const spaceId = id(f);
-  await finish(`/admin/studios/${spaceId}`, 'Opening hours saved', () =>
+  await finish(`/admin/studios/${spaceId}#hours`, 'Opening hours saved', () =>
     api(`/api/admin/spaces/${spaceId}/hours`, { method: 'PUT', body: { hours: openingHours(f) } }),
   );
 }
 
 export async function saveEquipmentAction(f: FormData) {
   const spaceId = id(f);
-  await finish(`/admin/studios/${spaceId}`, 'Equipment saved', () =>
+  await finish(`/admin/studios/${spaceId}#equipment`, 'Equipment saved', () =>
     api(`/api/admin/spaces/${spaceId}/equipment`, { method: 'PUT', body: { equipment: equipmentList(f) } }),
   );
 }
 
 export async function saveRulesAction(f: FormData) {
   const spaceId = id(f);
-  await finish(`/admin/studios/${spaceId}`, 'House rules saved', () =>
+  await finish(`/admin/studios/${spaceId}#rules`, 'House rules saved', () =>
     api(`/api/admin/spaces/${spaceId}/rules`, { method: 'PUT', body: { rules: lines(f, 'rules') } }),
   );
 }
@@ -142,25 +142,59 @@ export async function createOwnerAction(f: FormData) {
 const chosenPermissions = (f: FormData) =>
   f.getAll('permissions').map(String).filter((p): p is AdminPermission => (ADMIN_PERMISSIONS as readonly string[]).includes(p));
 
+const chosenRoles = (f: FormData) => f.getAll('roleIds').map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+
+/** Role management → People: add a staff member with roles and optional extra screens. */
 export async function createAdminAction(f: FormData) {
-  await finish('/admin/admins', 'Admin added. They can sign in with this phone number.', () =>
+  await finish('/admin/admins', 'Staff member added. They can sign in with this phone number.', () =>
     api('/api/admin/admins', {
       method: 'POST',
-      body: { phone: str(f, 'phone'), ...(str(f, 'name') ? { name: str(f, 'name') } : {}), permissions: chosenPermissions(f) },
+      body: { phone: str(f, 'phone'), ...(str(f, 'name') ? { name: str(f, 'name') } : {}), roleIds: chosenRoles(f), permissions: chosenPermissions(f) },
     }),
   );
 }
 
-export async function setPermissionsAction(f: FormData) {
+/** A person's roles and extra screens. */
+export async function setAccessAction(f: FormData) {
   const userId = id(f);
-  await finish('/admin/admins', 'Permissions saved', () =>
-    api(`/api/admin/admins/${userId}/permissions`, { method: 'PUT', body: { permissions: chosenPermissions(f) } }),
-  );
+  await finish(`/admin/admins/people/${userId}`, 'Roles and screens saved', () =>
+    api(`/api/admin/admins/${userId}/access`, { method: 'PUT', body: { roleIds: chosenRoles(f), permissions: chosenPermissions(f) } }),
+  () => '/admin/admins');
 }
 
 export async function removeAdminAction(f: FormData) {
   const userId = id(f);
-  await finish('/admin/admins', 'Admin access removed', () => api(`/api/admin/admins/${userId}`, { method: 'DELETE' }));
+  await finish('/admin/admins', 'Staff access removed', () => api(`/api/admin/admins/${userId}`, { method: 'DELETE' }));
+}
+
+/** Role management → Roles. */
+export async function createRoleAction(f: FormData) {
+  await finish('/admin/admins?tab=roles', 'Role created', () =>
+    api('/api/admin/roles', {
+      method: 'POST',
+      body: { name: str(f, 'name'), description: str(f, 'description') || null, permissions: chosenPermissions(f) },
+    }),
+  );
+}
+
+export async function updateRoleAction(f: FormData) {
+  const roleId = id(f);
+  const locked = f.get('locked') === 'yes';
+  await finish(`/admin/admins/roles/${roleId}`, 'Role saved', () =>
+    api(`/api/admin/roles/${roleId}`, {
+      method: 'PATCH',
+      body: {
+        ...(f.has('name') ? { name: str(f, 'name') } : {}),
+        description: str(f, 'description') || null,
+        ...(locked ? {} : { permissions: chosenPermissions(f) }),
+      },
+    }),
+  () => '/admin/admins?tab=roles');
+}
+
+export async function deleteRoleAction(f: FormData) {
+  const roleId = id(f);
+  await finish('/admin/admins?tab=roles', 'Role deleted', () => api(`/api/admin/roles/${roleId}`, { method: 'DELETE' }));
 }
 
 // ---------------------------------------------------------------- talent

@@ -31,11 +31,14 @@ async function main() {
     );
     const user = rows[0];
     if (!user) throw new Error(`No user with phone ${phone}. Ask them to sign in to the app once, then run this again.`);
-    // Run by someone with server/database access: grants full access, including managing other admins.
-    const all = ['studios.manage', 'studios.review', 'areas.manage', 'owners.manage', 'talent.manage', 'admins.manage'];
+    // Run by someone with server/database access: gives the built-in Super admin role (every screen,
+    // including Role management).
     await conn.beginTransaction();
     await conn.execute("UPDATE users SET role = 'admin' WHERE id = ?", [user.id]);
-    await conn.query('INSERT IGNORE INTO admin_permissions (user_id, permission) VALUES ?', [all.map((p) => [user.id, p])]);
+    await conn.execute(
+      "INSERT IGNORE INTO admin_user_roles (user_id, role_id) SELECT ?, id FROM admin_roles WHERE builtin_key = 'super_admin'",
+      [user.id],
+    );
     await conn.execute(
       "INSERT INTO audit_log (actor_id, action, entity, entity_id, meta) VALUES (NULL, 'make_admin', 'user', ?, JSON_OBJECT('previous_role', ?, 'via', 'cli'))",
       [user.id, user.role],
@@ -43,7 +46,7 @@ async function main() {
     await conn.commit();
     console.log(
       user.role === 'admin'
-        ? `User ${user.id} was already an admin; full permissions ensured.`
+        ? `User ${user.id} was already an admin; the Super admin role is ensured.`
         : `User ${user.id} is now a super admin (was ${user.role}). They must sign in again for it to take effect.`,
     );
   } finally {

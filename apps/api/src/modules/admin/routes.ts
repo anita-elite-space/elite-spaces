@@ -27,9 +27,13 @@ import {
   ownerCreateSchema,
   ownerSearchSchema,
   permissionsSchema,
+  accessSchema,
+  roleCreateSchema,
+  roleUpdateSchema,
   reasonSchema,
 } from './schema';
 import * as admin from './service';
+import * as roles from './roles';
 import {
   TALENT_ACTIONS,
   adminTalentQuerySchema,
@@ -151,7 +155,7 @@ const status = (action: admin.SpaceAction, withReason = false) =>
     res.json(await admin.changeStatus(me(req), parseId(req.params.spaceId), action, withReason ? req.body.reason : undefined));
   });
 
-adminRoutes.get('/spaces/:spaceId/statement', can('studios.manage', 'studios.review', 'payments.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/spaces/:spaceId/statement', can('studios.manage', 'studios.review', 'payouts.manage'), asyncHandler(async (req, res) => {
   res.json(await closing.closingStatement(admin.adminScope(me(req)), parseId(req.params.spaceId)));
 }));
 adminRoutes.post('/spaces/:spaceId/close/approve', can('studios.manage'), asyncHandler(async (req, res) => {
@@ -312,47 +316,47 @@ adminRoutes.delete('/talent-media/:mediaId', can('talent.manage'), asyncHandler(
 
 // ---------------------------------------------------------------- Get Matched
 
-adminRoutes.get('/matches', can('talent.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/matches', can('matches.manage'), asyncHandler(async (req, res) => {
   res.json({ items: await matches.adminList(adminMatchQuerySchema.parse(req.query).status) });
 }));
 
-adminRoutes.get('/matches/:id', can('talent.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/matches/:id', can('matches.manage'), asyncHandler(async (req, res) => {
   res.json(await matches.adminGet(parseId(req.params.id, 'Request')));
 }));
 
-adminRoutes.put('/matches/:id/shortlist', can('talent.manage'), validateBody(shortlistSchema), asyncHandler(async (req, res) => {
+adminRoutes.put('/matches/:id/shortlist', can('matches.manage'), validateBody(shortlistSchema), asyncHandler(async (req, res) => {
   res.json(await matches.sendShortlist(me(req), parseId(req.params.id, 'Request'), req.body));
 }));
 
-adminRoutes.post('/matches/:id/close', can('talent.manage'), validateBody(closeSchema), asyncHandler(async (req, res) => {
+adminRoutes.post('/matches/:id/close', can('matches.manage'), validateBody(closeSchema), asyncHandler(async (req, res) => {
   res.json(await matches.close(me(req), parseId(req.params.id, 'Request'), req.body.reason));
 }));
 
 // ---------------------------------------------------------------- Open gigs board
 
-adminRoutes.get('/gigs', can('talent.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/gigs', can('gigs.manage'), asyncHandler(async (req, res) => {
   res.json({ items: await gigs.adminList(adminGigQuerySchema.parse(req.query).status) });
 }));
 
-adminRoutes.post('/gigs', can('talent.manage'), validateBody(gigCreateSchema), asyncHandler(async (req, res) => {
+adminRoutes.post('/gigs', can('gigs.manage'), validateBody(gigCreateSchema), asyncHandler(async (req, res) => {
   res.status(201).json(await gigs.create(me(req), req.body));
 }));
 
-adminRoutes.get('/gigs/:id', can('talent.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/gigs/:id', can('gigs.manage'), asyncHandler(async (req, res) => {
   res.json(await gigs.adminGet(parseId(req.params.id, 'Gig')));
 }));
 
-adminRoutes.patch('/gigs/:id', can('talent.manage'), validateBody(gigUpdateSchema), asyncHandler(async (req, res) => {
+adminRoutes.patch('/gigs/:id', can('gigs.manage'), validateBody(gigUpdateSchema), asyncHandler(async (req, res) => {
   res.json(await gigs.update(me(req), parseId(req.params.id, 'Gig'), req.body));
 }));
 
 for (const action of ['open', 'close', 'cancel'] as const) {
-  adminRoutes.post(`/gigs/:id/${action}`, can('talent.manage'), asyncHandler(async (req, res) => {
+  adminRoutes.post(`/gigs/:id/${action}`, can('gigs.manage'), asyncHandler(async (req, res) => {
     res.json(await gigs.changeStatus(me(req), parseId(req.params.id, 'Gig'), action));
   }));
 }
 
-adminRoutes.post('/gigs/:id/select', can('talent.manage'), validateBody(selectSchema), asyncHandler(async (req, res) => {
+adminRoutes.post('/gigs/:id/select', can('gigs.manage'), validateBody(selectSchema), asyncHandler(async (req, res) => {
   res.json(await gigs.select(me(req), parseId(req.params.id, 'Gig'), req.body));
 }));
 
@@ -407,11 +411,11 @@ adminRoutes.get('/incident-files/:fileId', can('safety.manage'), asyncHandler(as
   await sendStoredFile(req, res, await safety.evidenceFile(me(req), parseId(req.params.fileId, 'File'), req.headers.range), 'no-store, private');
 }));
 
-adminRoutes.get('/enquiries', can('talent.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/enquiries', can('enquiries.manage'), asyncHandler(async (req, res) => {
   res.json({ items: await talent.listEnquiries(enquiryQuerySchema.parse(req.query).status) });
 }));
 
-adminRoutes.patch('/enquiries/:id', can('talent.manage'), validateBody(enquiryUpdateSchema), asyncHandler(async (req, res) => {
+adminRoutes.patch('/enquiries/:id', can('enquiries.manage'), validateBody(enquiryUpdateSchema), asyncHandler(async (req, res) => {
   res.json(await talent.updateEnquiry(me(req), parseId(req.params.id, 'Enquiry'), req.body));
 }));
 
@@ -445,9 +449,9 @@ adminRoutes.post('/support/:id/reopen', can('support.manage'), asyncHandler(asyn
   res.json(await support.adminReopen(me(req), parseId(req.params.id, 'Chat')));
 }));
 
-// ---------------------------------------------------------------- bookings and refunds (payments.manage)
+// ---------------------------------------------------------------- bookings and refunds (bookings.manage)
 
-adminRoutes.get('/bookings', can('payments.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/bookings', can('bookings.manage'), asyncHandler(async (req, res) => {
   res.json({ items: await payments.adminListBookings(adminBookingsQuerySchema.parse(req.query)) });
 }));
 
@@ -456,28 +460,28 @@ const bookingRef = (value: string) => {
   return value;
 };
 
-adminRoutes.get('/bookings/:id', can('payments.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/bookings/:id', can('bookings.manage'), asyncHandler(async (req, res) => {
   res.json(await payments.adminGetBooking(bookingRef(req.params.id)));
 }));
 
-adminRoutes.post('/bookings/:id/cancel', can('payments.manage'), validateBody(adminCancelSchema), asyncHandler(async (req, res) => {
+adminRoutes.post('/bookings/:id/cancel', can('bookings.manage'), validateBody(adminCancelSchema), asyncHandler(async (req, res) => {
   const id = bookingRef(req.params.id);
   await payments.adminCancel(me(req), id, req.body);
   res.json(await payments.adminGetBooking(id));
 }));
 
-// ---------------------------------------------------------------- weekly owner payouts (payments.manage)
+// ---------------------------------------------------------------- weekly owner payouts (payouts.manage)
 
-adminRoutes.get('/payouts', can('payments.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/payouts', can('payouts.manage'), asyncHandler(async (req, res) => {
   const week = weekQuerySchema.parse(req.query).week ?? payouts.lastWeekMonday();
   res.json({ week, weeks: await payouts.payoutWeeks(), items: await payouts.adminPayouts(payouts.mondayOf(week)) });
 }));
 
-adminRoutes.post('/payouts/calculate', can('payments.manage'), validateBody(calculateSchema), asyncHandler(async (req, res) => {
+adminRoutes.post('/payouts/calculate', can('payouts.manage'), validateBody(calculateSchema), asyncHandler(async (req, res) => {
   res.json({ items: await payouts.calculateWeek(req.body.week, me(req)) });
 }));
 
-adminRoutes.post('/payouts/:id/paid', can('payments.manage'), validateBody(markPaidSchema), asyncHandler(async (req, res) => {
+adminRoutes.post('/payouts/:id/paid', can('payouts.manage'), validateBody(markPaidSchema), asyncHandler(async (req, res) => {
   res.json(await payouts.markPaid(me(req), parseId(req.params.id, 'Payout'), req.body.reference));
 }));
 
@@ -512,46 +516,46 @@ adminRoutes.post('/properties/:spaceId/decide', can('properties.verify'), valida
   res.json(await propertyVerification.decide(me(req), parseId(req.params.spaceId), req.body));
 }));
 
-// ---------------------------------------------------------------- "space not ready" disputes (payments.manage)
+// ---------------------------------------------------------------- "space not ready" disputes (disputes.manage)
 
-adminRoutes.get('/disputes', can('payments.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/disputes', can('disputes.manage'), asyncHandler(async (req, res) => {
   res.json({ items: await disputes.adminList(disputeListSchema.parse(req.query).status) });
 }));
-adminRoutes.get('/disputes/:id', can('payments.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/disputes/:id', can('disputes.manage'), asyncHandler(async (req, res) => {
   res.json(await disputes.getDispute(req.user!, parseId(req.params.id, 'Report'), true));
 }));
-adminRoutes.post('/disputes/:id/decide', can('payments.manage'), validateBody(decideSchema), asyncHandler(async (req, res) => {
+adminRoutes.post('/disputes/:id/decide', can('disputes.manage'), validateBody(decideSchema), asyncHandler(async (req, res) => {
   res.json(await disputes.decide(me(req), parseId(req.params.id, 'Report'), req.body));
 }));
 
-// ---------------------------------------------------------------- damage claims (payments.manage)
+// ---------------------------------------------------------------- damage claims (damage.manage)
 
-adminRoutes.get('/damage', can('payments.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/damage', can('damage.manage'), asyncHandler(async (req, res) => {
   res.json({ items: await damageClaims.adminList(damageListSchema.parse(req.query).status) });
 }));
-adminRoutes.get('/damage/checkin-files/:fileId', can('payments.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/damage/checkin-files/:fileId', can('damage.manage'), asyncHandler(async (req, res) => {
   await sendStoredFile(req, res, await damageClaims.checkinFile(parseId(req.params.fileId, 'File')), 'private, no-store');
 }));
-adminRoutes.get('/damage/:id', can('payments.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/damage/:id', can('damage.manage'), asyncHandler(async (req, res) => {
   res.json(await damageClaims.adminGet(parseId(req.params.id, 'Damage claim')));
 }));
-adminRoutes.post('/damage/:id/forward', can('payments.manage'), validateBody(damageForwardSchema), asyncHandler(async (req, res) => {
+adminRoutes.post('/damage/:id/forward', can('damage.manage'), validateBody(damageForwardSchema), asyncHandler(async (req, res) => {
   res.json(await damageClaims.forward(me(req), parseId(req.params.id, 'Damage claim'), req.body));
 }));
-adminRoutes.post('/damage/:id/reject', can('payments.manage'), validateBody(damageRejectSchema), asyncHandler(async (req, res) => {
+adminRoutes.post('/damage/:id/reject', can('damage.manage'), validateBody(damageRejectSchema), asyncHandler(async (req, res) => {
   res.json(await damageClaims.reject(me(req), parseId(req.params.id, 'Damage claim'), req.body.note));
 }));
-adminRoutes.post('/damage/:id/decide', can('payments.manage'), validateBody(damageDecideSchema), asyncHandler(async (req, res) => {
+adminRoutes.post('/damage/:id/decide', can('damage.manage'), validateBody(damageDecideSchema), asyncHandler(async (req, res) => {
   res.json(await damageClaims.decide(me(req), parseId(req.params.id, 'Damage claim'), req.body));
 }));
 
 // ---------------------------------------------------------------- audit log (read-only)
 
-adminRoutes.get('/audit', can('admins.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/audit', can('audit.view'), asyncHandler(async (req, res) => {
   res.json(await auditLog.adminAudit(adminAuditQuerySchema.parse(req.query)));
 }));
 
-adminRoutes.get('/audit/export.csv', can('admins.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/audit/export.csv', can('audit.view'), asyncHandler(async (req, res) => {
   const csv = await auditLog.adminAuditCsv(adminAuditQuerySchema.parse(req.query));
   res.setHeader('content-type', 'text/csv; charset=utf-8');
   res.setHeader('content-disposition', `attachment; filename="elite-spaces-audit-${new Date().toISOString().slice(0, 10)}.csv"`);
@@ -564,7 +568,7 @@ adminRoutes.get('/spaces/:spaceId/activity', can('studios.manage', 'studios.revi
   res.json(await auditLog.adminAudit({ before: q.before, entity: 'space', entityId: parseId(req.params.spaceId) }));
 }));
 
-adminRoutes.get('/payouts/export.csv', can('payments.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/payouts/export.csv', can('payouts.manage'), asyncHandler(async (req, res) => {
   const week = payouts.mondayOf(weekQuerySchema.parse(req.query).week ?? payouts.lastWeekMonday());
   res.setHeader('content-type', 'text/csv; charset=utf-8');
   res.setHeader('content-disposition', `attachment; filename="elite-spaces-payouts-${week}.csv"`);
@@ -572,18 +576,18 @@ adminRoutes.get('/payouts/export.csv', can('payments.manage'), asyncHandler(asyn
   res.send(await payouts.payoutsCsv(week));
 }));
 
-// ---------------------------------------------------------------- reviews (studios.review)
+// ---------------------------------------------------------------- reviews (reviews.manage)
 
-adminRoutes.get('/reviews', can('studios.review', 'studios.manage'), asyncHandler(async (req, res) => {
+adminRoutes.get('/reviews', can('reviews.manage'), asyncHandler(async (req, res) => {
   res.json({ items: await reviews.adminReviews(adminReviewsQuerySchema.parse(req.query).hidden) });
 }));
 
-adminRoutes.post('/reviews/:id/hide', can('studios.review', 'studios.manage'), validateBody(hideReviewSchema), asyncHandler(async (req, res) => {
+adminRoutes.post('/reviews/:id/hide', can('reviews.manage'), validateBody(hideReviewSchema), asyncHandler(async (req, res) => {
   await reviews.setHidden(me(req), parseId(req.params.id, 'Review'), true, req.body.reason);
   res.json({ ok: true });
 }));
 
-adminRoutes.post('/reviews/:id/unhide', can('studios.review', 'studios.manage'), asyncHandler(async (req, res) => {
+adminRoutes.post('/reviews/:id/unhide', can('reviews.manage'), asyncHandler(async (req, res) => {
   await reviews.setHidden(me(req), parseId(req.params.id, 'Review'), false);
   res.json({ ok: true });
 }));
@@ -591,18 +595,38 @@ adminRoutes.post('/reviews/:id/unhide', can('studios.review', 'studios.manage'),
 // ---------------------------------------------------------------- admins (super admin)
 
 adminRoutes.get('/admins', can('admins.manage'), asyncHandler(async (_req, res) => {
-  res.json({ items: await admin.listAdmins() });
+  res.json({ items: await roles.listAdmins() });
 }));
 
 adminRoutes.post('/admins', can('admins.manage'), validateBody(adminCreateSchema), asyncHandler(async (req, res) => {
-  res.status(201).json(await admin.createAdmin(me(req), req.body));
+  res.status(201).json(await roles.createAdmin(me(req), req.body));
+}));
+
+adminRoutes.put('/admins/:userId/access', can('admins.manage'), validateBody(accessSchema), asyncHandler(async (req, res) => {
+  res.json(await roles.setAccess(me(req), parseId(req.params.userId, 'Admin'), req.body));
 }));
 
 adminRoutes.put('/admins/:userId/permissions', can('admins.manage'), validateBody(permissionsSchema), asyncHandler(async (req, res) => {
-  res.json(await admin.setPermissions(me(req), parseId(req.params.userId, 'Admin'), req.body.permissions));
+  res.json(await roles.setPermissions(me(req), parseId(req.params.userId, 'Admin'), req.body.permissions));
 }));
 
 adminRoutes.delete('/admins/:userId', can('admins.manage'), asyncHandler(async (req, res) => {
-  await admin.removeAdmin(me(req), parseId(req.params.userId, 'Admin'));
+  await roles.removeAdmin(me(req), parseId(req.params.userId, 'Admin'));
+  res.status(204).end();
+}));
+
+// ---------------------------------------------------------------- roles (super admin)
+
+adminRoutes.get('/roles', can('admins.manage'), asyncHandler(async (_req, res) => {
+  res.json({ items: await roles.listRoles() });
+}));
+adminRoutes.post('/roles', can('admins.manage'), validateBody(roleCreateSchema), asyncHandler(async (req, res) => {
+  res.status(201).json(await roles.createRole(me(req), req.body));
+}));
+adminRoutes.patch('/roles/:roleId', can('admins.manage'), validateBody(roleUpdateSchema), asyncHandler(async (req, res) => {
+  res.json(await roles.updateRole(me(req), parseId(req.params.roleId, 'Role'), req.body));
+}));
+adminRoutes.delete('/roles/:roleId', can('admins.manage'), asyncHandler(async (req, res) => {
+  await roles.deleteRole(me(req), parseId(req.params.roleId, 'Role'));
   res.status(204).end();
 }));

@@ -33,10 +33,12 @@ export async function startTestApp(): Promise<TestContext> {
   if (!db.endsWith('_test')) throw new Error(`Refusing to run tests against database "${db}"`);
   for (const table of [
     'support_messages', 'support_conversations', 'talent_emergency_contacts', 'incident_files', 'incident_events', 'incidents', 'showcase_likes', 'showcase_saves', 'gig_applications', 'gigs', 'match_shortlist', 'match_requests', 'talent_enquiries', 'talent_videos', 'talent_media', 'talent_profiles', 'reviews', 'payouts', 'payment_events', 'refunds', 'payments', 'damage_claim_files', 'damage_claims', 'booking_checkin_files', 'booking_dispute_files', 'booking_disputes', 'space_verification_files', 'space_verifications', 'booking_slots', 'bookings', 'availability_blocks', 'availability_rules', 'space_rules', 'equipment',
-    'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'audit_log', 'admin_permissions', 'notifications', 'blocked_talent_phones', 'users',
+    'space_photos', 'spaces', 'refresh_tokens', 'otp_codes', 'device_tokens', 'audit_log', 'admin_permissions', 'admin_user_roles', 'notifications', 'blocked_talent_phones', 'users',
   ]) {
     await pool.query(`DELETE FROM ${table}`);
   }
+  // Built-in staff roles stay (migration 069); roles tests created go.
+  await pool.query('DELETE FROM admin_roles WHERE builtin_key IS NULL');
   // Keep the areas created by migration 002; remove ones tests added (names start with "T-").
   await pool.query("DELETE FROM localities WHERE name LIKE 'T-%'");
 

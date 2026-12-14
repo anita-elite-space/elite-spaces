@@ -48,7 +48,7 @@ export async function notify(db: Db, userId: number, n: Notice, opts: { collapse
 /** Notifies every active admin who holds the permission. */
 export async function notifyAdmins(db: Db, permission: AdminPermission, n: Notice, opts: { collapse?: boolean } = {}): Promise<void> {
   const [admins] = await db.query<RowDataPacket[]>(
-    `SELECT DISTINCT u.id FROM admin_permissions p JOIN users u ON u.id = p.user_id
+    `SELECT DISTINCT u.id FROM admin_effective_permissions p JOIN users u ON u.id = p.user_id
       WHERE p.permission = ? AND u.role = 'admin' AND u.is_active = 1 AND u.deleted_at IS NULL`,
     [permission],
   );

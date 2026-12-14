@@ -494,6 +494,11 @@ a.user-chip { text-decoration: none; color: inherit; }
 .slot:disabled { color: var(--ink-faint); background: var(--surface); text-decoration: line-through; }
 .slot[aria-pressed='true'] { background: var(--gradient); border-color: transparent; color: #0b0b0b; }
 .slot.in-range { background: #0b0b0b; border-color: #0b0b0b; color: #fff; }
+/* The slot where the booking ends: outlined, not filled (it is not part of the booking). */
+.slot.ends-here { border: 2px dashed #0b0b0b; position: relative; }
+.slot-ends { display: block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1; margin-top: 2px; }
+.slot-help { margin: 2px 0 8px; font-size: 0.85rem; }
+.booking-range { margin: 6px 0 0; font-size: 0.92rem; }
 .hours { display: grid; grid-template-columns: 60px 1fr; gap: 4px 12px; font-size: 0.95rem; }
 
 /* Bookings */
@@ -1302,3 +1307,17 @@ fieldset:disabled input, fieldset:disabled select, fieldset:disabled textarea { 
   body { background: #fff; }
   .statement { box-shadow: none; border: 0; max-width: none; }
 }
+
+/* ---------------------------------------------------------------- save message near the saved section */
+.flash-float { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: flex; gap: 14px; align-items: center; max-width: min(560px, calc(100% - 32px)); box-shadow: 0 10px 30px rgba(11, 11, 11, 0.18); background-clip: padding-box; }
+.flash-float.alert-ok { background: #fff; }
+.flash-float.alert-bad { background: #fff; }
+.flash-close { border: 0; background: transparent; font: inherit; font-weight: 700; color: inherit; cursor: pointer; padding: 0; text-decoration: underline; }
+@media print { .flash-float { display: none; } }
+
+/* ---------------------------------------------------------------- role management tables */
+.add-panel { padding: 14px 16px; }
+.add-panel > summary { list-style: none; display: inline-flex; }
+.add-panel > summary::-webkit-details-marker { display: none; }
+.table-actions { gap: 6px; flex-wrap: nowrap; justify-content: flex-end; }
+.nowrap { white-space: nowrap; }

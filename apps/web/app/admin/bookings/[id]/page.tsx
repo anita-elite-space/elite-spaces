@@ -15,7 +15,7 @@ const FEE_TO: Record<string, string> = { customer: 'taken off the refund', owner
 
 export default async function AdminBookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { id } = await params;
-  await requirePagePermission(`/admin/bookings/${id}`, 'payments.manage');
+  await requirePagePermission(`/admin/bookings/${id}`, 'bookings.manage');
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const sp = await searchParams;
   let b: AdminBooking;

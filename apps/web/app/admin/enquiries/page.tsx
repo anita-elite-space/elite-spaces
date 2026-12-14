@@ -14,7 +14,7 @@ const eventDateLabel = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
-  await requirePagePermission('/admin/enquiries', 'talent.manage');
+  await requirePagePermission('/admin/enquiries', 'enquiries.manage');
   const sp = await searchParams;
   const status = (ENQUIRY_STATUSES as readonly string[]).includes(sp.status ?? '') ? sp.status : undefined;
   const { items } = await api<{ items: TalentEnquiry[] }>(`/api/admin/enquiries${status ? `?status=${status}` : ''}`);

@@ -9,7 +9,7 @@ import { istDate, istTime, rupees, STATUS_LABELS } from '@/lib/format';
 export const metadata = { title: 'Bookings' };
 
 export default async function AdminBookingsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; ok?: string; error?: string }> }) {
-  await requirePagePermission('/admin/bookings', 'payments.manage');
+  await requirePagePermission('/admin/bookings', 'bookings.manage');
   const sp = await searchParams;
   const q = (sp.q ?? '').trim().slice(0, 40);
   const status = (BOOKING_STATUSES as readonly string[]).includes(sp.status ?? '') ? sp.status : undefined;

@@ -7,7 +7,7 @@ import { DAMAGE_STATUS_TEXT, istDateTime, rupees } from '@/lib/format';
 export const metadata = { title: 'Damage claims' };
 
 export default async function DamageClaimsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  await requirePagePermission('/admin/damage', 'payments.manage');
+  await requirePagePermission('/admin/damage', 'damage.manage');
   const sp = await searchParams;
   const status = (DAMAGE_STATUSES as readonly string[]).includes(sp.status ?? '') ? sp.status! : '';
   const { items } = await api<{ items: AdminDamageClaim[] }>(`/api/admin/damage${status ? `?status=${status}` : ''}`);

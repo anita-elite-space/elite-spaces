@@ -12,7 +12,7 @@ const ADMIN_STATUS: Record<string, string> = {
 };
 
 export default async function MatchRequestsPage({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
-  await requirePagePermission('/admin/matches', 'talent.manage');
+  await requirePagePermission('/admin/matches', 'matches.manage');
   const sp = await searchParams;
   const status = (MATCH_STATUSES as readonly string[]).includes(sp.status ?? '') ? sp.status : undefined;
   const { items } = await api<{ items: AdminMatchRequest[] }>(`/api/admin/matches${status ? `?status=${status}` : ''}`);

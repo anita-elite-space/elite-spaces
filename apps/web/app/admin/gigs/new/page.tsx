@@ -15,7 +15,7 @@ const DURATIONS = [60, 90, 120, 180, 240, 360, 480];
 const istLocal = (hours: number) => new Date(Date.now() + 330 * 60_000 + hours * 3_600_000).toISOString().slice(0, 16);
 
 export default async function NewGigPage({ searchParams }: { searchParams: Promise<FlashMessage & { match?: string }> }) {
-  await requirePagePermission('/admin/gigs/new', 'talent.manage');
+  await requirePagePermission('/admin/gigs/new', 'gigs.manage');
   const sp = await searchParams;
   const match = sp.match && /^\d{1,15}$/.test(sp.match)
     ? await api<AdminMatchRequest>(`/api/admin/matches/${sp.match}`).catch(() => null)

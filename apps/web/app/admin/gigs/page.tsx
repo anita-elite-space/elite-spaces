@@ -8,7 +8,7 @@ import { EVENT_TYPE_LABELS, GIG_STATUS_LABELS, istDayTime, TALENT_CATEGORY_LABEL
 export const metadata = { title: 'Gigs' };
 
 export default async function GigsPage({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; error?: string }> }) {
-  await requirePagePermission('/admin/gigs', 'talent.manage');
+  await requirePagePermission('/admin/gigs', 'gigs.manage');
   const sp = await searchParams;
   const status = (GIG_STATUSES as readonly string[]).includes(sp.status ?? '') ? sp.status : undefined;
   const { items } = await api<{ items: AdminGig[] }>(`/api/admin/gigs${status ? `?status=${status}` : ''}`);

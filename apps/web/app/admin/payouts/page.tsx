@@ -12,7 +12,7 @@ const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('e
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export default async function AdminPayoutsPage({ searchParams }: { searchParams: Promise<{ week?: string; ok?: string; error?: string }> }) {
-  await requirePagePermission('/admin/payouts', 'payments.manage');
+  await requirePagePermission('/admin/payouts', 'payouts.manage');
   const sp = await searchParams;
   const q = sp.week && /^\d{4}-\d{2}-\d{2}$/.test(sp.week) ? `?week=${sp.week}` : '';
   const { week, weeks, items } = await api<{ week: string; weeks: string[]; items: AdminPayout[] }>(`/api/admin/payouts${q}`);
