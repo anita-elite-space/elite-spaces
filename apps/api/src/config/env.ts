@@ -38,6 +38,14 @@ const schema = z.object({
   S3_SECRET_ACCESS_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   /** ClamAV daemon (clamd) for the virus check on uploads. Required in production; empty = no scanning (development). */
   CLAMAV_HOST: z.preprocess(emptyToUndefined, z.string().optional()),
+  // SMS (MSG91, DLT-registered). Login codes go through a MSG91 Flow template linked to the DLT template.
+  // Required in production; empty in development = the code is shown on screen and in the log instead.
+  MSG91_AUTH_KEY: z.preprocess(emptyToUndefined, z.string().min(10).optional()),
+  MSG91_OTP_TEMPLATE_ID: z.preprocess(emptyToUndefined, z.string().optional()),
+  /** Name of the variable in the MSG91 template that holds the code (##otp## by default). */
+  MSG91_OTP_VAR: z.preprocess(emptyToUndefined, z.string().regex(/^[A-Za-z0-9_]{1,30}$/).default('otp')),
+  /** Only for tests: a local stand-in for MSG91. Leave empty. */
+  MSG91_BASE_URL: z.preprocess(emptyToUndefined, z.string().url().default('https://control.msg91.com')),
   CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
   /**
    * Launch phases (see docs/runbook.md): customers can book spaces / talent and Get Matched are public.
@@ -57,6 +65,9 @@ export const env = schema
     }
     if (e.NODE_ENV === 'production' && e.STORAGE_DRIVER !== 's3') {
       ctx.addIssue({ code: 'custom', message: 'Production must use STORAGE_DRIVER=s3 (Lightsail Object Storage)', path: ['STORAGE_DRIVER'] });
+    }
+    if (e.NODE_ENV === 'production' && (!e.MSG91_AUTH_KEY || !e.MSG91_OTP_TEMPLATE_ID)) {
+      ctx.addIssue({ code: 'custom', message: 'Production needs MSG91_AUTH_KEY and MSG91_OTP_TEMPLATE_ID (login codes by SMS, see docs/runbook.md)', path: ['MSG91_AUTH_KEY'] });
     }
     if (e.NODE_ENV === 'production' && !e.CLAMAV_HOST) {
       ctx.addIssue({ code: 'custom', message: 'Production needs CLAMAV_HOST (virus check on uploads, see docs/runbook.md)', path: ['CLAMAV_HOST'] });

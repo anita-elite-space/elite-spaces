@@ -28,6 +28,9 @@ export async function startTestApp(): Promise<TestContext> {
   const { env } = await import('../src/config/env');
   env.BOOKINGS_OPEN = undefined;
   env.TALENT_OPEN = undefined;
+  // Never send real SMS from tests, even if .env has MSG91 keys (sms.test.ts uses a local stand-in).
+  env.MSG91_AUTH_KEY = undefined;
+  env.MSG91_OTP_TEMPLATE_ID = undefined;
   const { app } = await import('../src/app');
   const { pool } = await import('../src/config/db');
   const { testOutbox } = await import('../src/integrations/sms');

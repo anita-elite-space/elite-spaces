@@ -4,6 +4,23 @@
 - OTP not arriving: check the SMS provider dashboard and DLT template approval; use the test number for store reviewers.
 - Restore test: once a quarter, restore the latest backup to a scratch database and run a few queries.
 
+## SMS login codes (MSG91 + DLT)
+Every business SMS in India must be registered on DLT (TRAI). Without MSG91 keys the API does not start in production.
+1. **DLT** (any operator portal, e.g. Jio, Vi, Airtel): register the business (PAN/GST, letter of authorisation),
+   a 6-letter sender ID (e.g. `ELTSPC`) and this content template (type: Service Implicit / OTP):
+   `{#var#} is your Elite Spaces sign-in code. It expires in 5 minutes. Do not share it with anyone. - Elite Spaces`
+2. **MSG91**: create an account, add the DLT entity ID and sender ID, then create a **Flow** template with the
+   same text where the code is `##otp##`, and link it to the DLT template ID. Note the Flow template ID.
+3. MSG91 → API keys → create an auth key. In the server's `.env` only:
+   `MSG91_AUTH_KEY=…`, `MSG91_OTP_TEMPLATE_ID=<flow template id>`, `MSG91_OTP_VAR=otp`; then `pm2 reload elite-api`.
+4. Test: sign in with your own phone. If it fails, the person sees "We could not send the code" and the API log shows
+   `[sms] … not sent: MSG91 <status>: <reason>` (never the code). Common reasons: template not approved/linked,
+   sender ID mismatch, no balance.
+- Development: leave the keys empty and the code is shown on the sign-in screen. Fill them in locally only to test
+  real delivery to your own phone. Tests never send real SMS.
+- Abuse limits stay: 60 s between codes, a few codes per number per window, 10 requests per 10 minutes per address,
+  5 wrong tries per code. Keep a low balance alert in MSG91.
+
 ## Launch phases (BOOKINGS_OPEN / TALENT_OPEN)
 Two switches in the API server's `.env` decide what is open. Empty = open in development, **closed in production**.
 The website reads them from the API (`GET /api/config`), so they are set in one place only.

@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { pool, withTransaction } from '../../config/db';
 import { env } from '../../config/env';
-import { sendSms } from '../../integrations/sms';
+import { sendOtpSms } from '../../integrations/sms';
 import { HttpError } from '../../middleware/error';
 import { cancelDeletionOnSignIn } from '../users/service';
 import type { Role } from '../../middleware/auth';
@@ -60,12 +60,17 @@ export async function requestOtp(phone: string): Promise<{ devCode?: string }> {
   }
 
   const code = crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
-  await pool.execute(
+  const [saved] = await pool.execute<ResultSetHeader>(
     'INSERT INTO otp_codes (phone, code_hash, expires_at) VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL ? MINUTE)',
     [phone, otpHash(phone, code), OTP_TTL_MINUTES],
   );
-  // TODO(DLT): message text must match the registered DLT template once a provider is connected.
-  await sendSms(phone, `${code} is your Elite Spaces code. It expires in ${OTP_TTL_MINUTES} minutes. Do not share it.`);
+  try {
+    await sendOtpSms(phone, code, OTP_TTL_MINUTES);
+  } catch (err) {
+    // Not sent: remove it, so the person is not held back by the resend wait or the request limit.
+    await pool.execute('DELETE FROM otp_codes WHERE id = ?', [saved.insertId]);
+    throw err;
+  }
   return env.NODE_ENV === 'development' ? { devCode: code } : {};
 }
 

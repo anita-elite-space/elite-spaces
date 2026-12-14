@@ -8,7 +8,7 @@ Booking marketplace for creative spaces (dance, music, podcast, photo, fitness, 
 - API: Node.js, Express, TypeScript, MySQL 8 via `mysql2` (`apps/api`)
 - Shared types and constants: `packages/shared` (`@elite/shared`)
 - Database scripts: `database/schema.sql`, `database/migrations/`, `database/seeds/`
-- Payments: Razorpay (UPI and cards). Push: Firebase. OTP SMS: provider with DLT registration.
+- Payments: Razorpay (UPI and cards). Push: Firebase. OTP SMS: MSG91 Flow API with DLT registration (`apps/api/src/integrations/sms.ts`, `MSG91_AUTH_KEY` / `MSG91_OTP_TEMPLATE_ID` / `MSG91_OTP_VAR`; required in production; failed sends give 503 `sms_failed` and remove the unsent code; tests never send real SMS).
 - Hosting: AWS Lightsail in Mumbai (Node server plus managed MySQL), Nginx, PM2, GitHub Actions. Mobile builds through Expo EAS.
 
 ## Commands (run at the repo root)
