@@ -202,6 +202,7 @@ export default async function PublicLayout({ children }: { children: React.React
           <div className="stack-sm">
             <strong className="footer-head">Legal</strong>
             <Link href="/privacy">Privacy policy</Link>
+            <Link href="/terms">Terms of use</Link>
             <Link href="/talent-agreement">Talent Agreement</Link>
             <Link href="/code-of-conduct">Code of Conduct</Link>
           </div>

@@ -1,5 +1,6 @@
 'use client';
 import { useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { requestOtpAction, verifyOtpAction } from '@/lib/actions';
 
@@ -97,6 +98,9 @@ export function SignInForm({ next }: { next: string }) {
           Use a different number
         </button>
       )}
+      <p className="faint" style={{ margin: 0, fontSize: '0.85rem' }}>
+        By continuing you agree to our <Link href="/terms">Terms of use</Link> and <Link href="/privacy">Privacy policy</Link>.
+      </p>
     </form>
   );
 }
