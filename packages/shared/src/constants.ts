@@ -144,6 +144,14 @@ export const SLOT_MINUTES = 30;
 export const MAX_BOOKING_MINUTES = 12 * 60;
 /** How far ahead a booking can start. */
 export const BOOKING_WINDOW_DAYS = 60;
+/** Rescheduling a confirmed booking: at least this many hours before it starts (and the new time too). */
+export const RESCHEDULE_MIN_HOURS = 24;
+/** At most this many reschedules per booking. */
+export const MAX_RESCHEDULES = 2;
+/** The new date must be within this many days of the original date. */
+export const RESCHEDULE_WINDOW_DAYS = 7;
+/** Spaces where the owner approves: they answer a reschedule request within this many hours (else declined). */
+export const RESCHEDULE_RESPONSE_HOURS = 24;
 /** Unexpired holds one user may have at the same time. */
 export const MAX_ACTIVE_HOLDS_PER_USER = 3;
 /** Platform commission, deducted from the studio payout (renter pays the listed price). Assumption: confirm before launch. */

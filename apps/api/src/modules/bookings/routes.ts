@@ -3,7 +3,8 @@ import { asyncHandler } from '../../middleware/asyncHandler';
 import { requireAuth } from '../../middleware/auth';
 import { HttpError } from '../../middleware/error';
 import { validateBody } from '../../middleware/validate';
-import { bookingIdSchema, holdSchema, type HoldBody } from './schema';
+import { bookingIdSchema, holdSchema, rescheduleOptionsSchema, rescheduleSchema, type HoldBody } from './schema';
+import * as reschedule from './reschedule';
 import { cancelHold, createHold, getBookingForUser, listMyBookings } from './service';
 import * as payments from '../payments/service';
 import { cancelPaidSchema } from '../payments/schema';
@@ -45,6 +46,32 @@ bookingRoutes.get(
   '/:id',
   asyncHandler(async (req, res) => {
     res.json(await getBookingForUser(parseId(req.params.id), req.user!));
+  }),
+);
+
+// Rescheduling (customer): free start times for one day, move / ask to move, withdraw a pending request.
+bookingRoutes.get(
+  '/:id/reschedule-options',
+  asyncHandler(async (req, res) => {
+    const { date } = rescheduleOptionsSchema.parse(req.query);
+    res.json(await reschedule.rescheduleOptions(parseId(req.params.id), req.user!.id, date));
+  }),
+);
+bookingRoutes.post(
+  '/:id/reschedule',
+  validateBody(rescheduleSchema),
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    const result = await reschedule.requestReschedule(id, req.user!.id, req.body.startsAt);
+    res.json({ ...result, booking: await getBookingForUser(id, req.user!) });
+  }),
+);
+bookingRoutes.post(
+  '/:id/reschedule/cancel',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    await reschedule.cancelRescheduleRequest(id, req.user!.id);
+    res.json(await getBookingForUser(id, req.user!));
   }),
 );
 

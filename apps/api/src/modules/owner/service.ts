@@ -541,7 +541,11 @@ export async function listBookings(ownerId: number, q: OwnerBookingsQuery): Prom
 }
 
 const TAB_SQL: Record<OwnerBookingTab, { where: string; order: string }> = {
-  requests: { where: "b.status = 'awaiting_owner'", order: 'b.owner_respond_by ASC' },
+  // New booking requests, and confirmed bookings whose customer asks to move them (reschedule requests).
+  requests: {
+    where: "(b.status = 'awaiting_owner' OR (b.status = 'confirmed' AND EXISTS (SELECT 1 FROM booking_reschedules rr WHERE rr.booking_id = b.id AND rr.status = 'pending')))",
+    order: 'COALESCE(b.owner_respond_by, b.starts_at) ASC',
+  },
   upcoming: { where: "b.status = 'confirmed' AND b.ends_at > UTC_TIMESTAMP()", order: 'b.starts_at ASC' },
   past: { where: "(b.status IN ('completed', 'no_show') OR (b.status = 'confirmed' AND b.ends_at <= UTC_TIMESTAMP()))", order: 'b.starts_at DESC' },
   cancelled: { where: "(b.status IN ('cancelled', 'refunded') AND b.cancel_reason <> 'hold_expired')", order: 'b.starts_at DESC' },

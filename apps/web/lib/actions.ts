@@ -61,6 +61,31 @@ export async function createHoldAction(spaceId: number, startsAt: string, durati
   return run(() => api<BookingView>('/api/bookings/hold', { method: 'POST', body: { spaceId, startsAt, durationMinutes, ...(acceptDamageTerms ? { acceptDamageTerms: true } : {}) } }));
 }
 
+// ---------------------------------------------------------------- rescheduling (customer)
+
+export interface RescheduleOptions {
+  date: string;
+  window: { from: string; to: string };
+  blocker: string | null;
+  slots: { startsAt: string; endsAt: string }[];
+}
+
+export async function getRescheduleOptionsAction(bookingId: string, date: string) {
+  return run(() => api<RescheduleOptions>(`/api/bookings/${encodeURIComponent(bookingId)}/reschedule-options?date=${encodeURIComponent(date)}`));
+}
+
+export async function rescheduleAction(bookingId: string, startsAt: string) {
+  return run(() => api<{ status: 'moved' | 'pending' }>(`/api/bookings/${encodeURIComponent(bookingId)}/reschedule`, { method: 'POST', body: { startsAt } }));
+}
+
+/** Form action: withdraw a pending reschedule request. */
+export async function cancelRescheduleFormAction(f: FormData) {
+  const bookingId = String(f.get('bookingId') ?? '');
+  const res = await run(() => api(`/api/bookings/${encodeURIComponent(bookingId)}/reschedule/cancel`, { method: 'POST' }));
+  const msg = res.ok ? 'ok=' + encodeURIComponent('Reschedule request withdrawn. Your booking keeps its time.') : 'error=' + encodeURIComponent(res.message);
+  redirect(`/bookings/${encodeURIComponent(bookingId)}?${msg}`);
+}
+
 export async function cancelHoldAction(bookingId: string) {
   return run(() => api<BookingView>(`/api/bookings/${encodeURIComponent(bookingId)}/cancel`, { method: 'POST' }));
 }

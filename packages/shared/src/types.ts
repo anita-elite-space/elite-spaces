@@ -125,6 +125,12 @@ export interface BookingView {
   amountPaise: number;
   /** "Key and entry" note of the space: only while the booking is confirmed and not yet over, else null. */
   accessNote: string | null;
+  /** Rescheduling: allowed now (confirmed, 24 h ahead, moves left, nothing pending), moves left, waiting request. */
+  reschedule: {
+    canReschedule: boolean;
+    remaining: number;
+    pending: { id: number; newStartsAt: string; newEndsAt: string; respondBy: string } | null;
+  };
   status: BookingStatus;
   holdExpiresAt: string | null;
   createdAt: string;

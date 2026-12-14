@@ -28,6 +28,8 @@ import * as payouts from '../payouts/service';
 import { MAX_IMAGE_BYTES, MAX_SPACE_PHOTOS, MAX_VIDEO_BYTES, PROPERTY_DOC_KINDS } from '@elite/shared';
 import { uploadLimiter } from '../../middleware/rateLimit';
 import { sendStoredFile } from '../../utils/sendStoredFile';
+import * as reschedule from '../bookings/reschedule';
+import { rescheduleDeclineSchema } from '../bookings/schema';
 import { cleanupUploads, receiveFiles, type UploadedFiles } from '../../utils/uploads';
 import * as audit from '../audit/service';
 import { ownerActivityQuerySchema } from '../audit/schema';
@@ -190,6 +192,16 @@ ownerRoutes.post('/bookings/:id/approve', asyncHandler(async (req, res) => {
 
 ownerRoutes.post('/bookings/:id/decline', validateBody(declineSchema), asyncHandler(async (req, res) => {
   res.json(await owner.declineBooking(req.user!.id, bookingId(req.params.id), req.body.reason));
+}));
+
+// Reschedule requests (spaces where the owner approves bookings).
+ownerRoutes.post('/reschedules/:requestId/approve', asyncHandler(async (req, res) => {
+  await reschedule.approveReschedule(req.user!.id, parseId(req.params.requestId, 'Request'));
+  res.status(204).end();
+}));
+ownerRoutes.post('/reschedules/:requestId/decline', validateBody(rescheduleDeclineSchema), asyncHandler(async (req, res) => {
+  await reschedule.declineReschedule(req.user!.id, parseId(req.params.requestId, 'Request'), req.body.reason || undefined);
+  res.status(204).end();
 }));
 
 /** Activity history: my spaces, bookings and payouts (no staff names, prices or amounts). */

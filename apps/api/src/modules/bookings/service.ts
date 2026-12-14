@@ -2,6 +2,8 @@
 import crypto from 'node:crypto';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import {
+  MAX_RESCHEDULES,
+  RESCHEDULE_MIN_HOURS,
   BOOKING_WINDOW_DAYS,
   COMMISSION_PERCENT,
   DISPUTE_WINDOW_AFTER_MINUTES,
@@ -171,7 +173,11 @@ export const BOOKING_COLUMNS = `
   (SELECT rv.rating FROM reviews rv WHERE rv.booking_id = b.id) AS review_rating,
   (b.status = 'completed' AND b.ends_at > UTC_TIMESTAMP() - INTERVAL ${REVIEW_WINDOW_DAYS} DAY
      AND NOT EXISTS (SELECT 1 FROM reviews rv2 WHERE rv2.booking_id = b.id)) AS can_review,
-  (SELECT JSON_OBJECT('id', d.id, 'status', d.status) FROM booking_disputes d WHERE d.booking_id = b.id) AS dispute_json`;
+  (SELECT JSON_OBJECT('id', d.id, 'status', d.status) FROM booking_disputes d WHERE d.booking_id = b.id) AS dispute_json,
+  b.reschedule_count,
+  (SELECT JSON_OBJECT('id', rr.id, 'newStartsAt', DATE_FORMAT(rr.new_starts_at, '%Y-%m-%dT%H:%i:%s.000Z'),
+          'newEndsAt', DATE_FORMAT(rr.new_ends_at, '%Y-%m-%dT%H:%i:%s.000Z'), 'respondBy', DATE_FORMAT(rr.respond_by, '%Y-%m-%dT%H:%i:%s.000Z'))
+     FROM booking_reschedules rr WHERE rr.booking_id = b.id AND rr.status = 'pending' LIMIT 1) AS reschedule_json`;
 
 /** Short, readable code from the booking's public id, shown to the customer and the studio. */
 export const bookingCode = (publicId: string) => `ES-${publicId.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
@@ -187,6 +193,15 @@ export function toView(r: RowDataPacket): BookingView {
     amountPaise: Number(r.amount_paise),
     status: r.status,
     holdExpiresAt: r.status === 'held' && r.hold_expires_at ? (r.hold_expires_at as Date).toISOString() : null,
+    reschedule: (() => {
+      const pending = jsonOf<{ id: number; newStartsAt: string; newEndsAt: string; respondBy: string }>(r.reschedule_json);
+      const count = Number(r.reschedule_count ?? 0);
+      return {
+        canReschedule: r.status === 'confirmed' && !pending && count < MAX_RESCHEDULES && (r.starts_at as Date).getTime() - Date.now() >= RESCHEDULE_MIN_HOURS * 3_600_000,
+        remaining: Math.max(0, MAX_RESCHEDULES - count),
+        pending: pending ? { ...pending, id: Number(pending.id) } : null,
+      };
+    })(),
     // How to get in: only once the booking is confirmed, until it ends.
     accessNote: r.status === 'confirmed' && (r.ends_at as Date).getTime() > Date.now() ? (r.access_note ?? null) : null,
     createdAt: (r.created_at as Date).toISOString(),

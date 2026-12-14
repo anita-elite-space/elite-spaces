@@ -1321,3 +1321,5 @@ fieldset:disabled input, fieldset:disabled select, fieldset:disabled textarea { 
 .add-panel > summary::-webkit-details-marker { display: none; }
 .table-actions { gap: 6px; flex-wrap: nowrap; justify-content: flex-end; }
 .nowrap { white-space: nowrap; }
+
+.booking-move { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: #fefce8; border: 1px solid #fde047; }

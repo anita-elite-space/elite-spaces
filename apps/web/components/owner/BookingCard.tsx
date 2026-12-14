@@ -1,5 +1,5 @@
 import type { OwnerBooking } from '@elite/shared';
-import { approveBookingAction, declineBookingAction } from '@/lib/owner-actions';
+import { approveBookingAction, approveRescheduleAction, declineBookingAction, declineRescheduleAction } from '@/lib/owner-actions';
 import { istDate, istTime, minutesLabel, STATUS_LABELS } from '@/lib/format';
 
 const TONE: Record<string, string> = {
@@ -17,8 +17,9 @@ function timeLeft(iso: string): string {
 /** One booking in the owner dashboard. Requests get Approve / Decline. */
 export function BookingCard({ b, back }: { b: OwnerBooking; back: string }) {
   const request = b.status === 'awaiting_owner';
+  const move = b.status === 'confirmed' ? b.reschedule.pending : null;
   return (
-    <article className={`booking-card ${request ? 'is-request' : ''}`}>
+    <article className={`booking-card ${request || move ? 'is-request' : ''}`}>
       <div className="booking-when">
         <strong>{istDate(b.startsAt)}</strong>
         <span>{istTime(b.startsAt)}–{istTime(b.endsAt)}</span>
@@ -37,11 +38,36 @@ export function BookingCard({ b, back }: { b: OwnerBooking; back: string }) {
         </div>
         {b.cancelReason && b.status !== 'confirmed' && <div className="faint">{b.cancelReason}</div>}
         {request && b.respondBy && <div className="booking-deadline">Answer within {timeLeft(b.respondBy)}, or it is declined automatically.</div>}
+        {move && (
+          <div className="booking-move">
+            <strong>Customer asks to move it to {istDate(move.newStartsAt)}, {istTime(move.newStartsAt)}–{istTime(move.newEndsAt)}</strong>
+            <div className="booking-deadline">Answer within {timeLeft(move.respondBy)}, or the booking keeps its time.</div>
+          </div>
+        )}
       </div>
       <div className="booking-side">
         <a href="/me/support" className="faint">Need to reach the customer? Ask our team</a>
         {b.canReportDamage && <a href={`/owner/damage/new?booking=${b.id}`} className="btn btn-ghost btn-small">Report damage</a>}
         {b.ownerDamageClaimId && <a href={`/owner/damage/${b.ownerDamageClaimId}`} className="badge badge-warn">Damage claim</a>}
+        {move && (
+          <div className="booking-actions">
+            <form action={approveRescheduleAction}>
+              <input type="hidden" name="requestId" value={move.id} />
+              <input type="hidden" name="back" value={back} />
+              <button className="btn btn-small" type="submit">✓ Approve new time</button>
+            </form>
+            <details className="decline-box">
+              <summary>Decline</summary>
+              <form action={declineRescheduleAction} className="stack-sm decline-form">
+                <input type="hidden" name="requestId" value={move.id} />
+                <input type="hidden" name="back" value={back} />
+                <label htmlFor={`rs-reason-${b.id}`}>Reason (optional, the customer sees it)</label>
+                <input id={`rs-reason-${b.id}`} name="reason" maxLength={200} placeholder="Space not available at that time" />
+                <button className="btn btn-danger btn-small" type="submit">Decline new time</button>
+              </form>
+            </details>
+          </div>
+        )}
         {request && (
           <div className="booking-actions">
             <form action={approveBookingAction}>

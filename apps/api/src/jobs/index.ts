@@ -5,6 +5,7 @@ import { sendReminders } from './sendReminders';
 import { buildPayoutReport } from './payoutReport';
 import { purgeDueAccounts } from '../modules/users/service';
 import { autoDeclineOverdue } from '../modules/owner/service';
+import { expireRescheduleRequests } from '../modules/bookings/reschedule';
 import { processRefunds } from '../modules/payments/service';
 import { finalizeClosures } from '../modules/owner/closing';
 import { deleteExpiredFiles, suspendOverdue } from '../modules/propertyVerification/service';
@@ -20,6 +21,7 @@ export function startJobs() {
   cron.schedule('30 2 * * 1', () => void buildPayoutReport().catch((err) => console.error('[payouts] failed', err))); // Monday 8 am IST
   // Booking requests the studio did not answer in time are declined (and marked for refund).
   cron.schedule('*/5 * * * *', () => void autoDeclineOverdue().catch((err) => console.error('[auto-decline] failed', err)));
+  cron.schedule('*/5 * * * *', () => void expireRescheduleRequests().catch((err) => console.error('[reschedule-expiry] failed', err)));
   // Refunds: create them for declined requests, send pending ones to Razorpay (safe to retry).
   cron.schedule('*/5 * * * *', () => void processRefunds().catch((err) => console.error('[refunds] failed', err)));
   // Accounts whose 14-day deletion grace period has ended: remove personal data and files.

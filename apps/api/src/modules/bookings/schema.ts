@@ -17,4 +17,12 @@ export const holdSchema = z
 
 export const bookingIdSchema = z.string().uuid();
 
+/** Move a confirmed booking to a new start time (same length and price). */
+export const rescheduleSchema = z
+  .object({ startsAt: z.string().datetime({ offset: true }).transform((s) => new Date(s)) })
+  .strict();
+export const rescheduleOptionsSchema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2027-01-15') });
+/** Owner declines a reschedule request (optional reason, shown to the customer). */
+export const rescheduleDeclineSchema = z.object({ reason: z.string().trim().max(255).optional() }).strict();
+
 export type HoldBody = z.infer<typeof holdSchema>;

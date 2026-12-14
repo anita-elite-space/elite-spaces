@@ -6,6 +6,7 @@ import { api, ApiError, getMe } from '@/lib/api';
 import { istDate, istTime, minutesLabel, rupees } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
 import { CancelHoldButton, Countdown } from '@/components/HoldActions';
+import { cancelRescheduleFormAction } from '@/lib/actions';
 import { PayButton } from '@/components/PayButton';
 import { Stars } from '@/components/Stars';
 import { BackButton } from '@/components/BackButton';
@@ -99,10 +100,26 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           </div>
         )}
         {b.reviewRating !== null && <p className="faint" style={{ margin: 0 }}>Your review: <Stars rating={b.reviewRating} /> Thank you!</p>}
-        {canCancel && (
+        {b.reschedule.pending && (
+          <div className="fix-box fix-box-info">
+            <strong>Reschedule requested</strong>
+            <span style={{ fontStyle: 'normal' }}>
+              New time asked: {istDate(b.reschedule.pending.newStartsAt)}, {istTime(b.reschedule.pending.newStartsAt)} – {istTime(b.reschedule.pending.newEndsAt)}.
+              The space answers by {istDate(b.reschedule.pending.respondBy)}, {istTime(b.reschedule.pending.respondBy)}; until then your booking keeps its time.
+            </span>
+            <form action={cancelRescheduleFormAction}>
+              <input type="hidden" name="bookingId" value={b.id} />
+              <button className="btn btn-ghost btn-small" type="submit">Withdraw request</button>
+            </form>
+          </div>
+        )}
+        {(canCancel || b.reschedule.canReschedule) && (
           <div className="row">
+            {b.reschedule.canReschedule && (
+              <Link href={`/bookings/${b.id}/reschedule`} className="btn btn-ghost btn-small">Reschedule ({b.reschedule.remaining} left)</Link>
+            )}
             <span className="spacer" />
-            <Link href={`/bookings/${b.id}/cancel`} className="btn btn-danger btn-small">Cancel booking…</Link>
+            {canCancel && <Link href={`/bookings/${b.id}/cancel`} className="btn btn-danger btn-small">Cancel booking…</Link>}
           </div>
         )}
 

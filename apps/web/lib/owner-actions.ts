@@ -178,6 +178,22 @@ export async function declineBookingAction(f: FormData) {
   );
 }
 
+/** A customer's reschedule request (spaces where the owner approves). */
+export async function approveRescheduleAction(f: FormData) {
+  const requestId = Number(str(f, 'requestId'));
+  await finish(back(f, '/owner/bookings'), 'New time approved. The booking has moved.', () =>
+    api(`/api/owner/reschedules/${requestId}/approve`, { method: 'POST' }),
+  );
+}
+
+export async function declineRescheduleAction(f: FormData) {
+  const requestId = Number(str(f, 'requestId'));
+  const reason = str(f, 'reason');
+  await finish(back(f, '/owner/bookings'), 'Reschedule declined. The booking keeps its time.', () =>
+    api(`/api/owner/reschedules/${requestId}/decline`, { method: 'POST', body: reason ? { reason } : {} }),
+  );
+}
+
 // ---------------------------------------------------------------- photos
 
 /** "12,7,9" → [12, 7, 9] (the new order; first = cover). */
