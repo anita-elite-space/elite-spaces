@@ -14,6 +14,7 @@ import { counts as gigCounts } from '../gigs/service';
 import { counts as incidentCounts } from '../safety/service';
 import { counts as supportCounts } from '../support/service';
 import { notifySpace } from '../notifications/service';
+import { ensureAreaForSpace } from '../localities/service';
 import type { AdminCreateBody, AdminSpaceCreateBody, AdminSpacesQuery, CustomerPricesBody, OwnerCreateBody } from './schema';
 import { isVerified as propertyVerified, ownerView as propertyOwnerView } from '../propertyVerification/service';
 
@@ -158,6 +159,10 @@ export async function changeStatus(adminId: number, spaceId: number, action: Spa
     // What the owner reads: the ticked reasons, then the note.
     const summary = [...reasons.map((r) => SEND_BACK_REASON_LABELS[r]), ...(reason ? [reason] : [])].join('. ') || undefined;
     await conn.execute('UPDATE spaces SET status = ?, review_note = ? WHERE id = ?', [t.to, t.keepNote ? summary ?? null : null, spaceId]);
+    // A live space's area (possibly new, typed by the owner) joins Admin → Areas, with its pincode.
+    if (action === 'publish' || action === 'verify') {
+      await ensureAreaForSpace(conn, adminId, { city: space.city, locality: space.locality, pincode: space.pincode ?? null });
+    }
     if (action === 'reject' || action === 'return_to_bg') {
       await conn.execute('UPDATE spaces SET bg_verified_by = NULL, bg_verified_at = NULL WHERE id = ?', [spaceId]);
     }

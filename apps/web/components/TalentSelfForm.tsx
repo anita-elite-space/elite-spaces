@@ -1,5 +1,5 @@
 import { CityField } from '@/components/CityField';
-import { CITIES, EVENT_TYPES, MAX_TEAM_SIZE, TALENT_CATEGORIES, TALENT_CITIES, type MyTalentProfile } from '@elite/shared';
+import { EVENT_TYPES, MAX_TEAM_SIZE, TALENT_CATEGORIES, TALENT_CITIES, type MyTalentProfile } from '@elite/shared';
 import { saveMyTalentAction } from '@/lib/actions';
 import { EVENT_TYPE_LABELS, paiseToRupeesInput, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
@@ -115,11 +115,11 @@ export function TalentSelfForm({ profile }: { profile: MyTalentProfile | null })
               <input id="teamSize" name="teamSize" type="number" min={1} max={MAX_TEAM_SIZE} defaultValue={p?.teamSize ?? 1} />
             </div>
           </div>
-          {/* Hidden while Pune is the only city; comes back when CITIES has more. */}
-          {CITIES.length > 1 && <fieldset className="plain-fieldset">
+          {/* Hidden while Pune is the only talent city; comes back when TALENT_CITIES has more. */}
+          {TALENT_CITIES.length > 1 && <fieldset className="plain-fieldset">
             <label>Also travel to</label>
             <div className="row">
-              {CITIES.filter((c) => c !== (p?.city ?? 'Pune')).map((c) => (
+              {TALENT_CITIES.filter((c) => c !== (p?.city ?? 'Pune')).map((c) => (
                 <label key={c} className="check">
                   <input type="checkbox" name="travelCities" value={c} defaultChecked={p?.travelCities.includes(c)} />
                   <span>{c}</span>

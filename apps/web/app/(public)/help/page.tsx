@@ -19,7 +19,7 @@ export default async function HelpPage() {
         <p>Quick answers to common questions. Need a person? Chat with our team any time.</p>
       </div>
       {!launch.bookingsOpen && (
-        <div className="alert alert-info">Bookings open soon. Right now we are adding and verifying spaces in Pune; space owners can list their space today.</div>
+        <div className="alert alert-info">Bookings open soon. Right now we are adding and verifying spaces; space owners can list their space today.</div>
       )}
       <FaqChat topics={topics} items={items} signedIn={Boolean(me)} />
     </div>

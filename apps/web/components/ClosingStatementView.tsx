@@ -29,7 +29,7 @@ export function ClosingStatementView({ st, ownerName }: { st: ClosingStatement; 
         <dt>Details</dt>
         <dd>
           {st.activities.map((a) => SPACE_TYPE_LABELS[a]).join(', ')}
-          {st.areaSqft ? ` · ${st.areaSqft.toLocaleString('en-IN')} sq ft` : ''}
+          {st.areaSqft ? ` · ${st.areaSqft.toLocaleString('en-IN')} sq ft carpet area` : ''}
           {st.capacity ? ` · seats ${st.capacity}` : ''}
         </dd>
         <dt>On Elite Spaces</dt>

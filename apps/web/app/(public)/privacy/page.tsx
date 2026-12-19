@@ -15,7 +15,7 @@ export default function PrivacyPage() {
 
       <p>
         {LEGAL.businessName} (&ldquo;Elite Spaces&rdquo;, &ldquo;we&rdquo;) runs the Elite Spaces website and app, where people book creative spaces
-        in Pune and space owners list them. This policy explains what personal data we collect, why, who we share it with, how long we
+        in India and space owners list them. This policy explains what personal data we collect, why, who we share it with, how long we
         keep it and your rights. We collect only what we need, and we never sell your data or use it for advertising.
       </p>
 

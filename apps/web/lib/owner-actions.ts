@@ -29,6 +29,17 @@ const back = (f: FormData, fallback: string) => {
   return v.startsWith('/owner') && !v.startsWith('//') ? v : fallback;
 };
 
+/** Where to go after a successful save in the step-by-step form (only our own owner pages). */
+const nextStep = (f: FormData): string | undefined => {
+  const v = str(f, 'next');
+  return v.startsWith('/owner/studios/') && !v.startsWith('//') ? v : undefined;
+};
+/** finish() with the step form's "back" (on error) and "next" (on success) when they are sent. */
+const goTo = (f: FormData, fallback: string) => {
+  const next = nextStep(f);
+  return { back: back(f, fallback), next: next ? () => next : undefined };
+};
+
 const withMessage = (target: string, key: 'ok' | 'error', message: string) => {
   const [path, hash] = target.split('#');
   const clean = path.replace(/([?&])(ok|error)=[^&]*/g, '$1').replace(/[?&]+$/, '').replace('?&', '?');
@@ -69,24 +80,22 @@ export async function becomeOwnerAction(f: FormData) {
 export async function createOwnerStudioAction(f: FormData) {
   await finish(
     '/owner/studios/new',
-    'Space saved as a draft. Next: opening hours and photos.',
+    'Saved as a draft. Next: opening hours.',
     () => api<OwnerSpace>('/api/owner/spaces', { method: 'POST', body: studioDetails(f) }),
-    (space) => `/owner/studios/${space.id}`,
+    (space) => `/owner/studios/${space.id}/step/2`,
   );
 }
 
 export async function updateOwnerStudioAction(f: FormData) {
   const spaceId = numericId(f);
-  await finish(`/owner/studios/${spaceId}#details`, 'Details saved', () =>
-    api(`/api/owner/spaces/${spaceId}`, { method: 'PATCH', body: studioDetails(f) }),
-  );
+  const to = goTo(f, `/owner/studios/${spaceId}#details`);
+  await finish(to.back, 'Details saved', () => api(`/api/owner/spaces/${spaceId}`, { method: 'PATCH', body: studioDetails(f) }), to.next);
 }
 
 export async function saveOwnerHoursAction(f: FormData) {
   const spaceId = numericId(f);
-  await finish(`/owner/studios/${spaceId}#hours`, 'Opening hours saved', () =>
-    api(`/api/owner/spaces/${spaceId}/hours`, { method: 'PUT', body: { hours: openingHours(f) } }),
-  );
+  const to = goTo(f, `/owner/studios/${spaceId}#hours`);
+  await finish(to.back, 'Opening hours saved', () => api(`/api/owner/spaces/${spaceId}/hours`, { method: 'PUT', body: { hours: openingHours(f) } }), to.next);
 }
 
 export async function saveOwnerEquipmentAction(f: FormData) {
@@ -106,9 +115,20 @@ export async function saveOwnerRatesAction(f: FormData) {
     if (paise === null) throw new ApiError(400, 'bad_rate', `Check the ${slot.replace('_', ' ')} rate`);
     return [{ slot, expectedPaise: paise, maxDiscountPercent: Number(str(f, `disc_${slot}`) || 0) }];
   });
-  await finish(`/owner/studios/${spaceId}#rates`, 'Expected rates saved', () =>
+  const to = goTo(f, `/owner/studios/${spaceId}#rates`);
+  await finish(to.back, 'Expected rates saved', () =>
     api(`/api/owner/spaces/${spaceId}/rates`, { method: 'PUT', body: { rates, acceptPricingTerms: f.get('acceptPricingTerms') === 'yes' } }),
-  );
+  to.next);
+}
+
+/** Step 5 of the space form: equipment and house rules saved together. */
+export async function saveOwnerEquipmentRulesAction(f: FormData) {
+  const spaceId = numericId(f);
+  const to = goTo(f, `/owner/studios/${spaceId}#equipment`);
+  await finish(to.back, 'Equipment and house rules saved', async () => {
+    await api(`/api/owner/spaces/${spaceId}/equipment`, { method: 'PUT', body: { equipment: equipmentList(f) } });
+    await api(`/api/owner/spaces/${spaceId}/rules`, { method: 'PUT', body: { rules: lines(f, 'rules') } });
+  }, to.next);
 }
 
 export async function saveOwnerRulesAction(f: FormData) {
@@ -122,15 +142,15 @@ export async function submitOwnerStudioAction(f: FormData) {
   const spaceId = numericId(f);
   const note = str(f, 'note');
   const body = { ...(note ? { note } : {}), ...(f.get('declaration') === 'yes' ? { declaration: true } : {}) };
-  await finish(`/owner/studios/${spaceId}`, 'Sent for review. Our team checks new spaces within 2 working days.', () =>
+  await finish(back(f, `/owner/studios/${spaceId}`), 'Sent for review. Our team checks new spaces within 2 working days.', () =>
     api(`/api/owner/spaces/${spaceId}/submit`, { method: 'POST', body }),
-  );
+  () => `/owner/studios/${spaceId}`);
 }
 
 /** A note to our team about a space (e.g. a reply to "please change..."), without re-sending it. */
 export async function addOwnerSpaceNoteAction(f: FormData) {
   const spaceId = numericId(f);
-  await finish(`/owner/studios/${spaceId}#review-history`, 'Note sent to our team', () =>
+  await finish(back(f, `/owner/studios/${spaceId}#review-history`), 'Note sent to our team', () =>
     api(`/api/owner/spaces/${spaceId}/notes`, { method: 'POST', body: { note: str(f, 'note') } }),
   );
 }
@@ -205,7 +225,7 @@ function photoIds(f: FormData): number[] {
 
 export async function orderOwnerPhotosAction(f: FormData) {
   const spaceId = numericId(f);
-  await finish(`/owner/studios/${spaceId}#photos`, 'Photo order saved', () =>
+  await finish(back(f, `/owner/studios/${spaceId}#photos`), 'Photo order saved', () =>
     api(`/api/owner/spaces/${spaceId}/photos/order`, { method: 'PUT', body: { ids: photoIds(f) } }),
   );
 }
@@ -213,7 +233,7 @@ export async function orderOwnerPhotosAction(f: FormData) {
 export async function deleteOwnerPhotoAction(f: FormData) {
   const spaceId = numericId(f);
   const photoId = numericId(f, 'photoId');
-  await finish(`/owner/studios/${spaceId}#photos`, 'Photo deleted', () =>
+  await finish(back(f, `/owner/studios/${spaceId}#photos`), 'Photo deleted', () =>
     api(`/api/owner/spaces/${spaceId}/photos/${photoId}`, { method: 'DELETE' }),
   );
 }

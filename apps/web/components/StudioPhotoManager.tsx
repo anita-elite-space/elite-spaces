@@ -12,12 +12,15 @@ export function StudioPhotoManager({
   uploadUrl,
   orderAction,
   deleteAction,
+  back,
 }: {
   spaceId: number;
   photos: { id: number; url: string }[];
   uploadUrl: string;
   orderAction: Action;
   deleteAction: Action;
+  /** Page to return to after reordering or deleting (step form). */
+  back?: string;
 }) {
   const ids = photos.map((p) => p.id);
   const moved = (from: number, to: number) => {
@@ -45,6 +48,7 @@ export function StudioPhotoManager({
                 {i > 0 && (
                   <form action={orderAction}>
                     <input type="hidden" name="id" value={spaceId} />
+                    {back && <input type="hidden" name="back" value={back} />}
                     <input type="hidden" name="ids" value={moved(i, 0)} />
                     <button className="photo-tool" type="submit" title="Make this the cover">Cover</button>
                   </form>
@@ -52,6 +56,7 @@ export function StudioPhotoManager({
                 {i > 0 && (
                   <form action={orderAction}>
                     <input type="hidden" name="id" value={spaceId} />
+                    {back && <input type="hidden" name="back" value={back} />}
                     <input type="hidden" name="ids" value={moved(i, i - 1)} />
                     <button className="photo-tool" type="submit" aria-label="Move left" title="Move left">←</button>
                   </form>
@@ -59,12 +64,14 @@ export function StudioPhotoManager({
                 {i < photos.length - 1 && (
                   <form action={orderAction}>
                     <input type="hidden" name="id" value={spaceId} />
+                    {back && <input type="hidden" name="back" value={back} />}
                     <input type="hidden" name="ids" value={moved(i, i + 1)} />
                     <button className="photo-tool" type="submit" aria-label="Move right" title="Move right">→</button>
                   </form>
                 )}
                 <form action={deleteAction} className="photo-tool-delete">
                   <input type="hidden" name="id" value={spaceId} />
+                    {back && <input type="hidden" name="back" value={back} />}
                   <input type="hidden" name="photoId" value={p.id} />
                   <button className="photo-tool is-danger" type="submit" aria-label="Delete photo" title="Delete"><Icon name="close" size={16} /></button>
                 </form>

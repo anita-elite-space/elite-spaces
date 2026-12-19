@@ -8,7 +8,7 @@ import { SpaceCard } from '@/components/SpaceCard';
 
 export const metadata: Metadata = { title: 'Explore spaces' };
 
-const KEYS = ['city', 'locality', 'type', 'guests', 'date', 'startTime', 'endTime', 'minPricePaise', 'maxPricePaise', 'page'] as const;
+const KEYS = ['city', 'locality', 'pincode', 'type', 'guests', 'date', 'startTime', 'endTime', 'minPricePaise', 'maxPricePaise', 'page'] as const;
 
 export default async function SpacesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams;

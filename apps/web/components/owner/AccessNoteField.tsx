@@ -31,14 +31,13 @@ export function AccessNoteField({ initial }: { initial: string | null }) {
       <div className="le-suggest">
         <span className="hours-quick-label">Tap to add</span>
         <div className="hours-presets">
-          {ACCESS_NOTE_SUGGESTIONS.filter((s) => !text.includes(s)).map((s) => (
-            <button key={s} type="button" className="chip-btn" onClick={() => add(s)}>+ {s}</button>
+          {ACCESS_NOTE_SUGGESTIONS.filter((s) => !text.includes(s.text)).map((s) => (
+            <button key={s.label} type="button" className="chip-btn" title={s.text} onClick={() => add(s.text)}>+ {s.label}</button>
           ))}
         </div>
       </div>
       <span className="faint">
-        Customers see this only after their booking is confirmed. A first name is fine (e.g. “Ramesh at the gate”), but no phone
-        numbers, emails or links: customers contact us, and we contact you.
+        Shown to customers only after booking is confirmed. A first name is fine; no phone numbers, emails or links.
       </span>
     </div>
   );

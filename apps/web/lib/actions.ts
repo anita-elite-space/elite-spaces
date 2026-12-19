@@ -3,7 +3,7 @@
 // Next.js checks the request origin, which protects these from cross-site form posts (CSRF).
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { CITIES, EVENT_TYPES, TALENT_AGREEMENT_VERSION, TALENT_CATEGORIES, type BookingView, type PaymentOrder, type ShowcaseItem, type SpaceAvailability } from '@elite/shared';
+import { CITIES, EVENT_TYPES, TALENT_AGREEMENT_VERSION, TALENT_CATEGORIES, type BookingView, type PaymentOrder, type PincodeLookup, type ShowcaseItem, type SpaceAvailability } from '@elite/shared';
 import { api, ApiError } from './api';
 import { rupeesToPaise } from './format';
 import { clearSession, REFRESH_COOKIE, writeSession, type TokenPair } from './session';
@@ -84,6 +84,11 @@ export async function cancelRescheduleFormAction(f: FormData) {
   const res = await run(() => api(`/api/bookings/${encodeURIComponent(bookingId)}/reschedule/cancel`, { method: 'POST' }));
   const msg = res.ok ? 'ok=' + encodeURIComponent('Reschedule request withdrawn. Your booking keeps its time.') : 'error=' + encodeURIComponent(res.message);
   redirect(`/bookings/${encodeURIComponent(bookingId)}?${msg}`);
+}
+
+/** Space form: the city and areas for a pincode (public lookup). */
+export async function getPincodeAction(pincode: string) {
+  return run(() => api<PincodeLookup>(`/api/localities/pincode/${encodeURIComponent(pincode)}`, { auth: false }));
 }
 
 export async function cancelHoldAction(bookingId: string) {

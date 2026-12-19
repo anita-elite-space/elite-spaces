@@ -1,5 +1,5 @@
 import { CityField } from '@/components/CityField';
-import { CITIES, EVENT_TYPES, MAX_TEAM_SIZE, TALENT_CATEGORIES, TALENT_CITIES, type AdminTalent } from '@elite/shared';
+import { EVENT_TYPES, MAX_TEAM_SIZE, TALENT_CATEGORIES, TALENT_CITIES, type AdminTalent } from '@elite/shared';
 import { EVENT_TYPE_LABELS, paiseToRupeesInput, TALENT_CATEGORY_LABELS } from '@/lib/format';
 
 /** Talent profile fields, used by "Add talent" and the edit page. */
@@ -69,12 +69,12 @@ export function TalentFields({ talent }: { talent?: AdminTalent }) {
         <textarea id="pastEvents" name="pastEvents" rows={3} maxLength={3000} defaultValue={talent?.pastEvents ?? ''} />
       </div>
 
-      {/* Hidden while Pune is the only city; comes back when CITIES has more. */}
-      {CITIES.length > 1 && (
+      {/* Hidden while Pune is the only talent city; comes back when TALENT_CITIES has more. */}
+      {TALENT_CITIES.length > 1 && (
         <fieldset className="plain-fieldset">
           <label>Also travel to</label>
           <div className="row">
-            {CITIES.filter((c) => c !== (talent?.city ?? 'Pune')).map((c) => (
+            {TALENT_CITIES.filter((c) => c !== (talent?.city ?? 'Pune')).map((c) => (
               <label key={c} className="check">
                 <input type="checkbox" name="travelCities" value={c} defaultChecked={talent?.travelCities.includes(c)} />
                 <span>{c}</span>

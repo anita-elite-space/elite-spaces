@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { AdminLocality, AdminSpace } from '@elite/shared';
+import type { AdminSpace } from '@elite/shared';
 import { Flash } from '@/components/admin/Flash';
 import { HoursFields } from '@/components/admin/HoursFields';
 import { SpaceStatusBadge } from '@/components/admin/SpaceStatusBadge';
@@ -55,9 +55,6 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
   const lastSubmit = [...space.reviewHistory].reverse().find((e) => e.kind === 'submitted');
   const ownerNote = lastSubmit?.text ?? null;
   const canReview = has(perms, 'studios.review');
-  const areas = canManage
-    ? (await api<{ items: AdminLocality[] }>('/api/admin/localities')).items.filter((a) => a.isActive)
-    : [{ name: space.locality, city: space.city }];
 
   const checklist = [
     { done: Boolean(space.description), label: 'Description' },
@@ -189,7 +186,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
         <form id="details" action={updateStudioAction} className="card stack">
           <h2 style={{ margin: 0 }}>Details</h2>
           {hidden}
-          <StudioDetailsFields space={space} areas={areas} admin />
+          <StudioDetailsFields space={space} admin />
           <div><button className="btn" type="submit">Save details</button></div>
         </form>
 

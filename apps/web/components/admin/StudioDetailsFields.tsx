@@ -1,7 +1,9 @@
-import { CITIES, MAX_AREA_SQFT, MAX_SPACE_CAPACITY, MIN_AREA_SQFT, SPACE_TYPES, type AdminSpace, type Locality, type OwnerSpace } from '@elite/shared';
+import { MAX_AREA_SQFT, MAX_SPACE_CAPACITY, MIN_AREA_SQFT, SPACE_TYPES, type AdminSpace, type OwnerSpace } from '@elite/shared';
 import { SPACE_TYPE_LABELS } from '@/lib/format';
 import { OwnerTerms } from '@/components/owner/OwnerTerms';
+import { OwnerTermsPopup } from '@/components/owner/OwnerTermsPopup';
 import { AccessNoteField } from '@/components/owner/AccessNoteField';
+import { PincodeAreaField } from '@/components/PincodeAreaField';
 
 /** Short examples next to some activity tick boxes. */
 const ACTIVITY_HINTS: Partial<Record<string, string>> = {
@@ -17,10 +19,8 @@ const BUFFERS = [15, 30, 45, 60];
  * Prices are not here: admins set them in "Customer prices by time" on the admin space page. Shortest booking (1 hour)
  * and the cancellation policy (moderate) are standard for every space and not shown in the form.
  */
-export function StudioDetailsFields({ space, areas, admin = false }: { space?: OwnerSpace | AdminSpace; areas: Pick<Locality, 'name' | 'city'>[]; admin?: boolean }) {
-  // Keep the studio's current area selectable even if it has since been switched off.
-  const current = space && !areas.some((a) => a.name === space.locality && a.city === space.city) ? [{ name: space.locality, city: space.city }] : [];
-  const options = [...current, ...areas];
+export function StudioDetailsFields({ space, admin = false }: { space?: OwnerSpace | AdminSpace; admin?: boolean }) {
+  // City and area come from the pincode (PincodeAreaField).
   return (
     <div className="form-grid">
       <div className="field span-2">
@@ -39,31 +39,15 @@ export function StudioDetailsFields({ space, areas, admin = false }: { space?: O
         </div>
       </fieldset>
       <div className="field">
-        <label htmlFor="areaSqft">Area (sq ft) <span className="req">*</span></label>
+        <label htmlFor="areaSqft">Carpet area (sq ft) <span className="req">*</span></label>
         <input id="areaSqft" name="areaSqft" type="number" inputMode="numeric" required min={MIN_AREA_SQFT} max={MAX_AREA_SQFT} step={1} defaultValue={space?.areaSqft ?? ''} placeholder="800" />
+        <span className="faint" style={{ fontSize: '0.8rem' }}>The usable floor area inside the walls (not built-up or super built-up area).</span>
       </div>
       <div className="field">
         <label htmlFor="capacity">How many people it seats <span className="req">*</span></label>
         <input id="capacity" name="capacity" type="number" inputMode="numeric" required min={1} max={MAX_SPACE_CAPACITY} step={1} defaultValue={space?.capacity ?? ''} placeholder="30" />
       </div>
-      <div className="field">
-        <label htmlFor="area">City and area</label>
-        <select id="area" name="area" required defaultValue={space ? `${space.city}::${space.locality}` : ''}>
-          <option value="" disabled>Choose a city and area</option>
-          {CITIES.map((city) => {
-            const inCity = options.filter((a) => a.city === city);
-            return (
-              <optgroup key={city} label={inCity.length ? `${city}` : `${city} (add areas first)`}>
-                {inCity.map((a) => (
-                  <option key={`${a.city}::${a.name}`} value={`${a.city}::${a.name}`}>
-                    {a.name}, {a.city}
-                  </option>
-                ))}
-              </optgroup>
-            );
-          })}
-        </select>
-      </div>
+      <PincodeAreaField initialPincode={space?.pincode ?? null} initialCity={space?.city} initialArea={space?.locality} />
       <div className="field">
         <label htmlFor="bufferMinutes">Cleaning time between bookings <span className="req">*</span></label>
         <select id="bufferMinutes" name="bufferMinutes" required defaultValue={space ? String(Math.max(15, space.bufferMinutes)) : ''}>
@@ -81,11 +65,10 @@ export function StudioDetailsFields({ space, areas, admin = false }: { space?: O
       </div>
       <AccessNoteField initial={space?.accessNote ?? null} />
       {!admin && (
-        <div className="span-2 stack" style={{ gap: 10 }}>
-          <OwnerTerms />
-          <label className="check">
-            <input type="checkbox" name="acceptTerms" value="yes" required defaultChecked={space?.ownerTermsAccepted ?? false} /> I accept the space owner terms above <span className="req">*</span>
-          </label>
+        <div className="span-2">
+          <OwnerTermsPopup withCheckbox defaultChecked={space?.ownerTermsAccepted ?? false}>
+            <OwnerTerms />
+          </OwnerTermsPopup>
         </div>
       )}
       <label className="check span-2">

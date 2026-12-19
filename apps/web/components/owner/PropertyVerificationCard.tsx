@@ -37,7 +37,7 @@ function documentsFor(ownership: OwnerPropertyVerification['ownership']): { kind
   ];
 }
 
-export function PropertyVerificationCard({ spaceId, v }: { spaceId: number; v: OwnerPropertyVerification }) {
+export function PropertyVerificationCard({ spaceId, v, uploadUrl }: { spaceId: number; v: OwnerPropertyVerification; uploadUrl?: string }) {
   const editable = v.editable;
   const uploaded = new Map(v.uploaded.map((u) => [u.kind, u]));
   const docs = documentsFor(v.ownership);
@@ -94,7 +94,7 @@ export function PropertyVerificationCard({ spaceId, v }: { spaceId: number; v: O
       {v.status === 'verified' && <p className="muted" style={{ margin: 0 }}>Verified {v.verifiedAt ? istDate(v.verifiedAt) : ''}. Customers see the ✔ Verified space badge.</p>}
 
       {editable ? (
-        <form action={`/owner/studios/${spaceId}/verification`} method="post" encType="multipart/form-data" className="stack verif-form">
+        <form action={uploadUrl ?? `/owner/studios/${spaceId}/verification`} method="post" encType="multipart/form-data" className="stack verif-form">
           <div className="verif-step verif-controls">
             <h3 className="verif-step-title"><span className="verif-step-num">1</span> About you and the property</h3>
             <div className="verif-row">

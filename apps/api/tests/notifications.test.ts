@@ -64,7 +64,7 @@ describe('studio review requests', () => {
     const other = await createUser(ctx, 'admin', ['support.manage']);
     const owner = await newOwner();
     const created = await post(ctx, '/api/owner/spaces', {
-      name: 'Review Bell Studio', description: 'Mirrors and a wooden floor.', spaceType: 'dance', areaSqft: 700, capacity: 20, accessNote: 'Key at the reception desk.', locality: 'Aundh', address: '1 Bell Road, Pune',
+      name: 'Review Bell Studio', description: 'Mirrors and a wooden floor.', spaceType: 'dance', areaSqft: 700, capacity: 20, accessNote: 'Key at the reception desk.', locality: 'Aundh', pincode: '411007', address: '1 Bell Road, Pune',
     }, owner.auth);
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const id = created.body.id;

@@ -23,6 +23,7 @@ const validSpace = {
   capacity: 25,
   accessNote: 'Collect the key from the security guard at the main gate.',
   locality: 'Aundh',
+  pincode: '411007',
   address: '12 Demo Road, Aundh, Pune',
   lat: 18.558,
   lng: 73.807,

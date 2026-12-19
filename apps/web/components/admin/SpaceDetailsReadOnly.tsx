@@ -11,8 +11,8 @@ export function SpaceDetailsReadOnly({ space }: { space: AdminSpace }) {
       <dl className="statement-facts">
         <dt>Name</dt><dd>{space.name}</dd>
         <dt>Activities</dt><dd>{space.activities.map((a) => SPACE_TYPE_LABELS[a]).join(', ')}</dd>
-        <dt>Size</dt><dd>{space.areaSqft ? `${space.areaSqft.toLocaleString('en-IN')} sq ft` : 'Not given'} · {space.capacity ? `seats ${space.capacity}` : 'seating not given'}</dd>
-        <dt>Address</dt><dd>{space.address}, {space.locality}, {space.city}</dd>
+        <dt>Size</dt><dd>{space.areaSqft ? `${space.areaSqft.toLocaleString('en-IN')} sq ft carpet area` : 'Carpet area not given'} · {space.capacity ? `seats ${space.capacity}` : 'seating not given'}</dd>
+        <dt>Address</dt><dd>{space.address}, {space.locality}, {space.city}{space.pincode ? ` ${space.pincode}` : ' (no pincode yet)'}</dd>
         <dt>Description</dt><dd style={{ whiteSpace: 'pre-line' }}>{space.description ?? 'None'}</dd>
         <dt>Key and entry</dt><dd>{space.accessNote ?? 'None'}</dd>
         <dt>Cleaning time</dt><dd>{space.bufferMinutes} min between bookings</dd>

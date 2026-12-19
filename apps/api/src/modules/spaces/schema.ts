@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { CITIES, MAX_SPACE_CAPACITY, SPACE_TYPES } from '@elite/shared';
+import { MAX_SPACE_CAPACITY, SPACE_TYPES } from '@elite/shared';
+import { placeName } from '../../utils/placeName';
 import { hhmmToMinutes, isValidDate } from '../../utils/time';
 
 const localDate = z.string().refine(isValidDate, 'Use a date like 2027-01-15');
@@ -8,8 +9,9 @@ const localTime = z.string().regex(/^(?:[01]\d|2[0-3]):(?:00|30)$|^24:00$/, 'Use
 
 export const searchQuerySchema = z
   .object({
-    city: z.enum(CITIES).optional(),
+    city: placeName(80).optional(),
     locality: z.string().trim().min(1).max(120).optional(),
+    pincode: z.string().regex(/^\d{6}$/, 'Enter a 6-digit pincode').optional(),
     type: z.enum(SPACE_TYPES).optional(),
     /** Number of guests: only spaces that seat at least this many people. */
     guests: z.coerce.number().int().min(1).max(MAX_SPACE_CAPACITY).optional(),

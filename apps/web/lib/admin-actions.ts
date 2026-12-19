@@ -111,6 +111,23 @@ export async function createAreaAction(f: FormData) {
   );
 }
 
+/** Admin → Areas: link an official pincode to an area (owners' pincodes then pick this area). */
+export async function addAreaPincodeAction(f: FormData) {
+  const areaId = id(f);
+  const pincode = str(f, 'pincode');
+  await finish('/admin/areas', `Pincode ${pincode} added`, () =>
+    api(`/api/admin/localities/${areaId}/pincodes`, { method: 'POST', body: { pincode } }),
+  );
+}
+
+export async function removeAreaPincodeAction(f: FormData) {
+  const areaId = id(f);
+  const pincode = str(f, 'pincode');
+  await finish('/admin/areas', `Pincode ${pincode} removed`, () =>
+    api(`/api/admin/localities/${areaId}/pincodes/${encodeURIComponent(pincode)}`, { method: 'DELETE' }),
+  );
+}
+
 export async function updateAreaAction(f: FormData) {
   const areaId = id(f);
   await finish('/admin/areas', 'Area saved', () =>

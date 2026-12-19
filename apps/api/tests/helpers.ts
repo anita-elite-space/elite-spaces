@@ -111,10 +111,14 @@ export async function createUser(ctx: TestContext, role: TestRole = 'renter', pe
   return { id, token, auth: { authorization: `Bearer ${token}` } };
 }
 
+/** Pincodes of the starting areas (migration 072). */
+export const PINCODE_OF: Record<string, string> = { Baner: '411045', Kothrud: '411038', 'Koregaon Park': '411001', 'Viman Nagar': '411014', Aundh: '411007' };
+
 export interface SpaceFixture {
   name?: string;
   locality?: string;
   spaceType?: string;
+  pincode?: string | null;
   pricePerHourPaise?: number;
   /** Refundable deposit (0 unless a test asks for one). */
   depositPaise?: number;
@@ -129,11 +133,11 @@ export interface SpaceFixture {
 export async function createSpace(ctx: TestContext, ownerId: number, f: SpaceFixture = {}) {
   const slug = `space-${crypto.randomUUID().slice(0, 8)}`;
   const [res] = (await ctx.db.execute(
-    `INSERT INTO spaces (owner_id, name, slug, space_type, activities, area_sqft, capacity, access_note, locality, address, price_per_hour_paise, deposit_paise,
+    `INSERT INTO spaces (owner_id, name, slug, space_type, activities, area_sqft, capacity, access_note, pincode, locality, address, price_per_hour_paise, deposit_paise,
                          min_booking_minutes, buffer_minutes, status)
-     VALUES (?, ?, ?, ?, ?, 800, 30, 'Key at the reception desk.', ?, 'Test address', ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, 800, 30, 'Key at the reception desk.', ?, ?, 'Test address', ?, ?, ?, ?, ?)`,
     [
-      ownerId, f.name ?? 'Test Studio', slug, f.spaceType ?? 'dance', f.spaceType ?? 'dance', f.locality ?? 'Baner',
+      ownerId, f.name ?? 'Test Studio', slug, f.spaceType ?? 'dance', f.spaceType ?? 'dance', f.pincode ?? PINCODE_OF[f.locality ?? 'Baner'] ?? null, f.locality ?? 'Baner',
       f.pricePerHourPaise ?? 60_000, f.depositPaise ?? 0, f.minBookingMinutes ?? 60, f.bufferMinutes ?? 0, f.status ?? 'verified',
     ],
   )) as any;

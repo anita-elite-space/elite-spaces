@@ -57,7 +57,7 @@ export interface SpaceSummary {
   spaceType: SpaceType;
   /** Every activity the space suits (at least one, includes spaceType). */
   activities: SpaceType[];
-  /** Floor area in sq ft (null for older spaces not yet updated). */
+  /** Carpet area in sq ft (null for older spaces not yet updated). */
   areaSqft: number | null;
   /** How many people the space seats. */
   capacity: number | null;
@@ -86,6 +86,8 @@ export interface OpeningHours {
 export interface SpaceDetail extends SpaceSummary {
   description: string | null;
   address: string;
+  /** 6-digit pincode of the space (null for older spaces not yet updated). */
+  pincode: string | null;
   minBookingMinutes: number;
   bufferMinutes: number;
   cancellationPolicy: CancellationPolicy;
@@ -279,8 +281,20 @@ export interface Locality {
   city: string;
 }
 
+/** What a pincode gives the space form: its city, our areas linked to it, and an area to suggest (owners may change both). */
+export interface PincodeLookup {
+  pincode: string;
+  city: string;
+  postOffices: string;
+  areas: Locality[];
+  /** Our first linked area, else the main post office name; null if neither. */
+  suggestedArea: string | null;
+}
+
 export interface AdminLocality extends Locality {
   isActive: boolean;
+  /** Pincodes in this area (official India Post list); owners' pincodes pick the area from these. */
+  pincodes: { pincode: string; postOffices: string }[];
   sortOrder: number;
   /** Studios using this area, by status. */
   studioCount: number;

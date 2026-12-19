@@ -16,7 +16,8 @@
     "test": "node --test --test-concurrency=1 --import tsx \"tests/**/*.test.ts\"",
     "db:load": "tsx ../../database/scripts/load.ts",
     "db:migrate": "tsx ../../database/scripts/migrate.ts",
-    "make-admin": "tsx ../../database/scripts/make-admin.ts"
+    "make-admin": "tsx ../../database/scripts/make-admin.ts",
+    "import-pincodes": "tsx ../../database/scripts/import-pincodes.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1187.0",

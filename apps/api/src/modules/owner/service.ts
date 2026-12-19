@@ -28,7 +28,6 @@ import { upcomingBookingCount } from './closing';
 import { signAccessToken } from '../auth/service';
 import { BOOKING_COLUMNS, toView } from '../bookings/service';
 import { ACTIVE_BOOKING_SQL, buildSpaceDetail, DETAIL_COLUMNS, parseActivities } from '../spaces/service';
-import { assertActiveLocality } from '../localities/service';
 import { notifyBooking, notifySpace } from '../notifications/service';
 import type {
   OwnerRatesBody,
@@ -174,6 +173,7 @@ const COLUMNS: Record<keyof SpaceUpdateBody, string> = {
   city: 'city',
   locality: 'locality',
   address: 'address',
+  pincode: 'pincode',
   lat: 'lat',
   lng: 'lng',
   pricePerHourPaise: 'price_per_hour_paise',
@@ -222,7 +222,6 @@ export async function createSpace(ownerId: number, input: SpaceCreateBody | Owne
     minBookingMinutes: 'minBookingMinutes' in input ? input.minBookingMinutes : 60,
   };
   return withTransaction(async (conn) => {
-    await assertActiveLocality(conn, input.locality, input.city);
     const base = slugify(input.name);
     const [taken] = await conn.query<RowDataPacket[]>('SELECT 1 FROM spaces WHERE slug = ?', [base]);
     const slug = taken[0] ? `${base}-${crypto.randomBytes(3).toString('hex')}` : base;
@@ -243,11 +242,6 @@ export async function updateSpace(scope: SpaceScope, spaceId: number, patch: Spa
   assertAccessNoteClean(patch.accessNote);
   await withTransaction(async (conn) => {
     await editableSpace(conn, scope, spaceId);
-    if (patch.locality !== undefined || patch.city !== undefined) {
-      // The (possibly new) area must be an active area of the (possibly new) city.
-      const [[current]] = await conn.query<RowDataPacket[]>('SELECT locality, city FROM spaces WHERE id = ?', [spaceId]);
-      await assertActiveLocality(conn, patch.locality ?? current.locality, patch.city ?? current.city);
-    }
     const { acceptTerms, ...fields } = patch as SpaceUpdateBody & { acceptTerms?: true };
     if (fields.spaceType !== undefined || fields.activities !== undefined) {
       const [[cur]] = await conn.query<RowDataPacket[]>('SELECT space_type, activities FROM spaces WHERE id = ?', [spaceId]);
@@ -391,8 +385,9 @@ export async function assertComplete(conn: PoolConnection, s: RowDataPacket, req
   const missing: string[] = [];
   if (!s.description || !String(s.description).trim()) missing.push('description');
   if (!s.address) missing.push('address');
+  if (!s.pincode) missing.push('the pincode');
   if (!s.access_note || !String(s.access_note).trim()) missing.push('how customers get the key (Key and entry)');
-  if (!s.area_sqft) missing.push('the area in sq ft');
+  if (!s.area_sqft) missing.push('the carpet area in sq ft');
   if (!s.capacity) missing.push('how many people it seats');
   if (Number(counts.photos) < 1) missing.push('at least one photo');
   if (Number(counts.hours) < 1) missing.push('opening hours');

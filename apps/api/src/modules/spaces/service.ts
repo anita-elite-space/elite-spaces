@@ -26,7 +26,7 @@ export const SUMMARY_COLUMNS = `
 
 /** Columns needed by buildSpaceDetail plus owner/admin fields. Use with `FROM spaces s`. */
 export const DETAIL_COLUMNS = `${SUMMARY_COLUMNS},
-  s.description, s.access_note, s.address, s.min_booking_minutes, s.buffer_minutes, s.cancellation_policy,
+  s.description, s.access_note, s.address, s.pincode, s.min_booking_minutes, s.buffer_minutes, s.cancellation_policy,
   s.status, s.review_note, s.owner_id, s.created_at, s.updated_at, s.deposit_paise,
   s.close_reason, s.close_note, s.close_requested_at, s.close_approved_at, s.status_before_close, s.owner_terms_version, s.pricing_terms_version`;
 
@@ -68,6 +68,12 @@ export async function searchSpaces(q: SearchQuery): Promise<Paginated<SpaceSumma
   if (q.city) {
     where.push('s.city = ?');
     params.push(q.city);
+  }
+  if (q.pincode) {
+    // Spaces with that pincode, and spaces in any of our areas that cover it.
+    where.push(`(s.pincode = ? OR EXISTS (SELECT 1 FROM locality_pincodes lp JOIN localities l ON l.id = lp.locality_id
+                                           WHERE lp.pincode = ? AND l.name = s.locality AND l.city = s.city))`);
+    params.push(q.pincode, q.pincode);
   }
   if (q.locality) {
     where.push('s.locality = ?');
@@ -153,6 +159,7 @@ export async function buildSpaceDetail(s: RowDataPacket): Promise<SpaceDetail> {
     ...toSummary(s),
     description: s.description,
     address: s.address,
+    pincode: s.pincode ?? null,
     city: s.city,
     minBookingMinutes: Number(s.min_booking_minutes),
     bufferMinutes: Number(s.buffer_minutes),

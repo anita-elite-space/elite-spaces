@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import type { Locality, OwnerSpace } from '@elite/shared';
+import { notFound, redirect } from 'next/navigation';
+import { firstUnfinished, stepPath } from '@/lib/spaceSteps';
+import type { OwnerSpace } from '@elite/shared';
 import { Flash } from '@/components/admin/Flash';
 import { HoursFields } from '@/components/admin/HoursFields';
 import { SpaceStatusBadge } from '@/components/admin/SpaceStatusBadge';
@@ -15,7 +16,6 @@ import {
   saveOwnerRatesAction,
   saveOwnerHoursAction,
   saveOwnerRulesAction,
-  submitOwnerStudioAction,
   addOwnerSpaceNoteAction,
   updateOwnerStudioAction,
 } from '@/lib/owner-actions';
@@ -23,11 +23,9 @@ import { BackButton } from '@/components/BackButton';
 import { ListEditor } from '@/components/admin/ListEditor';
 import { MAX_EQUIPMENT_ITEMS, MAX_SPACE_RULES } from '@elite/shared';
 import { OwnerRatesFields } from '@/components/owner/OwnerRatesFields';
-import { REQUIRED_PRICE_SLOTS } from '@elite/shared';
-import { openSendBack, ReviewTimeline } from '@/components/ReviewTimeline';
-import { REVIEW_NOTE_MAX, SEND_BACK_REASON_LABELS, SEND_BACK_REASON_SECTIONS } from '@elite/shared';
+import { ReviewTimeline } from '@/components/ReviewTimeline';
+import { REVIEW_NOTE_MAX } from '@elite/shared';
 import { PropertyVerificationCard } from '@/components/owner/PropertyVerificationCard';
-import { DeleteDraftCard } from '@/components/owner/DeleteDraftCard';
 
 export const metadata = { title: 'Space' };
 
@@ -43,26 +41,17 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
   }
-  const { items: areas } = await api<{ items: Locality[] }>('/api/localities', { auth: false });
+  // Drafts are filled in step by step; keep any message (?ok / ?error) when sending them there.
+  if (space.status === 'draft') {
+    const q = new URLSearchParams(Object.entries(sp).filter(([, v]) => typeof v === 'string') as [string, string][]).toString();
+    redirect(`${stepPath(space.id, firstUnfinished(space))}${q ? `?${q}` : ''}`);
+  }
 
-  const checklist = [
-    { done: Boolean(space.description), label: 'Description', href: '#details' },
-    { done: Boolean(space.address), label: 'Address', href: '#details' },
-    { done: Boolean(space.areaSqft && space.capacity), label: 'Area and seating', href: '#details' },
-    { done: Boolean(space.accessNote?.trim()), label: 'Key and entry', href: '#details' },
-    { done: space.ownerTermsAccepted, label: 'Owner terms accepted', href: '#details' },
-    { done: space.propertyVerification.missing.length === 0, label: 'Verification documents uploaded', href: '#verification' },
-    { done: space.openingHours.length > 0, label: 'Opening hours', href: '#hours' },
-    { done: REQUIRED_PRICE_SLOTS.every((s) => space.ownerRates.some((r) => r.slot === s)) && space.pricingTermsAccepted, label: 'Expected rates', href: '#rates' },
-    { done: space.photos.length > 0, label: 'At least one photo', href: '#photos' },
-  ];
-  const ready = checklist.every((c) => c.done);
-  const fixes = openSendBack(space.reviewHistory);
   const hidden = <input type="hidden" name="id" value={space.id} />;
   // A closed space is frozen: everything stays visible for the owner's records, but nothing can be changed.
   const closed = space.status === 'closed';
-  // Owners change the listing only while it is a draft (new, or sent back). After that our team makes changes.
-  const locked = space.status !== 'draft';
+  // This page shows sent, live and closed spaces (drafts use the step form): owners cannot change the listing here.
+  const locked = true;
 
   return (
     <div className="stack">
@@ -81,34 +70,6 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
         </div>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
-      {fixes && space.status === 'draft' && (
-        <div className="fix-box">
-          <strong>Our team asked for a few changes</strong>
-          {fixes.reasons.length > 0 && (
-            <ul>
-              {fixes.reasons.map((r) => (
-                <li key={r}><a href={`#${SEND_BACK_REASON_SECTIONS[r]}`}>{SEND_BACK_REASON_LABELS[r]}</a></li>
-              ))}
-            </ul>
-          )}
-          {fixes.text && <p>“{fixes.text}”</p>}
-          <span className="faint">Make the changes, then tap <strong>Send for review</strong> again. You can also <a href="#review-history">reply to our team</a>.</span>
-        </div>
-      )}
-
-      {space.status === 'draft' && (
-        <section className="card stack">
-          <h2 className="card-title">Get ready for review <span className="faint" style={{ fontWeight: 600, fontSize: '0.9rem' }}>{checklist.filter((c) => c.done).length} of {checklist.length} done</span></h2>
-          <ul className="checklist">
-            {checklist.map((c) => (
-              <li key={c.label} className={c.done ? 'done' : ''}>
-                <a href={c.href} style={{ textDecoration: 'none', color: 'inherit' }}>{c.done ? '✓' : '○'} {c.label}</a>
-              </li>
-            ))}
-          </ul>
-          <span className="faint">Tap an item to go to it. When everything is ticked, send your space for review at the bottom of this page.</span>
-        </section>
-      )}
 
       {closed && (
         <div className="alert alert-info">
@@ -126,7 +87,7 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
       <form id="details" action={updateOwnerStudioAction} className="card stack">
         <h2>Details</h2>
         {hidden}
-        <StudioDetailsFields space={space} areas={areas} />
+        <StudioDetailsFields space={space} />
         <div><button className="btn" type="submit">Save details</button></div>
       </form>
 
@@ -193,24 +154,6 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
         <h2 className="card-title">
           {({ draft: 'Send for review', pending_review: 'With our verification team', bg_approved: 'Final approval', verified: 'Live', suspended: 'Suspended', closing: 'Closing', closed: 'Closed' } as Record<string, string>)[space.status] ?? space.status}
         </h2>
-        {space.status === 'draft' && (
-          <form action={submitOwnerStudioAction} className="stack" style={{ gap: 10 }}>
-            {hidden}
-            <div className="field">
-              <label htmlFor="submit-note">Note for our team <span className="faint">(optional)</span></label>
-              <textarea id="submit-note" name="note" rows={3} maxLength={REVIEW_NOTE_MAX} placeholder={fixes ? 'e.g. New, brighter photos uploaded and the address is fixed.' : 'Anything our team should know, e.g. parking details or when the space is newly renovated.'} />
-            </div>
-            {space.propertyVerification.editable && (
-              <label className="check">
-                <input type="checkbox" name="declaration" value="yes" required /> I agree that all the provided verification documents and detail about space are correct, genuine and belong to me and this property. They are sent with this space and locked after sending. <span className="req">*</span>
-              </label>
-            )}
-            <div className="row">
-              <button className="btn btn-gradient" type="submit" disabled={!ready}>{fixes ? 'Send for review again' : 'Send for review'}</button>
-              <span className="faint">{ready ? 'Our team checks new spaces within 2 working days.' : 'Complete the checklist first.'}</span>
-            </div>
-          </form>
-        )}
         {space.status === 'pending_review' && <p className="muted" style={{ margin: 0 }}>Thanks! Our verification team is checking your documents and every detail, and will plan a site visit. Need a change meanwhile? Write to our team below.</p>}
         {space.status === 'bg_approved' && <p className="muted" style={{ margin: 0 }}>Our verification team checked your space. It is now waiting for final approval, then it goes live.</p>}
         {space.status === 'verified' && <p className="muted" style={{ margin: 0 }}>Customers can find and book this space. Changes show on the live page straight away.</p>}
@@ -219,9 +162,7 @@ export default async function OwnerStudioPage({ params, searchParams }: { params
         {space.status === 'closed' && <p className="muted" style={{ margin: 0 }}>This space is closed for good. Past bookings, payouts and reviews stay in your dashboard.</p>}
       </section>
 
-      {space.status === 'draft' ? (
-        <DeleteDraftCard spaceId={space.id} name={space.name} />
-      ) : space.status !== 'closed' && space.status !== 'closing' ? (
+      {space.status !== 'closed' && space.status !== 'closing' ? (
         <p className="faint" style={{ margin: 0 }}>
           Sold the space or stopping? <Link href={`/owner/close/${space.id}`}>Close this space</Link>
         </p>

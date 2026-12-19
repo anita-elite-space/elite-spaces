@@ -53,7 +53,7 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
         )}
         <p className="muted" style={{ margin: 0 }}>
           {space.locality}, {space.city}
-          {space.areaSqft ? ` · ${space.areaSqft.toLocaleString('en-IN')} sq ft` : ''}
+          {space.areaSqft ? ` · ${space.areaSqft.toLocaleString('en-IN')} sq ft carpet area` : ''}
           {space.capacity ? ` · seats up to ${space.capacity} people` : ''}
           {space.ratingAvg !== null && <span className="rating">{` · ★ ${space.ratingAvg.toFixed(1)} (${space.ratingCount} reviews)`}</span>}
         </p>
@@ -79,7 +79,7 @@ export default async function SpacePage({ params }: { params: Promise<{ slug: st
           <section>
             <h2>About this space</h2>
             <p style={{ whiteSpace: 'pre-line' }}>{space.description ?? 'No description yet.'}</p>
-            <p className="faint" style={{ margin: 0 }}>{space.address}</p>
+            <p className="faint" style={{ margin: 0 }}>{space.address}{space.pincode ? `, ${space.city} ${space.pincode}` : ''}</p>
           </section>
 
           {space.equipment.length > 0 && (

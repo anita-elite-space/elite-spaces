@@ -1,12 +1,11 @@
-// Areas (localities). Studios store the area name; this table is the list of allowed names.
+// Areas (localities). Spaces store the area name as typed (any city); this table is the list customers pick from
+// in search. New areas join it when a space in them is published (ensureAreaForSpace) or when an admin adds them.
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { CITIES, type AdminLocality, type Locality } from '@elite/shared';
+import { CITIES, type AdminLocality, type Locality, type PincodeLookup } from '@elite/shared';
 import { pool, withTransaction } from '../../config/db';
 import { HttpError } from '../../middleware/error';
 import { audit } from '../../utils/audit';
 import type { LocalityCreateBody, LocalityUpdateBody } from './schema';
-
-export const DEFAULT_CITY = 'Pune';
 
 /** Constant list (not user input), used to sort areas by city in the order of CITIES. */
 const CITY_ORDER = CITIES.map((c) => `'${c}'`).join(', ');
@@ -24,7 +23,9 @@ export async function listActive(city?: string): Promise<Locality[]> {
 const ADMIN_SELECT = `
   SELECT l.id, l.name, l.city, l.is_active, l.sort_order,
          COUNT(s.id) AS studio_count,
-         COALESCE(SUM(s.status = 'verified'), 0) AS live_count
+         COALESCE(SUM(s.status = 'verified'), 0) AS live_count,
+         (SELECT GROUP_CONCAT(CONCAT(lp.pincode, ':', p.post_offices) ORDER BY lp.pincode SEPARATOR '|')
+            FROM locality_pincodes lp JOIN pincodes p ON p.pincode = lp.pincode WHERE lp.locality_id = l.id) AS pins
     FROM localities l
     LEFT JOIN spaces s ON s.locality = l.name AND s.city = l.city`;
 
@@ -37,6 +38,7 @@ function toAdmin(r: RowDataPacket): AdminLocality {
     sortOrder: Number(r.sort_order),
     studioCount: Number(r.studio_count),
     liveStudioCount: Number(r.live_count),
+    pincodes: (r.pins ? String(r.pins).split('|') : []).map((x) => ({ pincode: x.slice(0, 6), postOffices: x.slice(7) })),
   };
 }
 
@@ -107,11 +109,72 @@ export async function update(actorId: number, id: number, body: LocalityUpdateBo
   return getOne(id);
 }
 
-/** Throws 400 unless `name` is an active area. Used when studios are created or moved. */
-export async function assertActiveLocality(conn: PoolConnection, name: string, city = DEFAULT_CITY): Promise<void> {
-  const [rows] = await conn.query<RowDataPacket[]>('SELECT 1 FROM localities WHERE name = ? AND city = ? AND is_active = 1', [
-    name,
-    city,
-  ]);
-  if (!rows[0]) throw new HttpError(400, `"${name}" is not one of our areas in ${city}. Choose an area from the list.`, 'unknown_area');
+// ---------------------------------------------------------------- pincodes
+
+/** "Shukrawar Peth S.O (Pune)" -> "Shukrawar Peth": a post office name as an area suggestion. */
+function officeAsArea(office: string): string {
+  return office.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+(S\.?O|B\.?O|H\.?O|G\.?P\.?O)\.?$/i, '').trim();
+}
+
+/**
+ * A pincode's city and area for the space form: our areas linked to it, otherwise its main post office as a
+ * suggestion. Owners can change both, and can list a space in any city.
+ */
+export async function lookupPincode(pincode: string): Promise<PincodeLookup> {
+  const [[p]] = await pool.query<RowDataPacket[]>('SELECT pincode, city, post_offices FROM pincodes WHERE pincode = ?', [pincode]);
+  if (!p) throw new HttpError(404, 'We don’t have this pincode in our list. Type the city and area yourself.', 'unknown_pincode');
+  const [areas] = await pool.query<RowDataPacket[]>(
+    `SELECT l.id, l.name, l.city FROM locality_pincodes lp JOIN localities l ON l.id = lp.locality_id
+      WHERE lp.pincode = ? AND l.is_active = 1 ORDER BY l.sort_order, l.name`,
+    [pincode],
+  );
+  const firstOffice = officeAsArea(String(p.post_offices ?? '').split(', ')[0] ?? '');
+  return {
+    pincode: p.pincode,
+    city: p.city,
+    postOffices: p.post_offices,
+    areas: areas.map((a) => ({ id: Number(a.id), name: a.name, city: a.city })),
+    suggestedArea: areas[0]?.name ?? (firstOffice.length >= 2 ? firstOffice : null),
+  };
+}
+
+/**
+ * When a space is published: its area joins Admin → Areas if it is new (so customers can pick it in search), and
+ * its pincode is linked to that area when the pincode is in our list for the same city. Audited.
+ */
+export async function ensureAreaForSpace(conn: PoolConnection, actorId: number, space: { city: string; locality: string; pincode: string | null }): Promise<void> {
+  const [[existing]] = await conn.query<RowDataPacket[]>('SELECT id FROM localities WHERE city = ? AND name = ?', [space.city, space.locality]);
+  let localityId = existing ? Number(existing.id) : 0;
+  if (!existing) {
+    const [res] = await conn.execute<ResultSetHeader>('INSERT INTO localities (name, city, sort_order) VALUES (?, ?, 0)', [space.locality, space.city]);
+    localityId = res.insertId;
+    await audit(conn, actorId, 'area_create', 'locality', localityId, { name: space.locality, city: space.city, from_space: true });
+  }
+  if (!space.pincode) return;
+  const [[p]] = await conn.query<RowDataPacket[]>('SELECT city FROM pincodes WHERE pincode = ?', [space.pincode]);
+  if (!p || p.city !== space.city) return;
+  const [res] = await conn.execute<ResultSetHeader>('INSERT IGNORE INTO locality_pincodes (locality_id, pincode) VALUES (?, ?)', [localityId, space.pincode]);
+  if (res.affectedRows) await audit(conn, actorId, 'area_pincode_add', 'locality', localityId, { pincode: space.pincode, from_space: true });
+}
+
+/** Admin: add a pincode to an area (only pincodes from the official list). */
+export async function addPincode(actorId: number, localityId: number, pincode: string): Promise<AdminLocality> {
+  await withTransaction(async (conn) => {
+    const [[l]] = await conn.query<RowDataPacket[]>('SELECT id, city FROM localities WHERE id = ? FOR UPDATE', [localityId]);
+    if (!l) throw new HttpError(404, 'Area not found', 'area_not_found');
+    const [[p]] = await conn.query<RowDataPacket[]>('SELECT city FROM pincodes WHERE pincode = ?', [pincode]);
+    if (!p) throw new HttpError(400, 'This pincode is not in our pincode list.', 'unknown_pincode');
+    if (p.city !== l.city) throw new HttpError(400, `Pincode ${pincode} is in ${p.city}, not ${l.city}.`, 'pincode_other_city');
+    await conn.execute('INSERT IGNORE INTO locality_pincodes (locality_id, pincode) VALUES (?, ?)', [localityId, pincode]);
+    await audit(conn, actorId, 'area_pincode_add', 'locality', localityId, { pincode });
+  });
+  return getOne(localityId);
+}
+
+export async function removePincode(actorId: number, localityId: number, pincode: string): Promise<AdminLocality> {
+  await withTransaction(async (conn) => {
+    await conn.execute('DELETE FROM locality_pincodes WHERE locality_id = ? AND pincode = ?', [localityId, pincode]);
+    await audit(conn, actorId, 'area_pincode_remove', 'locality', localityId, { pincode });
+  });
+  return getOne(localityId);
 }

@@ -135,3 +135,15 @@ Every space is checked before it goes live (Admin → Property verification, per
 3. Record the visit date, who visited, notes and (optional) photos, tick every checklist item, then **Verify owner & property**.
    If anything is wrong, use **Ask for different documents** with the reasons.
 4. Only then approve the listing itself (Review queue). Spaces that were live before this rule have 14 days; after that they are paused automatically.
+
+## Pincodes for all of India (one-time import)
+Pune, Mumbai and Bengaluru pincodes come with the migrations (072, 073). To let the pincode box recognise every Indian
+pincode (without it, owners in other cities type the city and area themselves):
+1. Download the official CSV: data.gov.in → search "All India Pincode Directory" (Department of Posts) → Download → CSV.
+   Keep it outside the repository (it is not committed).
+2. Run at the repo root: `npm run import-pincodes -- C:/path/to/pincode-directory.csv`
+   It needs the columns officename, pincode, officetype, district, statename; adds or updates about 19,000 pincodes in
+   batches and writes one `pincodes_import` audit entry. Safe to run again when India Post publishes a new file.
+3. On the server, run the same command once after `npm run db:migrate`.
+Owners can list spaces in any city; their area joins Admin → Areas when the space is published. To show a city in the
+customer search's city list, add it to `CITIES` in `packages/shared/src/constants.ts`.

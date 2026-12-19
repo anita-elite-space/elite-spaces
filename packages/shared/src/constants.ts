@@ -1,29 +1,28 @@
 export const BOOKING_STATUSES = ['held', 'awaiting_owner', 'confirmed', 'completed', 'cancelled', 'refunded', 'no_show'] as const;
 export const SPACE_TYPES = ['dance', 'music', 'podcast', 'photo', 'fitness', 'workshop', 'events', 'other'] as const;
-/** Space size limits (owner form): floor area in sq ft and how many people it seats. */
+/** Space size limits (owner form): carpet area in sq ft and how many people it seats. */
 export const MIN_AREA_SQFT = 50;
 export const MAX_AREA_SQFT = 100_000;
 export const MAX_SPACE_CAPACITY = 5_000;
 /** "Key and entry" note: how customers get in. Shown only on confirmed bookings; no contact details allowed. */
 export const ACCESS_NOTE_MAX = 500;
-/** Tap-to-fill suggestions for the "Key and entry" note (the owner can edit them). */
+/** Tap-to-fill suggestions for the "Key and entry" note: a short chip label and the sentence it adds (editable). */
 export const ACCESS_NOTE_SUGGESTIONS = [
-  'Collect the key from the security guard at the main gate. Show your booking code.',
-  'The key is at the reception desk. Show your booking code.',
-  'Our caretaker opens the space 10 minutes before your booking and locks it after.',
-  'The key is with the shop next door. Show your booking code.',
-  'Please return the key to the same place when you leave.',
+  { label: 'Security guard', text: 'Collect the key from the security guard at the main gate. Show your booking code.' },
+  { label: 'Reception', text: 'The key is at the reception desk. Show your booking code.' },
+  { label: 'Caretaker opens', text: 'Our caretaker opens the space 10 minutes before your booking and locks it after.' },
+  { label: 'Shop next door', text: 'The key is with the shop next door. Show your booking code.' },
+  { label: 'Return the key', text: 'Please return the key to the same place when you leave.' },
 ] as const;
 export const CANCELLATION_POLICIES = ['flexible', 'moderate', 'strict'] as const;
 export const LANGUAGES = ['en', 'hi', 'mr'] as const;
 /** Days between asking to delete an account and the data being removed. Signing in during this time cancels it. */
 export const ACCOUNT_DELETION_GRACE_DAYS = 14;
 /**
- * Cities we list studios in. Pune only for now; Mumbai and Bengaluru come later.
- * Adding a city here also needs its areas added in Admin → Areas. Forms show a city
- * dropdown and "cities you can travel to" again on their own once there is more than one.
+ * Cities shown in the customer search's city list. Owners can list a space in any city (typed, filled from the
+ * pincode); searching by pincode or ?city= works for every city. Talent has its own list (TALENT_CITIES).
  */
-export const CITIES = ['Pune'] as const;
+export const CITIES = ['Pune', 'Mumbai', 'Bengaluru'] as const;
 
 /**
  * pending_review = with the BG team (background verification: documents, site visit, every detail);

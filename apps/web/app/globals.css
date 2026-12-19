@@ -1341,3 +1341,39 @@ fieldset:disabled input, fieldset:disabled select, fieldset:disabled textarea { 
 .faq-team-row { display: flex; align-items: center; gap: 10px; justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--line); flex-wrap: wrap; }
 
 .table .num { text-align: right; }
+
+/* ---------------------------------------------------------------- space form steps */
+.space-steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.space-steps li a, .space-steps .step-off { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: var(--ink-faint); font-size: 0.8rem; font-weight: 600; text-align: center; }
+.space-steps .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--line-strong); color: var(--ink-soft); font-weight: 800; }
+.space-steps li.done .dot { background: #0b0b0b; border-color: #0b0b0b; color: #fde047; }
+.space-steps li.now .dot { background: #fde047; border-color: #0b0b0b; color: #0b0b0b; }
+.space-steps li.now .label, .space-steps li.done .label { color: var(--ink); }
+.space-steps li a:hover .dot { border-color: #0b0b0b; }
+.space-steps-count { margin: 8px 0 0; text-align: center; }
+.step-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 6px; }
+@media (max-width: 700px) {
+  .space-steps .label { display: none; }
+  .space-steps .dot { width: 26px; height: 26px; font-size: 0.8rem; }
+}
+
+/* ---------------------------------------------------------------- area pincodes (Admin -> Areas) */
+.pin-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.pin-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border-radius: 999px; background: #fefce8; border: 1px solid #fde047; font-size: 0.82rem; font-weight: 600; }
+.pin-chip button { border: 0; background: transparent; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 4px; color: var(--ink-soft); }
+.pin-chip button:hover { color: var(--bad); }
+
+/* Boxes filled in automatically (e.g. city and area from the pincode) */
+.auto-filled { background: var(--surface); color: var(--ink); cursor: default; }
+
+/* Popup (native <dialog>): owner terms */
+.link-button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link-button:hover { color: var(--ink-soft); }
+.terms-check { flex-wrap: wrap; align-items: center; gap: 8px; }
+.terms-check input { margin-top: 0; }
+.terms-check label { margin: 0; font-weight: 500; cursor: pointer; }
+.popup { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: #fff; color: var(--ink); }
+.popup::backdrop { background: rgba(11, 11, 11, 0.55); }
+.popup-body { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+.popup-body .owner-terms { background: #fff; border: 0; padding: 0; font-size: 0.95rem; }
+.popup-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }

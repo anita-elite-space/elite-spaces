@@ -76,7 +76,7 @@ const talentFields = {
   contactPhone: optional(phoneSchema),
   contactEmail: optional(z.string().trim().max(190).email()),
   styles: optional(text(2, 255)),
-  travelCities: z.array(z.enum(CITIES)).max(CITIES.length).transform((c) => [...new Set(c)]),
+  travelCities: z.array(z.enum(TALENT_CITIES)).max(TALENT_CITIES.length).transform((c) => [...new Set(c)]),
   priceMaxPaise: optional(z.number().int().min(0).max(MAX_PRICE_PER_HOUR_PAISE)),
   teamSize: z.number().int().min(1).max(MAX_TEAM_SIZE),
   pastEvents: optional(text(1, 3000)),

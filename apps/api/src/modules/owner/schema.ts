@@ -5,7 +5,6 @@ import {
   REVIEW_NOTE_MAX,
   PRICE_SLOTS,
   CANCELLATION_POLICIES,
-  CITIES,
   MAX_BOOKING_MINUTES,
   MAX_EQUIPMENT_ITEMS,
   MAX_PRICE_PER_HOUR_PAISE,
@@ -21,6 +20,7 @@ import {
   OWNER_BOOKING_TABS,
 } from '@elite/shared';
 import { hhmmToMinutes } from '../../utils/time';
+import { placeName } from '../../utils/placeName';
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 const isoDate = z.string().datetime({ offset: true }).transform((s) => new Date(s));
@@ -36,11 +36,15 @@ const spaceFields = {
   spaceType: z.enum(SPACE_TYPES),
   /** Every activity the space suits (tick boxes), at least one. */
   activities: z.array(z.enum(SPACE_TYPES)).min(1, 'Tick at least one activity').max(SPACE_TYPES.length).transform((a) => [...new Set(a)]),
-  areaSqft: z.number().int().min(MIN_AREA_SQFT, `The area must be at least ${MIN_AREA_SQFT} sq ft`).max(MAX_AREA_SQFT).nullable(),
+  areaSqft: z.number().int().min(MIN_AREA_SQFT, `The carpet area must be at least ${MIN_AREA_SQFT} sq ft`).max(MAX_AREA_SQFT).nullable(),
   capacity: z.number().int().min(1, 'Seats at least 1 person').max(MAX_SPACE_CAPACITY).nullable(),
-  city: z.enum(CITIES),
-  locality: text(2, 120),
+  /** Any city in India (the website fills it from the pincode; owners may change it). */
+  city: placeName(80),
+  /** Area name: one of our areas or a new one (added to Admin → Areas when the space is published). */
+  locality: placeName(120),
   address: text(5, 255),
+  /** 6-digit pincode; the website fills city and area from it. */
+  pincode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit pincode').nullable(),
   lat: z.number().min(-90).max(90).nullable(),
   lng: z.number().min(-180).max(180).nullable(),
   pricePerHourPaise: z.number().int().min(MIN_PRICE_PER_HOUR_PAISE).max(MAX_PRICE_PER_HOUR_PAISE),
@@ -61,6 +65,7 @@ export const spaceCreateSchema = z
     city: spaceFields.city.default('Pune'),
     description: spaceFields.description.default(null),
     accessNote: spaceFields.accessNote.default(null),
+    pincode: spaceFields.pincode.default(null),
     lat: spaceFields.lat.default(null),
     lng: spaceFields.lng.default(null),
     minBookingMinutes: spaceFields.minBookingMinutes.default(60),

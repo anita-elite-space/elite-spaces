@@ -20,6 +20,7 @@ const GUEST_OPTIONS = [10, 25, 50, 100, 200, 500, 1000];
 export interface SearchValues {
   city?: string;
   locality?: string;
+  pincode?: string;
   type?: string;
   guests?: string;
   date?: string;
@@ -44,6 +45,10 @@ export async function SearchForm({ values = {} }: { values?: SearchValues }) {
           </select>
         </div>
       )}
+      <div className="field">
+        <label htmlFor="pincode">Pincode</label>
+        <input id="pincode" name="pincode" inputMode="numeric" pattern="\d{6}" maxLength={6} defaultValue={values.pincode ?? ''} placeholder="411045" />
+      </div>
       <div className="field">
         <label htmlFor="locality">Area</label>
         <select id="locality" name="locality" defaultValue={values.locality ?? ''}>

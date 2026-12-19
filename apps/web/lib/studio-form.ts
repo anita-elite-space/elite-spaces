@@ -4,10 +4,11 @@ import { ApiError } from './api';
 
 const str = (f: FormData, key: string) => String(f.get(key) ?? '').trim();
 
-/** The studio form sends one "City::Area" value. */
+/** City and area as typed (filled in from the pincode); any city. */
 function cityAndArea(f: FormData) {
-  const [city, locality] = str(f, 'area').split('::');
-  if (!city || !locality) throw new ApiError(400, 'bad_area', 'Choose a city and area');
+  const city = str(f, 'city');
+  const locality = str(f, 'locality');
+  if (!city || !locality) throw new ApiError(400, 'bad_area', 'Enter the city and area of the space');
   return { city, locality };
 }
 
@@ -38,10 +39,11 @@ export function studioDetails(f: FormData) {
     description: str(f, 'description') || null,
     accessNote: str(f, 'accessNote') || null,
     activities: activityList(f),
-    areaSqft: wholeNumber(f, 'areaSqft', 'Enter the area of the space in sq ft'),
+    areaSqft: wholeNumber(f, 'areaSqft', 'Enter the carpet area of the space in sq ft'),
     capacity: wholeNumber(f, 'capacity', 'Enter how many people the space seats'),
     ...cityAndArea(f),
     address: str(f, 'address'),
+    pincode: str(f, 'pincode') || null,
     ...(f.has('minBookingMinutes') ? { minBookingMinutes: Number(str(f, 'minBookingMinutes')) } : {}),
     bufferMinutes: cleaningMinutes(f),
     ...(f.get('acceptTerms') === 'yes' ? { acceptTerms: true as const } : {}),

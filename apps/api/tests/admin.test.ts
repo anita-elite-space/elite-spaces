@@ -22,6 +22,7 @@ const studio = {
   capacity: 30,
   accessNote: 'The key is at the reception desk.',
   locality: 'Kothrud',
+  pincode: '411038',
   address: '5 Test Lane, Kothrud, Pune',
   pricePerHourPaise: 60_000,
 };
@@ -94,14 +95,13 @@ describe('studios created by an admin', () => {
     assert.equal(Number((audit as any)[0][0].n), 1);
   });
 
-  test('a studio needs a real owner and a known area', async () => {
+  test('a studio needs a real owner and a proper area name', async () => {
     const renter = await createUser(ctx, 'renter');
     const noOwner = await post(ctx, '/api/admin/spaces', { ...studio, ownerId: renter.id }, superAdmin.auth);
     assert.equal(noOwner.body.error, 'owner_not_found');
     const ownerId = await newOwner();
-    const badArea = await post(ctx, '/api/admin/spaces', { ...studio, ownerId, locality: 'Atlantis' }, superAdmin.auth);
-    assert.equal(badArea.status, 400);
-    assert.equal(badArea.body.error, 'unknown_area');
+    assert.equal((await post(ctx, '/api/admin/spaces', { ...studio, ownerId, locality: '<script>' }, superAdmin.auth)).status, 400);
+    assert.equal((await post(ctx, '/api/admin/spaces', { ...studio, ownerId, locality: 'x' }, superAdmin.auth)).status, 400);
   });
 });
 
@@ -160,35 +160,31 @@ describe('admins', () => {
 });
 
 describe('cities', () => {
-  test('Pune only for now: areas in Mumbai, Bengaluru or other cities are refused', async () => {
-    for (const city of ['Mumbai', 'Bengaluru', 'Delhi']) {
-      assert.equal((await post(ctx, '/api/admin/localities', { name: 'T-Andheri', city }, superAdmin.auth)).status, 400, city);
-      assert.equal((await get(ctx, `/api/localities?city=${city}`)).status, 400, city);
-    }
+  test('areas can be added in any city; names are tidied and checked', async () => {
+    const delhi = await post(ctx, '/api/admin/localities', { name: 'T-Connaught', city: 'new delhi' }, superAdmin.auth);
+    assert.equal(delhi.status, 201, JSON.stringify(delhi.body));
+    assert.equal(delhi.body.city, 'New Delhi', 'first letters raised');
+    const inDelhi = await get(ctx, '/api/localities?city=New Delhi');
+    assert.equal(inDelhi.status, 200);
+    assert.deepEqual(inDelhi.body.items.map((l: { name: string }) => l.name), ['T-Connaught']);
+    assert.equal((await post(ctx, '/api/admin/localities', { name: 'T-Bad', city: '<b>' }, superAdmin.auth)).status, 400);
     const pune = await post(ctx, '/api/admin/localities', { name: 'T-Wakad', city: 'Pune' }, superAdmin.auth);
     assert.equal(pune.status, 201, JSON.stringify(pune.body));
-    assert.equal(pune.body.city, 'Pune');
     assert.equal((await post(ctx, '/api/admin/localities', { name: 'T-Wakad', city: 'Pune' }, superAdmin.auth)).status, 409);
     const onlyPune = await get(ctx, '/api/localities?city=Pune');
     assert.ok(onlyPune.body.items.every((l: { city: string }) => l.city === 'Pune'));
   });
 
-  test('a studio must be in Pune and use an active Pune area; search filters by city', async () => {
+  test('a space can be in any city and a new area; publishing adds the area with its pincode; search filters by city', async () => {
     const ownerId = await newOwner();
-
-    const otherCity = await post(ctx, '/api/admin/spaces', { ...studio, ownerId, city: 'Mumbai', locality: 'Baner' }, superAdmin.auth);
-    assert.equal(otherCity.status, 400);
-    const wrongArea = await post(ctx, '/api/admin/spaces', { ...studio, ownerId, city: 'Pune', locality: 'T-No-Such-Area' }, superAdmin.auth);
-    assert.equal(wrongArea.status, 400);
-    assert.equal(wrongArea.body.error, 'unknown_area');
-
-    const created = await post(ctx, '/api/admin/spaces', { ...studio, ownerId, city: 'Pune', locality: 'Baner' }, superAdmin.auth);
+    const created = await post(ctx, '/api/admin/spaces', { ...studio, ownerId, city: 'pune', locality: 'T-Tathawade', pincode: '411057' }, superAdmin.auth);
     assert.equal(created.status, 201, JSON.stringify(created.body));
     assert.equal(created.body.city, 'Pune');
     const id = created.body.id;
-
-    // Moving the studio to another city is refused.
-    assert.equal((await send(ctx, 'PATCH', `/api/admin/spaces/${id}`, { city: 'Bengaluru' }, superAdmin.auth)).status, 400);
+    const nashik = await post(ctx, '/api/admin/spaces', { ...studio, ownerId, city: 'Nashik', locality: 'Gangapur Road', pincode: '422013' }, superAdmin.auth);
+    assert.equal(nashik.status, 201, 'any city, and a pincode we do not have in our list');
+    // A draft's area is not in Admin → Areas yet.
+    assert.ok(!(await get(ctx, '/api/localities?city=Pune')).body.items.some((l: { name: string }) => l.name === 'T-Tathawade'));
 
     await send(ctx, 'PUT', `/api/admin/spaces/${id}/hours`, { hours: fullWeek }, superAdmin.auth);
     await uploadSpacePhotos(ctx, `/api/admin/spaces/${id}/photos`, superAdmin.auth, [await testJpeg()]);
@@ -196,11 +192,19 @@ describe('cities', () => {
     await markPropertyVerified(ctx, id);
     assert.equal((await post(ctx, `/api/admin/spaces/${id}/publish`, {}, superAdmin.auth)).status, 200);
 
+    const areas = await get(ctx, '/api/admin/localities', superAdmin.auth);
+    const added = areas.body.items.find((l: { name: string; city: string }) => l.name === 'T-Tathawade' && l.city === 'Pune');
+    assert.ok(added, 'the new area joined Admin → Areas');
+    assert.deepEqual(added.pincodes.map((p: { pincode: string }) => p.pincode), ['411057']);
+    const lookup = await get(ctx, '/api/localities/pincode/411057');
+    assert.ok(lookup.body.areas.some((a: { name: string }) => a.name === 'T-Tathawade'));
+
     const pune = await get(ctx, '/api/spaces?city=Pune');
     assert.ok(pune.body.items.some((s: { id: number; city: string }) => s.id === id && s.city === 'Pune'));
     assert.ok(pune.body.items.every((s: { city: string }) => s.city === 'Pune'));
-    assert.ok((await get(ctx, '/api/spaces')).body.items.some((s: { id: number }) => s.id === id));
-    assert.equal((await get(ctx, '/api/spaces?city=Mumbai')).status, 400);
-    assert.equal((await get(ctx, '/api/spaces?city=Delhi')).status, 400);
+    const mumbaiSearch = await get(ctx, '/api/spaces?city=Mumbai');
+    assert.equal(mumbaiSearch.status, 200);
+    assert.ok(!mumbaiSearch.body.items.some((s: { id: number }) => s.id === id), 'a Pune space is not in Mumbai results');
+    assert.equal((await get(ctx, '/api/spaces?city=Delhi')).status, 200);
   });
 });

@@ -202,6 +202,14 @@ adminRoutes.post('/localities', can('areas.manage'), validateBody(localityCreate
 adminRoutes.patch('/localities/:id', can('areas.manage'), validateBody(localityUpdateSchema), asyncHandler(async (req, res) => {
   res.json(await localities.update(me(req), parseId(req.params.id, 'Area'), req.body));
 }));
+// Pincodes of an area (from the official list): owners' pincodes pick the area from these.
+adminRoutes.post('/localities/:id/pincodes', can('areas.manage'), validateBody(z.object({ pincode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit pincode') }).strict()), asyncHandler(async (req, res) => {
+  res.json(await localities.addPincode(me(req), parseId(req.params.id, 'Area'), req.body.pincode));
+}));
+adminRoutes.delete('/localities/:id/pincodes/:pincode', can('areas.manage'), asyncHandler(async (req, res) => {
+  if (!/^\d{6}$/.test(req.params.pincode)) throw new HttpError(400, 'Enter the 6-digit pincode', 'bad_pincode');
+  res.json(await localities.removePincode(me(req), parseId(req.params.id, 'Area'), req.params.pincode));
+}));
 
 // ---------------------------------------------------------------- owners
 

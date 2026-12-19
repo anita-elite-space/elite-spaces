@@ -12,6 +12,7 @@ import { BackButton } from '@/components/BackButton';
 import { LogoMark } from '@/components/LogoMark';
 import { DashboardBack } from '@/components/DashboardBack';
 import { OwnerTerms } from '@/components/owner/OwnerTerms';
+import { OwnerTermsPopup } from '@/components/owner/OwnerTermsPopup';
 
 export const metadata: Metadata = { title: { default: 'Space dashboard', template: '%s · Space dashboard · Elite Spaces' }, robots: { index: false } };
 
@@ -43,7 +44,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
           ) : (
             <>
               <p className="page-sub">
-                Reach dancers, musicians, podcasters and creators in Pune. You manage your space, opening hours and booking
+                Reach dancers, musicians, podcasters and creators near you. You manage your space, opening hours and booking
                 requests; Elite Spaces sets the price, takes the payments and pays you. Our team checks every space before it goes live.
               </p>
               <ul className="auth-perks owner-perks">
@@ -52,7 +53,9 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
                 <li>Paid by Elite Spaces every week, by bank transfer</li>
                 <li>Customers contact us, not you: we share only first name and booking code</li>
               </ul>
-              <OwnerTerms />
+              <OwnerTermsPopup linkText="Read the Cleaning & readiness terms">
+                <OwnerTerms />
+              </OwnerTermsPopup>
               <form action={becomeOwnerAction} className="stack">
                 <div className="field">
                   <label htmlFor="name">Your name</label>
