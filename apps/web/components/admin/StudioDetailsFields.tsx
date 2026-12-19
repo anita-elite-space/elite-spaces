@@ -29,14 +29,17 @@ export function StudioDetailsFields({ space, admin = false }: { space?: OwnerSpa
       </div>
       <fieldset className="field span-2 activity-picks">
         <legend>Activities this space suits <span className="req">*</span> <span className="faint">(tick all that apply)</span></legend>
-        <div className="check-grid">
+        <div className="pill-picks">
           {SPACE_TYPES.map((t) => (
-            <label key={t} className="check">
-              <input type="checkbox" name="activities" value={t} defaultChecked={space ? space.activities.includes(t) : false} /> {SPACE_TYPE_LABELS[t]}
-              {ACTIVITY_HINTS[t] && <span className="faint"> ({ACTIVITY_HINTS[t]})</span>}
+            <label key={t} className="pill-pick" title={ACTIVITY_HINTS[t]}>
+              <input type="checkbox" name="activities" value={t} defaultChecked={space ? space.activities.includes(t) : false} />
+              <span>{SPACE_TYPE_LABELS[t]}</span>
             </label>
           ))}
         </div>
+        <span className="faint pill-hint">
+          {SPACE_TYPES.filter((t) => ACTIVITY_HINTS[t]).map((t) => `${SPACE_TYPE_LABELS[t]} = ${ACTIVITY_HINTS[t]}.`).join(' ')}
+        </span>
       </fieldset>
       <div className="field">
         <label htmlFor="areaSqft">Carpet area (sq ft) <span className="req">*</span></label>
